@@ -362,6 +362,10 @@ const GRIND_PAGE_CSS = `
   }
   .schedule-time-badge-icon { display: inline-flex; color: var(--text-dim); }
 
+  /* Plan tambahan hari ini (lihat todayPlanAndLoggerHtml: otherTodayPlans) - dirender compact
+     pakai komponen Schedule yang sama (scheduleSessionRowHtml), dipisah garis tipis dari hero. */
+  .today-other-plans { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 10px; }
+
   /* Area expanded "Edit jam" - indent sejajar sama awal teks judul (bukan nempel ketimpa panah
      ▸ di summary), padding-left-nya ngikutin lebar arrow(~18px) + gap summary(~10px). */
   .schedule-detail-indent { padding-left: 42px; }
@@ -580,7 +584,7 @@ function tennisFormHtml({ open, prefill, defaultTime }) {
 // ---------- Today's Plan + Interactive Quick Logger (gabungan, biar nggak perlu scroll ke
 // section terpisah buat nge-log - lihat quickAddScript buat wiring klik tile -> buka form) ----------
 
-function todayPlanAndLoggerHtml({ todayPlan, todaySessions, upcomingRace, openForm, prefill, defaultTime }) {
+function todayPlanAndLoggerHtml({ todayPlan, otherTodayPlans = [], todaySessions, upcomingRace, openForm, prefill, defaultTime, todayKey }) {
   const raceLine = raceRibbonHtml(upcomingRace);
 
   let body;
@@ -618,6 +622,14 @@ function todayPlanAndLoggerHtml({ todayPlan, todaySessions, upcomingRace, openFo
     }
   }
 
+  // Hari ini bisa punya >1 plan sekarang (grind_plans unique per phone+plan_date+session_type,
+  // bukan per phone+plan_date doang - lihat schema.sql), mis. Gym default + Tennis asli di tanggal
+  // yang sama. Plan "primary" di atas tetep dapet hero besar; sisanya dirender ringkas di sini,
+  // pakai komponen yang sama kayak Schedule (scheduleSessionRowHtml) biar nggak dobel logic.
+  const otherPlansHtml = otherTodayPlans.length
+    ? `<div class="today-other-plans">${otherTodayPlans.map((p) => scheduleSessionRowHtml(p, todayKey)).join("")}</div>`
+    : "";
+
   const sessions = todaySessions.length
     ? `<div style="margin-top:10px; border-top:1px solid var(--border); padding-top:10px;">${todaySessions.map(sessionLineHtml).join("")}</div>`
     : "";
@@ -630,7 +642,7 @@ function todayPlanAndLoggerHtml({ todayPlan, todaySessions, upcomingRace, openFo
     ${tennisFormHtml({ open: openForm === "tennis", prefill: prefillFor("tennis"), defaultTime })}
   </div>`;
 
-  return `<h2>Today</h2><div class="card glass-card">${raceLine}${body}${sessions}${quickAddTilesGrindPage()}</div>${formsHtml}`;
+  return `<h2>Today</h2><div class="card glass-card">${raceLine}${body}${otherPlansHtml}${sessions}${quickAddTilesGrindPage()}</div>${formsHtml}`;
 }
 
 // Klik tile Run/Badminton/Gym -> buka <details class="form-card"> yang sesuai persis di bawah
@@ -1409,6 +1421,7 @@ function pacecalcScript() {
 
 export function renderGrindPage({
   todayPlan,
+  otherTodayPlans,
   todaySessions,
   upcomingRace,
   weekPlans,
@@ -1447,7 +1460,7 @@ ${faviconLink("/icons/grind-icon.png")}
 
     ${flash ? `<div class="flash flash-${flash.type}">${escapeHtml(flash.text)}</div>` : ""}
 
-    ${todayPlanAndLoggerHtml({ todayPlan, todaySessions, upcomingRace, openForm, prefill, defaultTime })}
+    ${todayPlanAndLoggerHtml({ todayPlan, otherTodayPlans, todaySessions, upcomingRace, openForm, prefill, defaultTime, todayKey })}
     ${weeklyProgressHtml({ weekPlans, weekSessions, weekTargetKm })}
     ${scheduleViewerHtml({ weekPlans, nextWeekPlans, weekStart, weekEnd, nextWeekStart, nextWeekEnd, todayKey })}
     ${sportSummaryHtml(monthSummary)}

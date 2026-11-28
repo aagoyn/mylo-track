@@ -52,13 +52,14 @@ export function defaultSessionTimeWib() {
   return getJakartaNow().getUTCHours() < 12 ? "AM" : "PM";
 }
 
-export async function getPlanByDate(phone, dateKey) {
-  const { data, error } = await supabase
-    .from("grind_plans")
-    .select("*")
-    .eq("phone", phone)
-    .eq("plan_date", dateKey)
-    .maybeSingle();
+// `sessionType` (opsional) WAJIB dikasih kalau tanggal itu bisa punya >1 plan (grind_plans sekarang
+// unique per phone+plan_date+session_type, bukan per phone+plan_date doang - lihat schema.sql) -
+// tanpa filter ini, .maybeSingle() bakal error kalau ternyata ada >1 row di tanggal itu. Kalau mau
+// SEMUA plan di satu tanggal (apapun jenisnya), pakai getPlanRange(phone, dateKey, dateKey).
+export async function getPlanByDate(phone, dateKey, sessionType) {
+  let query = supabase.from("grind_plans").select("*").eq("phone", phone).eq("plan_date", dateKey);
+  if (sessionType) query = query.eq("session_type", sessionType);
+  const { data, error } = await query.maybeSingle();
   if (error) throw error;
   return data;
 }
@@ -125,10 +126,11 @@ export async function updatePlan(phone, id, { sessionType, targetDistanceKm, tar
 }
 
 // "Add Plan" quick-add (dialog di Schedule, lihat dashboard.js: addPlanModalHtml) - bikin SATU plan
-// baru PENDING di tanggal tertentu. grind_plans punya unique(phone, plan_date), jadi insert
-// (BUKAN upsert kayak importTrainingPlan) - kalau tanggal itu udah ada plan, biarin Postgres
-// nolak (unique_violation, code 23505) & router.js yang kasih pesan error ramah, daripada diam-
-// diam nimpa plan yang udah ada.
+// baru PENDING di tanggal tertentu. grind_plans sekarang unique per (phone, plan_date,
+// session_type) - boleh >1 plan di tanggal yang sama selama JENISNYA beda (mis. Gym + Tennis),
+// jadi insert (BUKAN upsert kayak importTrainingPlan) - kalau tanggal itu udah ada plan dengan
+// session_type yang SAMA, biarin Postgres nolak (unique_violation, code 23505) & router.js yang
+// kasih pesan error ramah, daripada diam-diam nimpa plan yang udah ada.
 export async function createPlan(phone, { planDate, sessionType, targetDistanceKm, targetPace, targetHr, instructions }) {
   const { error } = await supabase.from("grind_plans").insert({
     phone,
@@ -336,19 +338,21 @@ export async function deleteSession(phone, id) {
 
 const MOVE_PLAN_TEMP_DATE = "9999-12-30";
 
-// "Move to Today" buat plan hari lain yang PENDING/SKIPPED (lihat scheduleSessionRowHtml). Kalau hari
-// ini udah ada plan sendiri yang masih REST/PENDING, dua-duanya ditukar tanggal (bukan ditimpa)
-// lewat tanggal sementara dulu - plan_date punya unique(phone,plan_date), jadi nggak bisa
-// langsung assign dua row ke tanggal yang sama di step yang sama.
+// "Move to Today" buat plan hari lain yang PENDING/SKIPPED (lihat scheduleSessionRowHtml). Konflik
+// cuma dicek terhadap plan hari ini yang SESSION_TYPE-nya SAMA (grind_plans sekarang unique per
+// phone+plan_date+session_type, bukan per phone+plan_date doang - lihat schema.sql), jadi mindahin
+// mis. plan Tennis ke hari yang udah ada Gym itu nggak masalah, nggak perlu ditukar sama sekali.
+// Kalau ternyata hari ini UDAH ada plan dengan session_type yang sama, baru ditukar tanggal (bukan
+// ditimpa) lewat tanggal sementara dulu.
 export async function movePlanToToday(phone, planId, todayKey) {
   const plan = await getPlanById(phone, planId);
-  if (!plan) throw new Error("Plan tidak ditemukan.");
-  if (!["PENDING", "SKIPPED"].includes(plan.status)) throw new Error("Plan ini sudah diproses, nggak bisa dipindah.");
+  if (!plan) throw new Error("Plan not found.");
+  if (!["PENDING", "SKIPPED"].includes(plan.status)) throw new Error("This plan has already been processed, can't move it.");
   if (plan.plan_date === todayKey) return;
 
-  const todayPlan = await getPlanByDate(phone, todayKey);
+  const todayPlan = await getPlanByDate(phone, todayKey, plan.session_type);
   if (todayPlan && !["REST", "PENDING"].includes(todayPlan.status)) {
-    throw new Error("Hari ini sudah diproses, nggak bisa ditukar.");
+    throw new Error("Today's plan of this type has already been processed, can't swap.");
   }
 
   if (todayPlan) {

@@ -25,7 +25,6 @@ import {
 } from "./vault/supabase.js";
 import { getTodayClockLog } from "./clocked/supabase.js";
 import {
-  getPlanByDate,
   getSessionsByDate,
   getUpcomingRace,
   getPlanRange,
@@ -34,7 +33,7 @@ import {
   todayDateKeyWib as grindTodayDateKeyWib,
 } from "./grind/supabase.js";
 import { grindActivityRow } from "./grind/dashboard.js";
-import { defaultGymPlanForDate, injectDefaultGymPlans, markCompletedGymPlans } from "./grind/gym-program.js";
+import { injectDefaultGymPlans, markCompletedGymPlans } from "./grind/gym-program.js";
 import { renderHubDashboard } from "./dashboard.js";
 import { svgIcon } from "../shared/dashboard-layout.js";
 
@@ -343,14 +342,20 @@ router.get("/hub", requireAuth, async (req, res) => {
       };
     })(),
     getTodayClockLog(phone),
+    // Plan hari ini buat kartu ringkas /hub (grindHubCardHtml) - lewat getPlanRange (BUKAN
+    // getPlanByDate) karena grind_plans sekarang boleh >1 plan per tanggal selama session_type-nya
+    // beda (lihat schema.sql: unique per phone+plan_date+session_type). Kartu ringkas ini cuma
+    // nampilin SATU plan (prioritas yang masih PENDING) - kalau ada plan tambahan hari itu, detail
+    // lengkapnya tetap ada di /hub/grind (lihat grind/router.js: otherTodayPlans).
     (async () => {
       const dateKey = grindTodayDateKeyWib();
-      const [rawTodayPlan, todaySessions, upcomingRace] = await Promise.all([
-        getPlanByDate(phone, dateKey),
+      const [rawTodayPlans, todaySessions, upcomingRace] = await Promise.all([
+        getPlanRange(phone, dateKey, dateKey),
         getSessionsByDate(phone, dateKey),
         getUpcomingRace(phone, dateKey),
       ]);
-      const todayPlan = rawTodayPlan || defaultGymPlanForDate(dateKey);
+      const todayPlansAll = injectDefaultGymPlans(rawTodayPlans, dateKey, dateKey);
+      const todayPlan = todayPlansAll.find((p) => p.status === "PENDING") || todayPlansAll[0] || null;
       return { todayPlan, todaySessions, upcomingRace };
     })(),
     // "This Week" strip (bento grid /hub) - sumbernya persis sama kayak Schedule This Week di

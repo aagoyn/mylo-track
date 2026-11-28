@@ -40,8 +40,6 @@ import {
   GYM_SPLITS,
   defaultSplitForDay,
   injectDefaultGymPlans,
-  defaultGymPlanForDate,
-  defaultBadmintonPlanForDate,
   markCompletedGymPlans,
   validateGymScheduleOverride,
 } from "./gym-program.js";
@@ -91,7 +89,6 @@ router.get("/hub/grind", requireAuth, async (req, res) => {
     const { startKey: monthStart, endKey: monthEnd } = getMonthDateBoundsWib();
 
     const [
-      rawTodayPlan,
       todaySessions,
       upcomingRace,
       rawWeekPlans,
@@ -105,7 +102,6 @@ router.get("/hub/grind", requireAuth, async (req, res) => {
       weekGymScheduleOverrides,
       nextWeekGymScheduleOverrides,
     ] = await Promise.all([
-      getPlanByDate(phone, todayKey),
       getSessionsByDate(phone, todayKey),
       getUpcomingRace(phone, todayKey),
       getPlanRange(phone, weekStart, weekEnd),
@@ -134,12 +130,27 @@ router.get("/hub/grind", requireAuth, async (req, res) => {
     // beda tanggal yang sama tetap tampil terpisah berdampingan. Auto-Complete: ditandain DONE
     // otomatis kalau udah ada log beneran di tanggal itu minggu ini (lihat gym-program.js
     // markCompletedGymPlans) - nggak pernah ditulis ke DB, semuanya tetap `virtual: true`.
-    const todayPlan = rawTodayPlan || defaultGymPlanForDate(todayKey) || defaultBadmintonPlanForDate(todayKey);
     const weekPlans = markCompletedGymPlans(
       injectDefaultGymPlans(rawWeekPlans, weekStart, weekEnd, weekGymScheduleOverrides),
       weekSessions
     );
     const nextWeekPlans = injectDefaultGymPlans(rawNextWeekPlans, nextWeekStart, nextWeekEnd, nextWeekGymScheduleOverrides);
+
+    // Plan hari ini: diturunin dari weekPlans (hari ini selalu masuk rentang minggu ini), BUKAN
+    // query getPlanByDate terpisah - grind_plans sekarang boleh >1 plan per tanggal selama
+    // session_type-nya beda (mis. Gym default + Tennis asli di hari yang sama), jadi "Today" bisa
+    // nampilin lebih dari 1 plan. "Primary" (hero card) diprioritaskan yang masih PENDING; sisanya
+    // dirender ringkas di bawahnya (lihat todayPlanAndLoggerHtml: otherTodayPlans).
+    const todayPlansAll = weekPlans
+      .filter((p) => p.plan_date === todayKey)
+      .sort((a, b) => {
+        if (!a.start_time && !b.start_time) return 0;
+        if (!a.start_time) return 1;
+        if (!b.start_time) return -1;
+        return a.start_time < b.start_time ? -1 : a.start_time > b.start_time ? 1 : 0;
+      });
+    const todayPlan = todayPlansAll.find((p) => p.status === "PENDING") || todayPlansAll[0] || null;
+    const otherTodayPlans = todayPlan ? todayPlansAll.filter((p) => p !== todayPlan) : [];
 
     let openForm = req.query.form || null;
     let prefill = null;
@@ -167,6 +178,7 @@ router.get("/hub/grind", requireAuth, async (req, res) => {
     res.send(
       renderGrindPage({
         todayPlan,
+        otherTodayPlans,
         todaySessions,
         upcomingRace,
         weekPlans,
@@ -265,6 +277,9 @@ router.post("/hub/grind/plan/:id/update", requireAuth, async (req, res) => {
     });
     res.redirect("/hub/grind?ok=1");
   } catch (err) {
+    if (err.code === "23505") {
+      return redirectWithError(res, "That date already has a plan of this type.");
+    }
     console.error(err);
     redirectWithError(res, `Failed to update plan: ${err.message}`);
   }
@@ -294,7 +309,7 @@ router.post("/hub/grind/plan/add", requireAuth, async (req, res) => {
     res.redirect("/hub/grind?ok=1");
   } catch (err) {
     if (err.code === "23505") {
-      return redirectWithError(res, "That date already has a plan - edit it from Schedule instead.");
+      return redirectWithError(res, "That date already has a plan of this type - edit it from Schedule instead.");
     }
     console.error(err);
     redirectWithError(res, `Failed to add plan: ${err.message}`);
@@ -459,8 +474,8 @@ router.post("/hub/grind/sessions/gym", requireAuth, async (req, res) => {
 router.post("/hub/grind/sessions/rest", requireAuth, async (req, res) => {
   try {
     const todayKey = todayDateKeyWib();
-    const todayPlan = await getPlanByDate(req.user.phone, todayKey);
-    const planId = todayPlan?.session_type === "REST" && todayPlan.status === "PENDING" ? todayPlan.id : null;
+    const todayRestPlan = await getPlanByDate(req.user.phone, todayKey, "REST");
+    const planId = todayRestPlan?.status === "PENDING" ? todayRestPlan.id : null;
 
     await createSession(req.user.phone, {
       planId,

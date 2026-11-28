@@ -308,10 +308,11 @@ create table if not exists push_subscriptions (
 alter table push_subscriptions enable row level security;
 
 -- "Grind" - Multi-Sport & Race Training Plan Tracker (Run/Badminton/Gym/Rest). grind_plans =
--- jadwal terstruktur & race calendar (1 row per tanggal, di-upsert lewat import TSV atau
--- Complete/Skip manual). grind_sessions = log latihan aktual, boleh >1 per tanggal (AM/PM) buat
--- double session. plan_id nullable - sesi yang dicatat spontan (bukan nyelesain plan hari itu)
--- nggak nyambung ke plan manapun.
+-- jadwal terstruktur & race calendar (1 row per tanggal+session_type, di-upsert lewat import TSV
+-- atau Complete/Skip manual - boleh >1 plan per tanggal selama JENISNYA beda, mis. Gym + Tennis
+-- hari yang sama, tapi nggak boleh 2 plan Gym di tanggal yang sama). grind_sessions = log latihan
+-- aktual, boleh >1 per tanggal (AM/PM) buat double session. plan_id nullable - sesi yang dicatat
+-- spontan (bukan nyelesain plan hari itu) nggak nyambung ke plan manapun.
 create table if not exists grind_plans (
   id bigserial primary key,
   phone text not null,
@@ -325,9 +326,28 @@ create table if not exists grind_plans (
   target_hr text,
   instructions text,
   status text not null default 'PENDING',
-  unique (phone, plan_date)
+  unique (phone, plan_date, session_type)
 );
 alter table grind_plans enable row level security;
+
+-- Migration (project lama masih pakai unique(phone, plan_date) doang - 1 plan per tanggal TOTAL,
+-- nggak peduli jenisnya) - longgarin jadi per tanggal+jenis, biar "Add Plan" bisa nambah mis.
+-- Tennis di hari yang udah ada Gym. Aman dijalankan berkali-kali: constraint lama cuma ke-drop
+-- kalau masih ada, constraint baru cuma ke-add kalau belum ada.
+do $$
+begin
+  if exists (
+    select 1 from pg_constraint where conname = 'grind_plans_phone_plan_date_key'
+  ) then
+    alter table grind_plans drop constraint grind_plans_phone_plan_date_key;
+  end if;
+  if not exists (
+    select 1 from pg_constraint where conname = 'grind_plans_phone_plan_date_session_type_key'
+  ) then
+    alter table grind_plans add constraint grind_plans_phone_plan_date_session_type_key
+      unique (phone, plan_date, session_type);
+  end if;
+end $$;
 
 create table if not exists grind_sessions (
   id bigserial primary key,

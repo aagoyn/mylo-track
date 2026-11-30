@@ -253,32 +253,15 @@ router.post("/hub/grind/plan/:id/skip", requireAuth, async (req, res) => {
   }
 });
 
-router.post("/hub/grind/plan/:id/move-to-today", requireAuth, async (req, res) => {
-  try {
-    await movePlanToDate(req.user.phone, req.params.id, todayDateKeyWib());
-    res.redirect("/hub/grind?ok=1");
-  } catch (err) {
-    console.error(err);
-    redirectWithError(res, `Failed to move plan: ${err.message}`);
-  }
-});
-
-router.post("/hub/grind/plan/:id/move-to-tomorrow", requireAuth, async (req, res) => {
-  try {
-    await movePlanToDate(req.user.phone, req.params.id, tomorrowDateKeyWib());
-    res.redirect("/hub/grind?ok=1");
-  } catch (err) {
-    console.error(err);
-    redirectWithError(res, `Failed to move plan: ${err.message}`);
-  }
-});
-
 // Plan Gym hari ini masih virtual (belum ada row grind_plans - lihat defaultGymPlanForDate), jadi
 // nggak ada plan.id buat dipindah lewat movePlanToDate biasa. Di sini plan-nya dimaterialize dulu
 // (insert row asli berstatus SKIPPED, bawa split/sub_type-nya) baru langsung dipindah ke besok -
 // kalau besok udah ada split sendiri (real/virtual), ini bakal jadi SATU-SATUNYA plan GYM besok
 // (grind_plans unique per phone+plan_date+session_type), jadi efeknya split hari ini "gantiin"
 // split default besok, bukan numpuk jadi 2 sesi.
+// HARUS didaftarin SEBELUM /hub/grind/plan/:id/move-to-tomorrow - kalau nggak, Express bakal
+// nganggep "gym" sebagai :id (match duluan karena jumlah segmen sama), bikin movePlanToDate
+// dipanggil dengan planId="gym" & meledak di query (invalid input syntax for type bigint).
 router.post("/hub/grind/plan/gym/move-to-tomorrow", requireAuth, async (req, res) => {
   try {
     const phone = req.user.phone;
@@ -302,6 +285,26 @@ router.post("/hub/grind/plan/gym/move-to-tomorrow", requireAuth, async (req, res
   } catch (err) {
     console.error(err);
     redirectWithError(res, `Failed to move gym plan: ${err.message}`);
+  }
+});
+
+router.post("/hub/grind/plan/:id/move-to-today", requireAuth, async (req, res) => {
+  try {
+    await movePlanToDate(req.user.phone, req.params.id, todayDateKeyWib());
+    res.redirect("/hub/grind?ok=1");
+  } catch (err) {
+    console.error(err);
+    redirectWithError(res, `Failed to move plan: ${err.message}`);
+  }
+});
+
+router.post("/hub/grind/plan/:id/move-to-tomorrow", requireAuth, async (req, res) => {
+  try {
+    await movePlanToDate(req.user.phone, req.params.id, tomorrowDateKeyWib());
+    res.redirect("/hub/grind?ok=1");
+  } catch (err) {
+    console.error(err);
+    redirectWithError(res, `Failed to move plan: ${err.message}`);
   }
 });
 

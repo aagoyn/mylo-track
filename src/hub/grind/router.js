@@ -2,6 +2,7 @@ import express from "express";
 import { requireAuth } from "../../shared/auth.js";
 import {
   todayDateKeyWib,
+  tomorrowDateKeyWib,
   dayOfWeekWib,
   getWeekDateBoundsWib,
   getNextWeekDateBoundsWib,
@@ -14,7 +15,7 @@ import {
   markPlanStatus,
   updatePlan,
   createPlan,
-  movePlanToToday,
+  movePlanToDate,
   getSessionsByDate,
   getSessionsInRange,
   getSessionsSince,
@@ -253,7 +254,17 @@ router.post("/hub/grind/plan/:id/skip", requireAuth, async (req, res) => {
 
 router.post("/hub/grind/plan/:id/move-to-today", requireAuth, async (req, res) => {
   try {
-    await movePlanToToday(req.user.phone, req.params.id, todayDateKeyWib());
+    await movePlanToDate(req.user.phone, req.params.id, todayDateKeyWib());
+    res.redirect("/hub/grind?ok=1");
+  } catch (err) {
+    console.error(err);
+    redirectWithError(res, `Failed to move plan: ${err.message}`);
+  }
+});
+
+router.post("/hub/grind/plan/:id/move-to-tomorrow", requireAuth, async (req, res) => {
+  try {
+    await movePlanToDate(req.user.phone, req.params.id, tomorrowDateKeyWib());
     res.redirect("/hub/grind?ok=1");
   } catch (err) {
     console.error(err);

@@ -615,7 +615,10 @@ function todayPlanAndLoggerHtml({ todayPlan, otherTodayPlans = [], todaySessions
           <form method="POST" action="/hub/grind/plan/${todayPlan.id}/skip" class="flex-1" style="margin:0;">
             <button type="submit" class="btn-secondary btn-sm">Skip</button>
           </form>
-        </div>`;
+        </div>
+        <form method="POST" action="/hub/grind/plan/${todayPlan.id}/move-to-tomorrow" style="margin-top:6px;">
+          <button type="submit" class="btn-secondary btn-sm">${svgIconLabel("arrowRight", "Move to Tomorrow", { size: 14 })}</button>
+        </form>`;
       }
     } else {
       body += `<div class="card-sub" style="margin-top:6px;">${todayPlan.status === "DONE" ? "✅ Done" : "⏭ Skipped"}</div>`;
@@ -858,14 +861,17 @@ function scheduleSessionRowHtml(plan, todayKey) {
         </div>`
       : "";
 
-  // Jadwal yang kelewat (SKIPPED) atau belum sempat dikerjakan (PENDING) di hari lain bisa
-  // digeser ke hari ini - lihat movePlanToToday (grind/supabase.js) buat logic tukar tanggalnya.
-  const moveToToday =
-    plan.plan_date !== todayKey && ["PENDING", "SKIPPED"].includes(plan.status)
-      ? `<form method="POST" action="/hub/grind/plan/${plan.id}/move-to-today" style="margin-top:6px;">
-          <button type="submit" class="btn-secondary btn-sm">↪ Move to Today</button>
+  // Jadwal yang kelewat (SKIPPED) atau belum sempat dikerjakan (PENDING) bisa digeser - hari lain
+  // ke hari ini, atau hari ini ke besok (kalau ternyata ngga sempet) - lihat movePlanToDate
+  // (grind/supabase.js) buat logic tukar tanggalnya.
+  const isToday = plan.plan_date === todayKey;
+  const moveAction = isToday ? "move-to-tomorrow" : "move-to-today";
+  const moveLabel = isToday ? "Move to Tomorrow" : "Move to Today";
+  const moveToToday = ["PENDING", "SKIPPED"].includes(plan.status)
+    ? `<form method="POST" action="/hub/grind/plan/${plan.id}/${moveAction}" style="margin-top:6px;">
+          <button type="submit" class="btn-secondary btn-sm">${svgIconLabel("arrowRight", moveLabel, { size: 14 })}</button>
         </form>`
-      : "";
+    : "";
 
   return `<details class="log-item schedule-session-row">
     <summary>

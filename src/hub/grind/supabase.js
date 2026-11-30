@@ -16,6 +16,10 @@ export function todayDateKeyWib() {
   return getJakartaNow().toISOString().slice(0, 10);
 }
 
+export function tomorrowDateKeyWib() {
+  return addDaysToKey(todayDateKeyWib(), 1);
+}
+
 // Senin=1 ... Minggu=7, konsisten sama convention di modul lain (clocked, spending)
 export function dayOfWeekWib() {
   return getJakartaNow().getUTCDay() || 7;
@@ -338,40 +342,41 @@ export async function deleteSession(phone, id) {
 
 const MOVE_PLAN_TEMP_DATE = "9999-12-30";
 
-// "Move to Today" buat plan hari lain yang PENDING/SKIPPED (lihat scheduleSessionRowHtml). Konflik
-// cuma dicek terhadap plan hari ini yang SESSION_TYPE-nya SAMA (grind_plans sekarang unique per
+// "Move to Today"/"Move to Tomorrow" buat plan yang PENDING/SKIPPED (lihat scheduleSessionRowHtml).
+// targetKey generic - bisa hari ini (geser dari hari lain) atau besok (geser plan hari ini ke
+// besok). Konflik cuma dicek terhadap plan di targetKey yang SESSION_TYPE-nya SAMA (grind_plans sekarang unique per
 // phone+plan_date+session_type, bukan per phone+plan_date doang - lihat schema.sql), jadi mindahin
 // mis. plan Tennis ke hari yang udah ada Gym itu nggak masalah, nggak perlu ditukar sama sekali.
 // Kalau ternyata hari ini UDAH ada plan dengan session_type yang sama, baru ditukar tanggal (bukan
 // ditimpa) lewat tanggal sementara dulu.
-export async function movePlanToToday(phone, planId, todayKey) {
+export async function movePlanToDate(phone, planId, targetKey) {
   const plan = await getPlanById(phone, planId);
   if (!plan) throw new Error("Plan not found.");
   if (!["PENDING", "SKIPPED"].includes(plan.status)) throw new Error("This plan has already been processed, can't move it.");
-  if (plan.plan_date === todayKey) return;
+  if (plan.plan_date === targetKey) return;
 
-  const todayPlan = await getPlanByDate(phone, todayKey, plan.session_type);
-  if (todayPlan && !["REST", "PENDING"].includes(todayPlan.status)) {
-    throw new Error("Today's plan of this type has already been processed, can't swap.");
+  const targetPlan = await getPlanByDate(phone, targetKey, plan.session_type);
+  if (targetPlan && !["REST", "PENDING"].includes(targetPlan.status)) {
+    throw new Error("Target date's plan of this type has already been processed, can't swap.");
   }
 
-  if (todayPlan) {
+  if (targetPlan) {
     let { error } = await supabase.from("grind_plans").update({ plan_date: MOVE_PLAN_TEMP_DATE }).eq("phone", phone).eq("id", plan.id);
     if (error) throw error;
 
-    ({ error } = await supabase.from("grind_plans").update({ plan_date: plan.plan_date }).eq("phone", phone).eq("id", todayPlan.id));
+    ({ error } = await supabase.from("grind_plans").update({ plan_date: plan.plan_date }).eq("phone", phone).eq("id", targetPlan.id));
     if (error) throw error;
 
     ({ error } = await supabase
       .from("grind_plans")
-      .update({ plan_date: todayKey, status: "PENDING" })
+      .update({ plan_date: targetKey, status: "PENDING" })
       .eq("phone", phone)
       .eq("id", plan.id));
     if (error) throw error;
   } else {
     const { error } = await supabase
       .from("grind_plans")
-      .update({ plan_date: todayKey, status: "PENDING" })
+      .update({ plan_date: targetKey, status: "PENDING" })
       .eq("phone", phone)
       .eq("id", plan.id);
     if (error) throw error;

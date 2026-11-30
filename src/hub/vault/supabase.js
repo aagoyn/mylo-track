@@ -33,6 +33,12 @@ export async function getMonthlyIncomeTotal(phone) {
   return data.reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
 }
 
+export async function getAllTimeIncomeTotal(phone) {
+  const { data, error } = await supabase.from("income_logs").select("amount").eq("phone", phone);
+  if (error) throw error;
+  return data.reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
+}
+
 // ===== Savings =====
 
 export async function saveSavingsEntry(phone, amount, type, note) {
@@ -145,6 +151,12 @@ export async function getBillPaymentsThisMonth(phone) {
   return data;
 }
 
+export async function getAllTimeBillsPaidTotal(phone) {
+  const { data, error } = await supabase.from("bill_payments").select("amount").eq("phone", phone);
+  if (error) throw error;
+  return data.reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
+}
+
 // ===== Other (one-off) expenses =====
 
 export async function saveMiscExpense(phone, amount, note) {
@@ -160,6 +172,12 @@ export async function getMonthlyMiscExpenseTotal(phone) {
     .eq("phone", phone)
     .gte("created_at", startISO)
     .lte("created_at", endISO);
+  if (error) throw error;
+  return data.reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
+}
+
+export async function getAllTimeMiscExpenseTotal(phone) {
+  const { data, error } = await supabase.from("misc_expense_logs").select("amount").eq("phone", phone);
   if (error) throw error;
   return data.reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
 }

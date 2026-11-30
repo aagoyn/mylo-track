@@ -422,10 +422,10 @@ export function renderHubDashboard({
     ? recentActivity.map((a) => activityRow(a)).join("")
     : `<div class="empty-state">No activity yet today.</div>`;
 
-  const vaultNegative = !!vaultSummary && vaultSummary.monthlyRemaining < 0;
+  const vaultNegative = !!vaultSummary && vaultSummary.remainingBalance < 0;
   const vaultCard = vaultSummary
-    ? `<div class="card-value ${vaultNegative ? "text-danger-soft" : ""}">${formatRupiahSigned(vaultSummary.monthlyRemaining)}</div>
-       <div class="card-sub">left in monthly pool</div>
+    ? `<div class="card-value ${vaultNegative ? "text-danger-soft" : ""}">${formatRupiahSigned(vaultSummary.remainingBalance)}</div>
+       <div class="card-sub">left</div>
        ${vaultSummary.unpaidBillsCount > 0 ? `<div class="card-sub text-danger-soft">${svgIcon("alertCircle", { size: 13 })}${vaultSummary.unpaidBillsCount} unpaid Bill${vaultSummary.unpaidBillsCount === 1 ? "" : "s"}</div>` : ""}`
     : `<div class="empty-state">Couldn't load vault.</div>`;
 

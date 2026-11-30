@@ -15,12 +15,13 @@ import { parseExpenseInputs } from "../spending/parse.js";
 import { getTodayCalories, getTodayMacros, getTodayFoodLogs } from "../calorie/supabase.js";
 import { getRecentMoodLogs } from "./mood/supabase.js";
 import { getJournalEntry, todayDateKeyWib } from "./journal/supabase.js";
-import { getTopupTotal } from "../spending/supabase.js";
+import { getTopupTotalAllTime } from "../spending/supabase.js";
 import {
-  getMonthlyIncomeTotal,
-  getMonthlySavingsNet,
+  getAllTimeIncomeTotal,
+  getSavingsTotal,
   getBillPaymentsThisMonth,
-  getMonthlyMiscExpenseTotal,
+  getAllTimeBillsPaidTotal,
+  getAllTimeMiscExpenseTotal,
   getBillTemplates,
 } from "./vault/supabase.js";
 import { getTodayClockLog } from "./clocked/supabase.js";
@@ -48,20 +49,6 @@ const MOOD_META = {
 
 function wibNow() {
   return new Date(Date.now() + WIB_OFFSET_MS);
-}
-
-function wibPartsToIso(year, month, day, hour = 0, minute = 0, second = 0) {
-  return new Date(Date.UTC(year, month, day, hour, minute, second) - WIB_OFFSET_MS).toISOString();
-}
-
-function currentMonthBoundsWib() {
-  const now = wibNow();
-  const y = now.getUTCFullYear();
-  const m = now.getUTCMonth();
-  return {
-    startISO: wibPartsToIso(y, m, 1, 0, 0, 0),
-    endISO: wibPartsToIso(y, m + 1, 0, 23, 59, 59),
-  };
 }
 
 function toWibDateKey(isoString) {
@@ -323,21 +310,23 @@ router.get("/hub", requireAuth, async (req, res) => {
     getRecentMoodLogs(phone, 10),
     getJournalEntry(phone, todayDateKeyWib()),
     (async () => {
-      const { startISO, endISO } = currentMonthBoundsWib();
-      const [monthlyIncome, monthlySavingsNet, monthlyTopupTotal, billPayments, monthlyMiscExpenseTotal, billTemplates] =
+      // Remaining balance = running balance all-time (BUKAN di-reset per cycle) - lihat
+      // alasannya di hub/vault/router.js. unpaidBillsCount tetap per-cycle aktif (bill yang
+      // belum dibayar cycle ini), itu memang konsep yang beda dari remaining balance.
+      const [allTimeIncome, savingsTotal, allTimeTopupTotal, billPayments, allTimeMiscExpenseTotal, allTimeBillsPaidTotal, billTemplates] =
         await Promise.all([
-          getMonthlyIncomeTotal(phone),
-          getMonthlySavingsNet(phone),
-          getTopupTotal(phone, startISO, endISO),
+          getAllTimeIncomeTotal(phone),
+          getSavingsTotal(phone),
+          getTopupTotalAllTime(phone),
           getBillPaymentsThisMonth(phone),
-          getMonthlyMiscExpenseTotal(phone),
+          getAllTimeMiscExpenseTotal(phone),
+          getAllTimeBillsPaidTotal(phone),
           getBillTemplates(phone),
         ]);
-      const monthlyBillsPaidTotal = billPayments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
       const paidNames = new Set(billPayments.map((p) => p.name));
       const unpaidBillsCount = billTemplates.filter((t) => !paidNames.has(t.name)).length;
       return {
-        monthlyRemaining: monthlyIncome - monthlySavingsNet - monthlyTopupTotal - monthlyBillsPaidTotal - monthlyMiscExpenseTotal,
+        remainingBalance: allTimeIncome - savingsTotal - allTimeTopupTotal - allTimeBillsPaidTotal - allTimeMiscExpenseTotal,
         unpaidBillsCount,
       };
     })(),

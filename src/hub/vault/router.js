@@ -1,10 +1,15 @@
 import express from "express";
 import { requireAuth } from "../../shared/auth.js";
-import { getTopupTotal, getMonthBoundsWib as currentMonthBoundsWib } from "../../spending/supabase.js";
+import {
+  getTopupTotal,
+  getTopupTotalAllTime,
+  getMonthBoundsWib as currentMonthBoundsWib,
+} from "../../spending/supabase.js";
 import {
   saveIncome,
   getRecentIncomeLogs,
   getMonthlyIncomeTotal,
+  getAllTimeIncomeTotal,
   saveSavingsEntry,
   getSavingsTotal,
   getMonthlySavingsNet,
@@ -16,8 +21,10 @@ import {
   deleteBillTemplate,
   payBill,
   getBillPaymentsThisMonth,
+  getAllTimeBillsPaidTotal,
   saveMiscExpense,
   getMonthlyMiscExpenseTotal,
+  getAllTimeMiscExpenseTotal,
   getRecentMiscExpenses,
 } from "./supabase.js";
 import { renderVaultPage } from "./dashboard.js";
@@ -53,6 +60,10 @@ router.get("/hub/vault", requireAuth, async (req, res) => {
       recentSavings,
       monthlyMiscExpenseTotal,
       recentMiscExpenses,
+      allTimeIncome,
+      allTimeTopupTotal,
+      allTimeBillsPaidTotal,
+      allTimeMiscExpenseTotal,
     ] = await Promise.all([
       getMonthlyIncomeTotal(phone),
       getMonthlySavingsNet(phone),
@@ -64,6 +75,10 @@ router.get("/hub/vault", requireAuth, async (req, res) => {
       getRecentSavingsLogs(phone, 10),
       getMonthlyMiscExpenseTotal(phone),
       getRecentMiscExpenses(phone, 10),
+      getAllTimeIncomeTotal(phone),
+      getTopupTotalAllTime(phone),
+      getAllTimeBillsPaidTotal(phone),
+      getAllTimeMiscExpenseTotal(phone),
     ]);
 
     const paidByName = new Map(billPaymentsThisMonth.map((p) => [p.name, p]));
@@ -78,8 +93,10 @@ router.get("/hub/vault", requireAuth, async (req, res) => {
       paid: paidByName.get(t.name) || null,
     }));
 
-    const monthlyRemaining =
-      monthlyIncome - monthlySavingsNet - monthlyTopupTotal - monthlyBillsPaidTotal - monthlyMiscExpenseTotal;
+    // Running balance (all-time, bukan di-reset per cycle) - defisit/surplus bulan lalu ikut
+    // kebawa ke sini, savingsTotal udah all-time (lihat getSavingsTotal), jadi dipakai langsung.
+    const remainingBalance =
+      allTimeIncome - savingsTotal - allTimeTopupTotal - allTimeBillsPaidTotal - allTimeMiscExpenseTotal;
 
     const flash = req.query.err
       ? { type: "error", text: req.query.err }
@@ -94,7 +111,7 @@ router.get("/hub/vault", requireAuth, async (req, res) => {
         monthlyTopupTotal,
         monthlyBillsPaidTotal,
         monthlyMiscExpenseTotal,
-        monthlyRemaining,
+        remainingBalance,
         savingsTotal,
         bills,
         recentIncome: recentIncome.map((r) => ({ ...r, dateLabel: toWibDateLabel(r.created_at) })),

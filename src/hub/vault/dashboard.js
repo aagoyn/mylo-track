@@ -100,7 +100,7 @@ export function renderVaultPage({
   monthlyTopupTotal,
   monthlyBillsPaidTotal,
   monthlyMiscExpenseTotal,
-  monthlyRemaining,
+  remainingBalance,
   savingsTotal,
   bills,
   recentIncome,
@@ -141,7 +141,7 @@ ${faviconLink("/icons/vault.png")}
 
     <div class="card">
       <div class="card-label">${iconLabel("/icons/vault.png", "Monthly Overview")}</div>
-      <div class="card-value ${monthlyRemaining < 0 ? "text-danger-soft" : ""}">${formatRupiahSigned(monthlyRemaining)} left</div>
+      <div class="card-value ${remainingBalance < 0 ? "text-danger-soft" : ""}">${formatRupiahSigned(remainingBalance)} left</div>
       <div style="margin-top:10px;">
         ${overviewLine("Income this month", monthlyIncome, "+")}
         ${overviewLine("Savings (net)", monthlySavingsNet, "-")}

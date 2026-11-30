@@ -369,3 +369,16 @@ export async function getTopupTotal(phone, startISO, endISO) {
   if (error) throw error;
   return data.reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
 }
+
+// Versi all-time dari getTopupTotal (tanpa filter tanggal) - dipakai Vault buat running balance
+// yang nge-carry defisit/surplus antar-cycle, bukan cuma cycle aktif.
+export async function getTopupTotalAllTime(phone) {
+  const { data, error } = await supabase
+    .from("expense_logs")
+    .select("amount")
+    .eq("phone", phone)
+    .eq("type", "Income")
+    .eq("category", "Topup");
+  if (error) throw error;
+  return data.reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
+}

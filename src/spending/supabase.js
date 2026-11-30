@@ -89,19 +89,21 @@ export function getMonthBoundsWib() {
   return getPaydayCycleBounds(y, m);
 }
 
-// Bedanya sama getMonthBoundsWib() - dipakai pas user pilih bulan lain lewat selector bulan di
-// /dashboard/spending (bukan selalu siklus berjalan). monthKey "YYYY-MM" nunjuk ke BULAN LABEL
-// siklus (bulan tempat payday-nya jatuh), bukan rentang tanggal kalendernya - lihat currentMonthKeyWib.
-export function getMonthBoundsWibFor(monthKey) {
+// Versi KALENDER (tanggal 1 - akhir bulan) - KHUSUS buat tab "This Month" + month-selector di
+// /dashboard/spending, beda konsep sama getMonthBoundsWib() di atas (yang payday-cycle, dipakai
+// Vault/Bills). Sengaja dipisah: breakdown kategori "This Month" di sini user maunya kalender
+// murni, bukan ikut cycle gajian.
+export function getCalendarMonthBoundsFor(monthKey) {
   const [y, m] = monthKey.split("-").map(Number);
-  return getPaydayCycleBounds(y, m - 1);
+  return {
+    startISO: wibPartsToIso(y, m - 1, 1, 0, 0, 0),
+    endISO: wibPartsToIso(y, m, 0, 23, 59, 59), // tanggal 0 bulan depan = akhir bulan ini
+  };
 }
 
-// "YYYY-MM" buat siklus gajian berjalan (WIB) - dipakai default value <input type="month"> kalau
-// user belum milih bulan lain lewat query string.
-export function currentMonthKeyWib() {
-  const { y, m } = activeCycleYearMonth(wibNow());
-  return `${y}-${String(m + 1).padStart(2, "0")}`;
+export function currentCalendarMonthKeyWib() {
+  const now = wibNow();
+  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
 // "YYYY-MM-DD" hari ini (WIB) - dipakai default value <input type="date"> di form Log Expense.

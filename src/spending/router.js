@@ -25,8 +25,8 @@ import {
   getDayBoundsWib,
   getWeekBoundsWib,
   getMonthBoundsWib,
-  getMonthBoundsWibFor,
-  currentMonthKeyWib,
+  getCalendarMonthBoundsFor,
+  currentCalendarMonthKeyWib,
   todayDateKeyWib,
 } from "./supabase.js";
 
@@ -427,8 +427,8 @@ router.get("/dashboard/spending", requireAuth, async (req, res) => {
     const chatId = req.user.phone;
     const dayBounds = getDayBoundsWib();
     const weekBounds = getWeekBoundsWib();
-    const monthKey = /^\d{4}-\d{2}$/.test(req.query.month || "") ? req.query.month : currentMonthKeyWib();
-    const monthBounds = getMonthBoundsWibFor(monthKey);
+    const monthKey = /^\d{4}-\d{2}$/.test(req.query.month || "") ? req.query.month : currentCalendarMonthKeyWib();
+    const monthBounds = getCalendarMonthBoundsFor(monthKey);
 
     const [balance, weeklyBudget, today, week, month, transactions, weekLogs] = await Promise.all([
       getLastBalance(chatId),

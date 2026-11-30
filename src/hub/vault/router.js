@@ -1,6 +1,6 @@
 import express from "express";
 import { requireAuth } from "../../shared/auth.js";
-import { getTopupTotal } from "../../spending/supabase.js";
+import { getTopupTotal, getMonthBoundsWib as currentMonthBoundsWib } from "../../spending/supabase.js";
 import {
   saveIncome,
   getRecentIncomeLogs,
@@ -23,20 +23,6 @@ import {
 import { renderVaultPage } from "./dashboard.js";
 
 const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
-
-function wibPartsToIso(year, month, day, hour = 0, minute = 0, second = 0) {
-  return new Date(Date.UTC(year, month, day, hour, minute, second) - WIB_OFFSET_MS).toISOString();
-}
-
-function currentMonthBoundsWib() {
-  const wibNow = new Date(Date.now() + WIB_OFFSET_MS);
-  const y = wibNow.getUTCFullYear();
-  const m = wibNow.getUTCMonth();
-  return {
-    startISO: wibPartsToIso(y, m, 1, 0, 0, 0),
-    endISO: wibPartsToIso(y, m + 1, 0, 23, 59, 59),
-  };
-}
 
 function toWibDateLabel(isoString) {
   const wib = new Date(new Date(isoString).getTime() + WIB_OFFSET_MS);

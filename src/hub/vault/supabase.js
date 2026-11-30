@@ -1,22 +1,7 @@
 import { supabase } from "../../shared/supabase-client.js";
+import { getMonthBoundsWib as getCurrentMonthBoundsWib } from "../../spending/supabase.js";
 
-const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
 const SAVINGS_TYPES = ["deposit", "withdrawal", "opening_balance"];
-
-function wibPartsToIso(year, month, day, hour = 0, minute = 0, second = 0) {
-  return new Date(Date.UTC(year, month, day, hour, minute, second) - WIB_OFFSET_MS).toISOString();
-}
-
-// selalu bulan berjalan (WIB) - Vault nggak punya navigasi bulan kayak Mood, MVP dulu
-function getCurrentMonthBoundsWib() {
-  const wibNow = new Date(Date.now() + WIB_OFFSET_MS);
-  const y = wibNow.getUTCFullYear();
-  const m = wibNow.getUTCMonth();
-  return {
-    startISO: wibPartsToIso(y, m, 1, 0, 0, 0),
-    endISO: wibPartsToIso(y, m + 1, 0, 23, 59, 59),
-  };
-}
 
 // ===== Income =====
 

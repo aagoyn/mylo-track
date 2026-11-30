@@ -135,18 +135,24 @@ export async function updatePlan(phone, id, { sessionType, targetDistanceKm, tar
 // jadi insert (BUKAN upsert kayak importTrainingPlan) - kalau tanggal itu udah ada plan dengan
 // session_type yang SAMA, biarin Postgres nolak (unique_violation, code 23505) & router.js yang
 // kasih pesan error ramah, daripada diam-diam nimpa plan yang udah ada.
-export async function createPlan(phone, { planDate, sessionType, targetDistanceKm, targetPace, targetHr, instructions }) {
-  const { error } = await supabase.from("grind_plans").insert({
-    phone,
-    plan_date: planDate,
-    session_type: sessionType,
-    target_distance_km: targetDistanceKm ?? null,
-    target_pace: targetPace || null,
-    target_hr: targetHr || null,
-    instructions: instructions || null,
-    status: "PENDING",
-  });
+export async function createPlan(phone, { planDate, sessionType, subType, targetDistanceKm, targetPace, targetHr, instructions, status }) {
+  const { data, error } = await supabase
+    .from("grind_plans")
+    .insert({
+      phone,
+      plan_date: planDate,
+      session_type: sessionType,
+      sub_type: subType || null,
+      target_distance_km: targetDistanceKm ?? null,
+      target_pace: targetPace || null,
+      target_hr: targetHr || null,
+      instructions: instructions || null,
+      status: status || "PENDING",
+    })
+    .select("id")
+    .single();
   if (error) throw error;
+  return data.id;
 }
 
 const DEFAULT_WEEKLY_RUN_TARGET_KM = 21;

@@ -40,6 +40,7 @@ import { renderGymPage } from "./gym-page.js";
 import {
   GYM_SPLITS,
   defaultSplitForDay,
+  defaultGymPlanForDate,
   injectDefaultGymPlans,
   markCompletedGymPlans,
   validateGymScheduleOverride,
@@ -269,6 +270,38 @@ router.post("/hub/grind/plan/:id/move-to-tomorrow", requireAuth, async (req, res
   } catch (err) {
     console.error(err);
     redirectWithError(res, `Failed to move plan: ${err.message}`);
+  }
+});
+
+// Plan Gym hari ini masih virtual (belum ada row grind_plans - lihat defaultGymPlanForDate), jadi
+// nggak ada plan.id buat dipindah lewat movePlanToDate biasa. Di sini plan-nya dimaterialize dulu
+// (insert row asli berstatus SKIPPED, bawa split/sub_type-nya) baru langsung dipindah ke besok -
+// kalau besok udah ada split sendiri (real/virtual), ini bakal jadi SATU-SATUNYA plan GYM besok
+// (grind_plans unique per phone+plan_date+session_type), jadi efeknya split hari ini "gantiin"
+// split default besok, bukan numpuk jadi 2 sesi.
+router.post("/hub/grind/plan/gym/move-to-tomorrow", requireAuth, async (req, res) => {
+  try {
+    const phone = req.user.phone;
+    const todayKey = todayDateKeyWib();
+
+    const existing = await getPlanByDate(phone, todayKey, "GYM");
+    if (existing) return redirectWithError(res, "Gym plan hari ini bukan virtual lagi, pakai Move to Tomorrow biasa.");
+
+    const virtual = defaultGymPlanForDate(todayKey);
+    if (!virtual) return redirectWithError(res, "Nggak ada jadwal Gym default hari ini.");
+
+    const planId = await createPlan(phone, {
+      planDate: todayKey,
+      sessionType: "GYM",
+      subType: virtual.sub_type,
+      instructions: virtual.instructions,
+      status: "SKIPPED",
+    });
+    await movePlanToDate(phone, planId, tomorrowDateKeyWib());
+    res.redirect("/hub/grind?ok=1");
+  } catch (err) {
+    console.error(err);
+    redirectWithError(res, `Failed to move gym plan: ${err.message}`);
   }
 });
 

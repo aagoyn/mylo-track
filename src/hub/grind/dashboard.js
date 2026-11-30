@@ -598,7 +598,10 @@ function todayPlanAndLoggerHtml({ todayPlan, otherTodayPlans = [], todaySessions
       if (todayPlan.virtual && todayPlan.session_type === "GYM") {
         body += `<div class="button-row" style="margin-top:10px;">
           <a class="btn-primary btn-sm flex-3" href="/hub/grind/gym?split=${encodeURIComponent(todayPlan.sub_type)}">${svgIconLabel("dumbbell", "Start Gym", { size: 14 })}</a>
-        </div>`;
+        </div>
+        <form method="POST" action="/hub/grind/plan/gym/move-to-tomorrow" style="margin-top:6px;">
+          <button type="submit" class="btn-secondary btn-sm">${svgIconLabel("arrowRight", "Move to Tomorrow", { size: 14 })}</button>
+        </form>`;
       } else if (todayPlan.virtual && todayPlan.session_type === "BADMINTON") {
         body += `<div class="button-row" style="margin-top:10px;">
           <a class="btn-primary btn-sm flex-3" href="#form-badminton" onclick="document.getElementById('form-badminton').open=true;event.preventDefault();document.getElementById('form-badminton').scrollIntoView({behavior:'smooth'});">${svgIconLabel("racket", "Log Badminton", { size: 14 })}</a>

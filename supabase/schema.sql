@@ -320,6 +320,7 @@ create table if not exists grind_plans (
   week_num int,
   phase text,
   session_type text not null,
+  sub_type text,
   race_name text,
   target_distance_km numeric(5,2),
   target_pace text,
@@ -328,6 +329,9 @@ create table if not exists grind_plans (
   status text not null default 'PENDING',
   unique (phone, plan_date, session_type)
 );
+-- sub_type (mis. split Gym: Push/Pull/Legs) ditambah belakangan - supaya materialisasi plan
+-- virtual Gym (lihat movePlanToDate di grind/supabase.js) bisa bawa info split-nya pas dipindah.
+alter table grind_plans add column if not exists sub_type text;
 alter table grind_plans enable row level security;
 
 -- Migration (project lama masih pakai unique(phone, plan_date) doang - 1 plan per tanggal TOTAL,

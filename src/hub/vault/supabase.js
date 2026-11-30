@@ -77,6 +77,19 @@ export async function getMonthlySavingsNet(phone) {
   return netSavings(data);
 }
 
+// Sama alasannya kayak getMonthlySavingsNet - opening_balance itu saldo tabungan lama (BUKAN
+// hasil dari allTimeIncome yang ke-log), jadi harus dikecualikan dari running balance biar nggak
+// bikin defisit palsu sebesar opening_balance yang pernah di-set.
+export async function getAllTimeSavingsNet(phone) {
+  const { data, error } = await supabase
+    .from("savings_logs")
+    .select("amount, type")
+    .eq("phone", phone)
+    .in("type", ["deposit", "withdrawal"]);
+  if (error) throw error;
+  return netSavings(data);
+}
+
 export async function getRecentSavingsLogs(phone, limit = 10) {
   const { data, error } = await supabase
     .from("savings_logs")

@@ -18,7 +18,7 @@ import { getJournalEntry, todayDateKeyWib } from "./journal/supabase.js";
 import { getTopupTotalAllTime } from "../spending/supabase.js";
 import {
   getAllTimeIncomeTotal,
-  getSavingsTotal,
+  getAllTimeSavingsNet,
   getBillPaymentsThisMonth,
   getAllTimeBillsPaidTotal,
   getAllTimeMiscExpenseTotal,
@@ -313,10 +313,10 @@ router.get("/hub", requireAuth, async (req, res) => {
       // Remaining balance = running balance all-time (BUKAN di-reset per cycle) - lihat
       // alasannya di hub/vault/router.js. unpaidBillsCount tetap per-cycle aktif (bill yang
       // belum dibayar cycle ini), itu memang konsep yang beda dari remaining balance.
-      const [allTimeIncome, savingsTotal, allTimeTopupTotal, billPayments, allTimeMiscExpenseTotal, allTimeBillsPaidTotal, billTemplates] =
+      const [allTimeIncome, allTimeSavingsNet, allTimeTopupTotal, billPayments, allTimeMiscExpenseTotal, allTimeBillsPaidTotal, billTemplates] =
         await Promise.all([
           getAllTimeIncomeTotal(phone),
-          getSavingsTotal(phone),
+          getAllTimeSavingsNet(phone),
           getTopupTotalAllTime(phone),
           getBillPaymentsThisMonth(phone),
           getAllTimeMiscExpenseTotal(phone),
@@ -326,7 +326,7 @@ router.get("/hub", requireAuth, async (req, res) => {
       const paidNames = new Set(billPayments.map((p) => p.name));
       const unpaidBillsCount = billTemplates.filter((t) => !paidNames.has(t.name)).length;
       return {
-        remainingBalance: allTimeIncome - savingsTotal - allTimeTopupTotal - allTimeBillsPaidTotal - allTimeMiscExpenseTotal,
+        remainingBalance: allTimeIncome - allTimeSavingsNet - allTimeTopupTotal - allTimeBillsPaidTotal - allTimeMiscExpenseTotal,
         unpaidBillsCount,
       };
     })(),

@@ -13,6 +13,7 @@ import {
   saveSavingsEntry,
   getSavingsTotal,
   getMonthlySavingsNet,
+  getAllTimeSavingsNet,
   getRecentSavingsLogs,
   getBillTemplates,
   getBillTemplateById,
@@ -61,6 +62,7 @@ router.get("/hub/vault", requireAuth, async (req, res) => {
       monthlyMiscExpenseTotal,
       recentMiscExpenses,
       allTimeIncome,
+      allTimeSavingsNet,
       allTimeTopupTotal,
       allTimeBillsPaidTotal,
       allTimeMiscExpenseTotal,
@@ -76,6 +78,7 @@ router.get("/hub/vault", requireAuth, async (req, res) => {
       getMonthlyMiscExpenseTotal(phone),
       getRecentMiscExpenses(phone, 10),
       getAllTimeIncomeTotal(phone),
+      getAllTimeSavingsNet(phone),
       getTopupTotalAllTime(phone),
       getAllTimeBillsPaidTotal(phone),
       getAllTimeMiscExpenseTotal(phone),
@@ -94,9 +97,11 @@ router.get("/hub/vault", requireAuth, async (req, res) => {
     }));
 
     // Running balance (all-time, bukan di-reset per cycle) - defisit/surplus bulan lalu ikut
-    // kebawa ke sini, savingsTotal udah all-time (lihat getSavingsTotal), jadi dipakai langsung.
+    // kebawa ke sini. Pakai allTimeSavingsNet (BUKAN savingsTotal) - savingsTotal termasuk
+    // opening_balance (saldo tabungan lama), yang kalau ikut dikurangin bikin defisit palsu
+    // karena opening_balance itu nggak pernah tercatat sebagai allTimeIncome.
     const remainingBalance =
-      allTimeIncome - savingsTotal - allTimeTopupTotal - allTimeBillsPaidTotal - allTimeMiscExpenseTotal;
+      allTimeIncome - allTimeSavingsNet - allTimeTopupTotal - allTimeBillsPaidTotal - allTimeMiscExpenseTotal;
 
     const flash = req.query.err
       ? { type: "error", text: req.query.err }

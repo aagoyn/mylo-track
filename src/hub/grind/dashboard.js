@@ -300,7 +300,7 @@ const GRIND_PAGE_CSS = `
   .schedule-done-icon { display: inline-flex; vertical-align: middle; color: var(--success); }
   .schedule-done-badge { display: inline-flex; align-items: center; margin-left: 6px; }
   .schedule-done-text { display: inline-flex; align-items: center; gap: 4px; color: var(--success); font-weight: 600; }
-  .schedule-skip-icon { display: inline-flex; vertical-align: middle; color: var(--text-dim); }
+  .schedule-skip-icon { display: inline-flex; align-items: center; gap: 2px; vertical-align: middle; color: var(--text-dim); }
 
   /* ---------- Day-Grouped Schedule Cards (1 Day = 1 Card) ---------- */
   /* Kartu per-tanggal: kolom kiri fixed-width (hari pendek + angka tanggal, stacked), kolom kanan

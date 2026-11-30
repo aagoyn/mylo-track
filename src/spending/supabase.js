@@ -48,31 +48,60 @@ export function getWeekBoundsWib() {
   };
 }
 
-export function getMonthBoundsWib() {
-  const now = wibNow();
+// Payday = hari kerja terakhir tiap bulan (skip Sabtu/Minggu). Satu-satunya tempat yang tau
+// definisi "kapan gajian" - semua fungsi siklus bulanan di bawah manggil ini, jangan hardcode
+// ulang logicnya di tempat lain kalau aturan gajian berubah.
+function getPaydayDateWib(year, month) {
+  let day = new Date(Date.UTC(year, month + 1, 0)).getUTCDate(); // tanggal terakhir kalender bulan itu
+  while ([0, 6].includes(new Date(Date.UTC(year, month, day)).getUTCDay())) {
+    day -= 1;
+  }
+  return day;
+}
+
+// Siklus bulanan = payday bulan ini s/d sehari sebelum payday bulan depan (bukan tanggal
+// kalender 1-akhir bulan), biar align sama kapan gaji beneran cair - lihat getPaydayDateWib.
+function getPaydayCycleBounds(year, month) {
+  const startDay = getPaydayDateWib(year, month);
+  const next = new Date(Date.UTC(year, month + 1, 1));
+  const nextY = next.getUTCFullYear();
+  const nextM = next.getUTCMonth();
+  const endDay = getPaydayDateWib(nextY, nextM) - 1;
+  return {
+    startISO: wibPartsToIso(year, month, startDay, 0, 0, 0),
+    endISO: wibPartsToIso(nextY, nextM, endDay, 23, 59, 59),
+  };
+}
+
+// "Bulan label" siklus aktif sekarang - kalau hari ini SUDAH lewat/pas payday bulan ini, siklus
+// aktif adalah bulan ini; kalau BELUM, siklus aktif masih yang dimulai payday bulan lalu.
+function activeCycleYearMonth(now) {
   const y = now.getUTCFullYear();
   const m = now.getUTCMonth();
-  return {
-    startISO: wibPartsToIso(y, m, 1, 0, 0, 0),
-    endISO: wibPartsToIso(y, m + 1, 0, 23, 59, 59), // tanggal 0 bulan depan = akhir bulan ini
-  };
+  const d = now.getUTCDate();
+  if (d >= getPaydayDateWib(y, m)) return { y, m };
+  const prev = new Date(Date.UTC(y, m - 1, 1));
+  return { y: prev.getUTCFullYear(), m: prev.getUTCMonth() };
+}
+
+export function getMonthBoundsWib() {
+  const { y, m } = activeCycleYearMonth(wibNow());
+  return getPaydayCycleBounds(y, m);
 }
 
 // Bedanya sama getMonthBoundsWib() - dipakai pas user pilih bulan lain lewat selector bulan di
-// /dashboard/spending (bukan selalu bulan berjalan). monthKey formatnya "YYYY-MM".
+// /dashboard/spending (bukan selalu siklus berjalan). monthKey "YYYY-MM" nunjuk ke BULAN LABEL
+// siklus (bulan tempat payday-nya jatuh), bukan rentang tanggal kalendernya - lihat currentMonthKeyWib.
 export function getMonthBoundsWibFor(monthKey) {
   const [y, m] = monthKey.split("-").map(Number);
-  return {
-    startISO: wibPartsToIso(y, m - 1, 1, 0, 0, 0),
-    endISO: wibPartsToIso(y, m, 0, 23, 59, 59),
-  };
+  return getPaydayCycleBounds(y, m - 1);
 }
 
-// "YYYY-MM" buat bulan berjalan (WIB) - dipakai default value <input type="month"> kalau user
-// belum milih bulan lain lewat query string.
+// "YYYY-MM" buat siklus gajian berjalan (WIB) - dipakai default value <input type="month"> kalau
+// user belum milih bulan lain lewat query string.
 export function currentMonthKeyWib() {
-  const now = wibNow();
-  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+  const { y, m } = activeCycleYearMonth(wibNow());
+  return `${y}-${String(m + 1).padStart(2, "0")}`;
 }
 
 // "YYYY-MM-DD" hari ini (WIB) - dipakai default value <input type="date"> di form Log Expense.

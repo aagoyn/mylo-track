@@ -1,6 +1,6 @@
 import { DASHBOARD_CSS, escapeHtml, navHeader, faviconLink, svgIcon, svgIconLabel, iconBadgeHtml, bottomNavHtml } from "../../shared/dashboard-layout.js";
 import { BIG_LIFT_EXERCISES, formatDurationSec } from "./personal-best.js";
-import { DEFAULT_GYM_SCHEDULE, DEFAULT_BADMINTON_SCHEDULE } from "./gym-program.js";
+import { DEFAULT_GYM_SCHEDULE, DEFAULT_BADMINTON_SCHEDULE, MOVED_NOTE_PREFIX } from "./gym-program.js";
 
 const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -605,7 +605,10 @@ function todayPlanAndLoggerHtml({ todayPlan, otherTodayPlans = [], todaySessions
       } else if (todayPlan.virtual && todayPlan.session_type === "BADMINTON") {
         body += `<div class="button-row" style="margin-top:10px;">
           <a class="btn-primary btn-sm flex-3" href="#form-badminton" onclick="document.getElementById('form-badminton').open=true;event.preventDefault();document.getElementById('form-badminton').scrollIntoView({behavior:'smooth'});">${svgIconLabel("racket", "Log Badminton", { size: 14 })}</a>
-        </div>`;
+        </div>
+        <form method="POST" action="/hub/grind/plan/badminton/move-to-tomorrow" style="margin-top:6px;">
+          <button type="submit" class="btn-secondary btn-sm">${svgIconLabel("arrowRight", "Move to Tomorrow", { size: 14 })}</button>
+        </form>`;
       } else {
         const completeBtn =
           todayPlan.session_type === "REST"
@@ -624,7 +627,12 @@ function todayPlanAndLoggerHtml({ todayPlan, otherTodayPlans = [], todaySessions
         </form>`;
       }
     } else {
-      body += `<div class="card-sub" style="margin-top:6px;">${todayPlan.status === "DONE" ? "✅ Done" : "⏭ Skipped"}</div>`;
+      const statusText = isMovedGymMarker(todayPlan)
+        ? `${svgIconLabel("arrowRight", "Moved to Tomorrow", { size: 14 })}`
+        : todayPlan.status === "DONE"
+          ? "✅ Done"
+          : "⏭ Skipped";
+      body += `<div class="card-sub" style="margin-top:6px;">${statusText}</div>`;
     }
   }
 
@@ -705,6 +713,25 @@ function scheduleDoneIconHtml() {
 
 function scheduleSkipIconHtml() {
   return `<span class="schedule-skip-icon">${svgIcon("arrowRight", { size: 12 })}</span>`;
+}
+
+// Chip "Moved" buat marker row yang dibiarin di hari ini pas plan Gym virtual dipindah ke besok
+// (lihat router.js: POST /hub/grind/plan/gym/move-to-tomorrow) - beda dari scheduleSkipIconHtml
+// (ikon doang) karena marker ini perlu keliatan JELAS beda dari skip biasa.
+function scheduleMovedBadgeHtml() {
+  return `<span class="schedule-skip-icon">${svgIconLabel("arrowRight", "Moved", { size: 11 })}</span>`;
+}
+
+// Marker row ini dibedain dari SKIPPED biasa lewat prefix di instructions (satu-satunya tempat
+// yang aman buat nandain tanpa nambah kolom status baru) - lihat MOVED_NOTE_PREFIX. Berlaku buat
+// Gym & Badminton (satu-satunya 2 jenis plan yang punya versi "virtual"/default).
+function isMovedGymMarker(plan) {
+  return (
+    !plan.virtual &&
+    ["GYM", "BADMINTON"].includes(plan.session_type) &&
+    typeof plan.instructions === "string" &&
+    plan.instructions.startsWith(MOVED_NOTE_PREFIX)
+  );
 }
 
 function addDaysToKey(dateKey, days) {
@@ -846,8 +873,14 @@ function scheduleSessionRowHtml(plan, todayKey) {
     </details>`;
   }
 
-  const statusBadge =
-    plan.status === "DONE" ? scheduleDoneIconHtml() : plan.status === "SKIPPED" ? scheduleSkipIconHtml() : "";
+  const isMoved = isMovedGymMarker(plan);
+  const statusBadge = isMoved
+    ? scheduleMovedBadgeHtml()
+    : plan.status === "DONE"
+      ? scheduleDoneIconHtml()
+      : plan.status === "SKIPPED"
+        ? scheduleSkipIconHtml()
+        : "";
   const noteHtml = summary
     ? `<div class="schedule-session-note-row"><span class="card-sub schedule-session-note">${escapeHtml(summary)}</span></div>`
     : "";
@@ -870,7 +903,7 @@ function scheduleSessionRowHtml(plan, todayKey) {
   const isToday = plan.plan_date === todayKey;
   const moveAction = isToday ? "move-to-tomorrow" : "move-to-today";
   const moveLabel = isToday ? "Move to Tomorrow" : "Move to Today";
-  const moveToToday = ["PENDING", "SKIPPED"].includes(plan.status)
+  const moveToToday = ["PENDING", "SKIPPED"].includes(plan.status) && !isMoved
     ? `<form method="POST" action="/hub/grind/plan/${plan.id}/${moveAction}" style="margin-top:6px;">
           <button type="submit" class="btn-secondary btn-sm">${svgIconLabel("arrowRight", moveLabel, { size: 14 })}</button>
         </form>`

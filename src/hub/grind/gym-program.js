@@ -5,6 +5,12 @@
 // nge-import training plan custom di tanggal itu (lihat router.js: injectDefaultGymPlans).
 export const GYM_SPLITS = ["Push", "Pull", "Legs", "Posterior Chain", "Custom"];
 
+// Prefix instructions buat "marker" row yang dibiarin di hari ini pas plan Gym/Badminton virtual
+// dipindah ke besok (lihat router.js: POST /hub/grind/plan/gym|badminton/move-to-tomorrow) -
+// dipakai dashboard.js buat ngedetect marker ini & render chip "Moved" + nyembunyiin tombol
+// Complete/Skip/Move (marker ini murni informasional, bukan plan yang masih perlu diproses).
+export const MOVED_NOTE_PREFIX = "Dipindah ke besok";
+
 // ---------- Gym Schedule & Time Configuration (terpusat, bukan hardcoded di dashboard.js) ----------
 // Senin=1 ... Minggu=7, konsisten sama convention dayOfWeekWib di modul lain. Jam latihan sengaja
 // SELALU di luar jam kerja Senin-Jumat (09:00-18:00): pagi sebelum kerja (Push/Posterior Chain/Legs

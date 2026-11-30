@@ -39,8 +39,10 @@ import { renderGrindPage } from "./dashboard.js";
 import { renderGymPage } from "./gym-page.js";
 import {
   GYM_SPLITS,
+  MOVED_NOTE_PREFIX,
   defaultSplitForDay,
   defaultGymPlanForDate,
+  defaultBadmintonPlanForDate,
   injectDefaultGymPlans,
   markCompletedGymPlans,
   validateGymScheduleOverride,
@@ -290,7 +292,7 @@ router.post("/hub/grind/plan/gym/move-to-tomorrow", requireAuth, async (req, res
       planDate: todayKey,
       sessionType: "GYM",
       subType: virtual.sub_type,
-      instructions: `Dipindah ke besok — ${virtual.instructions || virtual.sub_type}`,
+      instructions: `${MOVED_NOTE_PREFIX} — ${virtual.instructions || virtual.sub_type}`,
       status: "SKIPPED",
     });
 
@@ -298,6 +300,42 @@ router.post("/hub/grind/plan/gym/move-to-tomorrow", requireAuth, async (req, res
   } catch (err) {
     console.error(err);
     redirectWithError(res, `Failed to move gym plan: ${err.message}`);
+  }
+});
+
+// Sama persis pola-nya kayak /hub/grind/plan/gym/move-to-tomorrow di atas, buat plan Badminton
+// virtual (default Sabtu pagi). HARUS didaftarin sebelum /hub/grind/plan/:id/move-to-tomorrow
+// juga, alasan sama (lihat komentar di atas).
+router.post("/hub/grind/plan/badminton/move-to-tomorrow", requireAuth, async (req, res) => {
+  try {
+    const phone = req.user.phone;
+    const todayKey = todayDateKeyWib();
+
+    const existing = await getPlanByDate(phone, todayKey, "BADMINTON");
+    if (existing) return redirectWithError(res, "Badminton plan hari ini bukan virtual lagi, pakai Move to Tomorrow biasa.");
+
+    const virtual = defaultBadmintonPlanForDate(todayKey);
+    if (!virtual) return redirectWithError(res, "Nggak ada jadwal Badminton default hari ini.");
+
+    const planId = await createPlan(phone, {
+      planDate: todayKey,
+      sessionType: "BADMINTON",
+      instructions: virtual.instructions,
+      status: "SKIPPED",
+    });
+    await movePlanToDate(phone, planId, tomorrowDateKeyWib());
+
+    await createPlan(phone, {
+      planDate: todayKey,
+      sessionType: "BADMINTON",
+      instructions: `${MOVED_NOTE_PREFIX} — ${virtual.title}`,
+      status: "SKIPPED",
+    });
+
+    res.redirect("/hub/grind?ok=1");
+  } catch (err) {
+    console.error(err);
+    redirectWithError(res, `Failed to move badminton plan: ${err.message}`);
   }
 });
 

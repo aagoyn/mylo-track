@@ -281,6 +281,19 @@ router.post("/hub/grind/plan/gym/move-to-tomorrow", requireAuth, async (req, res
       status: "SKIPPED",
     });
     await movePlanToDate(phone, planId, tomorrowDateKeyWib());
+
+    // Row di atas barusan dipindah tanggalnya ke besok, jadi hari ini nggak kesisa jejak apapun -
+    // virtual plan bakal auto ke-generate ulang pas halaman di-load lagi (defaultGymPlanForDate
+    // cuma ngecek hari dalam seminggu, nggak tau soal history), keliatan kayak nggak kejadian
+    // apa-apa. Row kedua ini DIBIARIN di hari ini (nggak ikut dipindah) - cuma penanda/catatan.
+    await createPlan(phone, {
+      planDate: todayKey,
+      sessionType: "GYM",
+      subType: virtual.sub_type,
+      instructions: `Dipindah ke besok — ${virtual.instructions || virtual.sub_type}`,
+      status: "SKIPPED",
+    });
+
     res.redirect("/hub/grind?ok=1");
   } catch (err) {
     console.error(err);

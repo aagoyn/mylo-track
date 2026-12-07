@@ -29,6 +29,8 @@ const CALORIE_PAGE_CSS = `
   .target-edit-btn .svg-icon { margin: 0; }
   .card-header-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
   .log-food-tabs .tab-panel[hidden] { display: none; }
+  /* Tab Manual: input kalori + makro diisi sendiri (tanpa AI), grid 2 kolom biar ringkas */
+  .manual-food-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
 
   /* Dialog Edit Targets: input/select/button DEFAULT nggak ke-cover shared CSS (rule-nya di-scope
      ke .form-card/.glass-card, dialog ini bukan keduanya) - sebelumnya jatuh ke style putih/abu
@@ -149,11 +151,12 @@ function logFoodTabsHtml() {
   return `<div class="card glass-card">
     <div class="card-label">${svgIconLabel("flame", "Log Food", { size: 16 })}</div>
     <div class="segmented-tabs log-food-tabs">
-      <button type="button" class="segmented-tab active" data-tab-target="text">Text</button>
+      <button type="button" class="segmented-tab active" data-tab-target="manual">Manual</button>
+      <button type="button" class="segmented-tab" data-tab-target="text">AI</button>
       <button type="button" class="segmented-tab" data-tab-target="photo">Photo</button>
     </div>
 
-    <div class="tab-panel" data-tab-panel="text">
+    <div class="tab-panel" data-tab-panel="text" hidden>
       <form method="POST" action="/dashboard/calorie/food-text" id="food-text-form">
         <input type="text" name="description" placeholder="e.g. fried rice 1 serving" required>
         <button type="submit" id="food-text-submit">Save</button>
@@ -170,6 +173,21 @@ function logFoodTabsHtml() {
         <div class="upload-progress" id="food-photo-progress" hidden>
           <div class="upload-progress-bar"></div>
         </div>
+      </form>
+    </div>
+
+    <div class="tab-panel" data-tab-panel="manual">
+      <form method="POST" action="/dashboard/calorie/food-manual">
+        <input type="text" name="food_name" placeholder="Food name" required>
+        <div class="manual-food-grid">
+          <input type="number" min="0" step="1" inputmode="numeric" name="calories" placeholder="Calories (kcal)" required>
+          <input type="number" min="0" step="0.1" inputmode="decimal" name="weight" placeholder="Weight g (optional)">
+          <input type="number" min="0" step="0.1" inputmode="decimal" name="protein" placeholder="Protein g" required>
+          <input type="number" min="0" step="0.1" inputmode="decimal" name="carbs" placeholder="Carbs g (optional)">
+          <input type="number" min="0" step="0.1" inputmode="decimal" name="fat" placeholder="Fat g (optional)">
+          <input type="number" min="0" step="0.1" inputmode="decimal" name="sugar" placeholder="Sugar g (optional)">
+        </div>
+        <button type="submit">Save</button>
       </form>
     </div>
   </div>`;

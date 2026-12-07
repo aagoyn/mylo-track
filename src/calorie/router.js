@@ -345,6 +345,53 @@ router.post("/dashboard/calorie/food-text", requireAuth, async (req, res) => {
   }
 });
 
+// Log manual tanpa AI - user isi sendiri kalori & makro, disimpan sebagai 1 item supaya
+// fitur edit item / re-analyze di log tetap jalan kayak log hasil AI.
+router.post("/dashboard/calorie/food-manual", requireAuth, async (req, res) => {
+  const foodName = (req.body.food_name || "").trim();
+  const calories = parseInt(req.body.calories, 10);
+  if (!foodName) return redirectWithError(res, "/dashboard/calorie", "Food name is required.");
+  if (isNaN(calories) || calories < 0) {
+    return redirectWithError(res, "/dashboard/calorie", "Invalid calories.");
+  }
+  const proteinRaw = parseFloat(req.body.protein);
+  if (isNaN(proteinRaw) || proteinRaw < 0) {
+    return redirectWithError(res, "/dashboard/calorie", "Invalid protein.");
+  }
+
+  const num = (v) => {
+    const n = parseFloat(v);
+    return isNaN(n) || n < 0 ? 0 : Math.round(n * 10) / 10;
+  };
+  const item = {
+    name: foodName,
+    weight_g: num(req.body.weight) || null,
+    calories,
+    protein_g: num(req.body.protein),
+    carbs_g: num(req.body.carbs),
+    fat_g: num(req.body.fat),
+    sugar_g: num(req.body.sugar),
+  };
+  const analysis = {
+    food_name: foodName,
+    items: [item],
+    notes: "Manual entry",
+    calories: item.calories,
+    protein_g: item.protein_g,
+    carbs_g: item.carbs_g,
+    fat_g: item.fat_g,
+    sugar_g: item.sugar_g,
+  };
+
+  try {
+    await saveFoodLog({ phone: req.user.phone, analysis, imageUrl: null });
+    res.redirect("/dashboard/calorie?ok=1");
+  } catch (err) {
+    console.error(err);
+    redirectWithError(res, "/dashboard/calorie", `Failed to save log: ${err.message}`);
+  }
+});
+
 router.post(
   "/dashboard/calorie/food-photo",
   requireAuth,

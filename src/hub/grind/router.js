@@ -34,7 +34,12 @@ import {
   getGymScheduleOverrides,
   setGymScheduleOverride,
   deleteGymScheduleOverride,
+  replaceGymSets,
+  getKnownExerciseNames,
+  sessionTimeFromEndTime,
+  nowTimeWib,
 } from "./supabase.js";
+import { parseGymLogText, parseDurationMin } from "./parse.js";
 import { renderGrindPage } from "./dashboard.js";
 import { renderGymPage } from "./gym-page.js";
 import {
@@ -69,6 +74,27 @@ function sportForSessionType(sessionType) {
   if (sessionType === "SWIM") return "swim";
   if (sessionType === "REST") return null;
   return "run";
+}
+
+// session_date dari form (field Date - buat nyatet sesi yang lupa di-log). Kosong = hari ini;
+// tanggal ke depan ditolak.
+function resolveSessionDate(raw) {
+  const todayKey = todayDateKeyWib();
+  const str = String(raw || "").trim();
+  if (!str) return todayKey;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(str)) throw new Error("Invalid date.");
+  if (str > todayKey) throw new Error("Can't log a session for a future date.");
+  return str;
+}
+
+// Kalau form nggak bawa plan_id (log manual, mis. buat kemarin), tautin otomatis ke plan PENDING
+// di tanggal itu yang olahraganya sama - biar plan kemarin ikut jadi DONE. Plan virtual (Gym/
+// Badminton default) nggak perlu, statusnya diturunin dari ada/nggaknya sesi (markCompletedGymPlans).
+async function resolvePlanId(phone, rawPlanId, sessionDate, sport) {
+  if (rawPlanId) return rawPlanId;
+  const plans = await getPlanRange(phone, sessionDate, sessionDate);
+  const match = plans.find((p) => p.status === "PENDING" && sportForSessionType(p.session_type) === sport);
+  return match ? match.id : null;
 }
 
 const PLAN_TYPE_TO_SUBTYPE = { EASY: "Easy", QUALITY: "Tempo", "LONG RUN": "Long Run", "RACE DAY": "Race" };
@@ -158,6 +184,10 @@ router.get("/hub/grind", requireAuth, async (req, res) => {
 
     let openForm = req.query.form || null;
     let prefill = null;
+    // ?date=YYYY-MM-DD (tombol "Log" di jadwal yang udah lewat, mis. Badminton default kemarin)
+    if (/^\d{4}-\d{2}-\d{2}$/.test(req.query.date || "") && req.query.date <= todayKey) {
+      prefill = { sessionDate: req.query.date };
+    }
     if (req.query.complete && /^\d+$/.test(req.query.complete)) {
       const plan = await getPlanById(phone, req.query.complete);
       if (plan) {
@@ -166,6 +196,7 @@ router.get("/hub/grind", requireAuth, async (req, res) => {
           openForm = sport;
           prefill = {
             planId: plan.id,
+            sessionDate: plan.plan_date <= todayKey ? plan.plan_date : todayKey,
             subType: PLAN_TYPE_TO_SUBTYPE[plan.session_type] || null,
             distanceKm: plan.target_distance_km,
           };
@@ -475,19 +506,19 @@ router.post("/hub/grind/gym-schedule/reset", requireAuth, async (req, res) => {
 function registerDistanceSportRoute(path, type) {
   router.post(path, requireAuth, async (req, res) => {
     const distanceRaw = (req.body.distance_km || "").trim();
-    const durationMinRaw = (req.body.duration_min || "").trim();
     const avgHrRaw = (req.body.avg_hr || "").trim();
     const distanceKm = distanceRaw ? (type === "SWIM" ? parseFloat(distanceRaw) / 1000 : parseFloat(distanceRaw)) : null;
 
     try {
+      const sessionDate = resolveSessionDate(req.body.session_date);
       await createSession(req.user.phone, {
-        planId: req.body.plan_id || null,
-        sessionDate: todayDateKeyWib(),
+        planId: await resolvePlanId(req.user.phone, req.body.plan_id, sessionDate, type === "SWIM" ? "swim" : "run"),
+        sessionDate,
         sessionTime: req.body.session_time === "PM" ? "PM" : "AM",
         type,
         subType: req.body.sub_type,
         distanceKm,
-        durationMin: durationMinRaw ? parseInt(durationMinRaw, 10) : null,
+        durationMin: readDurationMin(req.body.duration_min),
         avgPace: (req.body.avg_pace || "").trim(),
         avgHr: avgHrRaw ? parseInt(avgHrRaw, 10) : null,
         notes: (req.body.notes || "").trim(),
@@ -502,17 +533,17 @@ function registerDistanceSportRoute(path, type) {
 
 function registerDurationSportRoute(path, type) {
   router.post(path, requireAuth, async (req, res) => {
-    const durationMinRaw = (req.body.duration_min || "").trim();
     const avgHrRaw = (req.body.avg_hr || "").trim();
 
     try {
+      const sessionDate = resolveSessionDate(req.body.session_date);
       await createSession(req.user.phone, {
-        planId: req.body.plan_id || null,
-        sessionDate: todayDateKeyWib(),
+        planId: await resolvePlanId(req.user.phone, req.body.plan_id, sessionDate, type.toLowerCase()),
+        sessionDate,
         sessionTime: req.body.session_time === "PM" ? "PM" : "AM",
         type,
         subType: req.body.sub_type,
-        durationMin: durationMinRaw ? parseInt(durationMinRaw, 10) : null,
+        durationMin: readDurationMin(req.body.duration_min),
         avgHr: avgHrRaw ? parseInt(avgHrRaw, 10) : null,
         notes: (req.body.notes || "").trim(),
       });
@@ -530,7 +561,6 @@ registerDurationSportRoute("/hub/grind/sessions/badminton", "BADMINTON");
 registerDurationSportRoute("/hub/grind/sessions/tennis", "TENNIS");
 
 router.post("/hub/grind/sessions/gym", requireAuth, async (req, res) => {
-  const durationMinRaw = (req.body.duration_min || "").trim();
 
   const exerciseNames = [].concat(req.body["exercise_name[]"] || []);
   const setOrders = [].concat(req.body["set_order[]"] || []);
@@ -543,10 +573,11 @@ router.post("/hub/grind/sessions/gym", requireAuth, async (req, res) => {
     const sessionId = await createSession(req.user.phone, {
       planId: req.body.plan_id || null,
       sessionDate: todayDateKeyWib(),
-      sessionTime: req.body.session_time === "PM" ? "PM" : "AM",
+      // tombol Done sekali-tap di schedule nggak ngirim session_time - pakai jam WIB sekarang
+      sessionTime: req.body.session_time ? (req.body.session_time === "PM" ? "PM" : "AM") : defaultSessionTimeWib(),
       type: "GYM",
       subType: req.body.sub_type,
-      durationMin: durationMinRaw ? parseInt(durationMinRaw, 10) : null,
+      durationMin: readDurationMin(req.body.duration_min),
       notes: (req.body.notes || "").trim(),
     });
 
@@ -561,6 +592,60 @@ router.post("/hub/grind/sessions/gym", requireAuth, async (req, res) => {
       }))
       .filter((s) => s.exerciseName);
 
+    await addGymSets(sessionId, sets);
+    res.redirect("/hub/grind?ok=1");
+  } catch (err) {
+    console.error(err);
+    redirectWithError(res, `Failed to save gym session: ${err.message}`);
+  }
+});
+
+// Parse textarea "Workout log" (format "Nama Gerakan" + "Set 1: 45 kg x 8") jadi sets. Nama yang
+// cocok case-insensitive sama gerakan yang pernah dicatat dipakai versi lamanya (biar PREVIOUS/PR
+// nyambung). Throw kalau ada baris yang nggak kebaca, biar nggak ada set yang hilang diam-diam.
+async function parseGymLogForUser(phone, text) {
+  const { sets, errors } = parseGymLogText(text);
+  if (errors.length) {
+    throw new Error(`Couldn't read these lines: ${errors.slice(0, 3).map((l) => `"${l}"`).join(", ")}${errors.length > 3 ? ` (+${errors.length - 3} more)` : ""}`);
+  }
+  if (!sets.length) return sets;
+
+  const known = new Map((await getKnownExerciseNames(phone)).map((n) => [n.toLowerCase(), n]));
+  return sets.map((s) => ({ ...s, exerciseName: known.get(s.exerciseName.toLowerCase()) || s.exerciseName }));
+}
+
+// Durasi dari form - lihat parseDurationMin (terima "52", "51:55", "51.55", "1:05:30").
+function readDurationMin(raw) {
+  const min = parseDurationMin(raw);
+  if (Number.isNaN(min)) throw new Error(`Couldn't read duration "${raw}" - use minutes (52) or min:sec (51:55).`);
+  return min == null ? null : Math.round(min * 1000) / 1000;
+}
+
+function cleanEndTime(raw) {
+  const str = String(raw || "").trim();
+  return /^\d{1,2}:\d{2}$/.test(str) ? str : null;
+}
+
+// Dialog "Done" Gym di /hub/grind - nyatet sesi GYM hari ini tanpa harus lewat workout tracker:
+// jam selesai (default jam WIB sekarang, bisa di-override), durasi opsional, & paste log opsional.
+router.post("/hub/grind/sessions/gym/quick", requireAuth, async (req, res) => {
+  const phone = req.user.phone;
+  // hari yang udah lewat tanpa jam -> nggak ngarang jam sekarang, cukup AM/PM default
+  const endTime = cleanEndTime(req.body.end_time) || (req.body.session_date && req.body.session_date !== todayDateKeyWib() ? null : nowTimeWib());
+
+  try {
+    const sessionDate = resolveSessionDate(req.body.session_date);
+    const sets = await parseGymLogForUser(phone, req.body.gym_log);
+    const sessionId = await createSession(phone, {
+      planId: await resolvePlanId(phone, req.body.plan_id, sessionDate, "gym"),
+      sessionDate,
+      sessionTime: sessionTimeFromEndTime(endTime) || "AM",
+      endTime,
+      type: "GYM",
+      subType: req.body.sub_type,
+      durationMin: readDurationMin(req.body.duration_min),
+      notes: (req.body.notes || "").trim(),
+    });
     await addGymSets(sessionId, sets);
     res.redirect("/hub/grind?ok=1");
   } catch (err) {
@@ -590,20 +675,26 @@ router.post("/hub/grind/sessions/rest", requireAuth, async (req, res) => {
 
 router.post("/hub/grind/sessions/:id/update", requireAuth, async (req, res) => {
   const distanceRaw = (req.body.distance_km || "").trim();
-  const durationMinRaw = (req.body.duration_min || "").trim();
   const avgHrRaw = (req.body.avg_hr || "").trim();
   // hidden field (historyRowHtml) biar tau cara konversi jarak - lihat registerDistanceSportRoute
   const distanceKm = distanceRaw ? (req.body.type === "SWIM" ? parseFloat(distanceRaw) / 1000 : parseFloat(distanceRaw)) : null;
 
+  const isGym = req.body.type === "GYM";
+
   try {
+    // parse duluan - kalau log-nya ada baris yang nggak kebaca, batal semua (nggak setengah kesimpen)
+    const gymSets = isGym && req.body.gym_log !== undefined ? await parseGymLogForUser(req.user.phone, req.body.gym_log) : null;
+
     await updateSession(req.user.phone, req.params.id, {
       sessionDate: (req.body.session_date || "").trim(),
+      endTime: isGym && req.body.end_time !== undefined ? cleanEndTime(req.body.end_time) : undefined,
       distanceKm,
-      durationMin: durationMinRaw ? parseInt(durationMinRaw, 10) : null,
+      durationMin: readDurationMin(req.body.duration_min),
       avgPace: (req.body.avg_pace || "").trim(),
       avgHr: avgHrRaw ? parseInt(avgHrRaw, 10) : null,
       notes: (req.body.notes || "").trim(),
     });
+    if (gymSets) await replaceGymSets(req.user.phone, req.params.id, gymSets);
     res.redirect("/hub/grind?ok=1");
   } catch (err) {
     console.error(err);

@@ -387,6 +387,13 @@ create table if not exists grind_gym_sets (
 );
 alter table grind_gym_sets enable row level security;
 
+-- Jam selesai sesi (HH:MM WIB, teks) - diisi dari dialog "Done" Gym di /hub/grind (bisa di-override
+-- manual, default jam saat tombol ditekan) & bisa diedit lewat Edit di history. Null buat sesi lama.
+alter table grind_sessions add column if not exists end_time text;
+
+-- Durasi boleh pecahan menit (input "51:55" = 51 menit 55 detik -> 51.917) - sebelumnya int.
+alter table grind_sessions alter column duration_min type numeric(8,3);
+
 -- Tipe set ("working"/"warmup"/"failure", lihat gym-page.js badge SET) & target RPE per set -
 -- dipakai mesin Personal Record (personal-best.js) buat ngecualiin warm-up dari perhitungan rekor
 -- beban/1RM. default 'working' biar baris lama (sebelum kolom ini ada) tetap ikut terhitung.

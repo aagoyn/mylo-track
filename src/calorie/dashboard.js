@@ -12,7 +12,6 @@ const CALORIE_PAGE_CSS = `
   /* Header "Calorie Tracker" pakai badge SVG custom (lihat navHeader iconHtml di
      renderCalorieDashboard) - bukan <img class="header-icon"> PNG default, biar seragam sama
      treatment icon-badge di tempat lain (36x36, warm taupe, bukan 40x40 default .icon-badge). */
-  .calorie-header-badge { width: 36px; height: 36px; border-radius: 10px; }
 
   /* Jarak lega & konsisten antar-kartu di bagian atas (Calories Today -> macro grid -> Log Food) -
      sebelumnya cuma margin-top 12px dari .macro-cards, nempel ke Log Food di bawahnya. */
@@ -259,7 +258,7 @@ ${faviconLink("/icons/calorie.png")}
 <body>
   <div class="container">
     ${navHeader({
-      iconHtml: `<span class="icon-badge calorie-header-badge">${svgIcon("flame", { size: 20 })}</span>`,
+      iconHtml: `<span class="icon-badge header-icon-badge">${svgIcon("flame", { size: 20 })}</span>`,
       title: "Calorie Tracker",
     })}
 

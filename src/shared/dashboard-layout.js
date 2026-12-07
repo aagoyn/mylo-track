@@ -543,6 +543,8 @@ export const DASHBOARD_CSS = `
   }
   .icon-badge .svg-icon { margin: 0; }
   .icon-badge img { width: 20px; height: 20px; object-fit: contain; }
+  /* Badge ikon judul header (navHeader iconHtml) - Grind & Calorie, ikonnya sama dengan tab bottom nav */
+  .header-icon-badge { width: 36px; height: 36px; border-radius: 10px; }
 
   /* Varian warna kartu Bento /hub (Spending = solid aksen, Vault = tint lembut pas minus) - FLAT,
      sengaja TANPA glass/blur (beda sama .glass-card yang dipakai Grind/TODO/dialog/FAB), sesuai
@@ -996,18 +998,16 @@ export function iconBadgeHtml(innerHtml) {
   return `<span class="icon-badge">${innerHtml}</span>`;
 }
 
-// Floating bottom nav (kapsul 4 tab: Home/Grind/Gym/Spend) - dipanggil eksplisit di tiap halaman
-// yang mau pakai (/hub, /hub/grind, /hub/grind/gym, /dashboard/spending sejauh ini), BUKAN
-// auto-inject global lewat middleware, biar halaman lain (Vault/Clocked/Mood/dst) nggak kena efek
-// samping tanpa diminta.
+// Floating bottom nav (kapsul 4 tab: Home/Grind/Spend/Calorie) - dipanggil eksplisit di tiap
+// halaman yang mau pakai, BUKAN auto-inject global lewat middleware.
 // currentPath: path halaman yang lagi dibuka (hardcode per call site, bukan dari req) - dipakai
-// buat nentuin tab mana yang "active". Grind sengaja exclude /hub/grind/gym (match-nya sendiri)
-// biar pas lagi di halaman Gym, tab yang nyala cuma Gym - bukan dua-duanya.
+// buat nentuin tab mana yang "active". Halaman /hub/grind/gym ikut nyalain tab Grind (Gym nggak
+// punya tab sendiri lagi, diakses dari halaman Grind).
 const BOTTOM_NAV_ITEMS = [
   { href: "/hub", label: "Home", icon: "layoutGrid", match: (p) => p === "/hub" },
-  { href: "/hub/grind", label: "Grind", icon: "activity", match: (p) => p.startsWith("/hub/grind") && !p.startsWith("/hub/grind/gym") },
+  { href: "/hub/grind", label: "Grind", icon: "activity", match: (p) => p.startsWith("/hub/grind") },
   { href: "/dashboard/spending", label: "Spend", icon: "wallet", match: (p) => p.startsWith("/dashboard/spending") },
-  { href: "/hub/grind/gym", label: "Gym", icon: "dumbbell", match: (p) => p.startsWith("/hub/grind/gym") },
+  { href: "/dashboard/calorie", label: "Calorie", icon: "flame", match: (p) => p.startsWith("/dashboard/calorie") },
 ];
 
 export function bottomNavHtml(currentPath) {

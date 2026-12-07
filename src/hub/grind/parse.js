@@ -120,3 +120,190 @@ export function parseTrainingPlanTsv(text) {
   }
   return rows;
 }
+
+// ---------- Paste log Gym (teks bebas) <-> sets ----------
+// Format yang diterima (satu gerakan per blok, nama gerakan di baris sendiri, diikuti baris Set):
+//   Full Squat
+//   Set 1: 25 kg x 10 [Warm-up]
+//   Set 2: 45 kg x 8 @ RPE 8
+//   Lever Narrow Grip Seated Row
+//   Set 1: 10 reps
+//   Front Plank
+//   Set 1: 45s
+// Gerakan berbasis durasi (45s) disimpan di kolom reps sebagai detik - sama kayak mode SEC di
+// gym-page.js. Tag opsional: [Warm-up] / [Failure] / [Working]. Nama gerakan yang diketik huruf
+// kecil semua di-Title Case; router.js juga nyocokin case-insensitive ke nama yang udah pernah
+// dipakai biar PREVIOUS/PR tetap nyambung.
+
+const SET_LINE_RE = /^set\s*(\d+)\s*[:.)\-]?\s*(.*)$/i;
+
+function parseSetType(tag) {
+  const t = String(tag || "").toLowerCase().replace(/[^a-z]/g, "");
+  if (t.startsWith("warm") || t === "wu") return "warmup";
+  if (t.startsWith("fail")) return "failure";
+  return "working";
+}
+
+function parseSetBody(body) {
+  let rest = body;
+  let setType = "working";
+  const tagMatch = rest.match(/\[([^\]]+)\]/);
+  if (tagMatch) {
+    setType = parseSetType(tagMatch[1]);
+    rest = rest.replace(tagMatch[0], " ");
+  }
+
+  let rpe = null;
+  const rpeMatch = rest.match(/@?\s*rpe\s*(\d+(?:[.,]\d+)?)/i);
+  if (rpeMatch) {
+    rpe = parseFloat(rpeMatch[1].replace(",", "."));
+    rest = rest.replace(rpeMatch[0], " ");
+  }
+  rest = rest.trim();
+
+  let m = rest.match(/^(\d+(?:[.,]\d+)?)\s*kg\s*[x×*]\s*(\d+)\s*(?:reps?)?$/i);
+  if (m) return { weightKg: parseFloat(m[1].replace(",", ".")), reps: parseInt(m[2], 10), setType, rpe };
+
+  m = rest.match(/^(\d+)\s*(?:reps?|x)?$/i);
+  if (m) return { weightKg: null, reps: parseInt(m[1], 10), setType, rpe };
+
+  m = rest.match(/^(\d+)\s*(?:s|sec|secs|second|seconds|detik)$/i);
+  if (m) return { weightKg: null, reps: parseInt(m[1], 10), setType, rpe };
+
+  return null;
+}
+
+function tidyExerciseName(raw) {
+  const name = raw.trim().replace(/[:\-–]+$/, "").trim();
+  if (name && name === name.toLowerCase()) {
+    return name.replace(/\b([a-z])/g, (c) => c.toUpperCase());
+  }
+  return name;
+}
+
+// Return { sets: [{exerciseName, setOrder, weightKg, reps, setType, rpe}], errors: [baris] }.
+// errors != [] artinya ada baris yang nggak kebaca - router nolak simpan biar nggak ada set yang
+// diam-diam hilang.
+export function parseGymLogText(text) {
+  const sets = [];
+  const errors = [];
+  let currentExercise = null;
+  let autoOrder = 0;
+
+  for (const rawLine of String(text || "").split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+
+    const setMatch = line.match(SET_LINE_RE);
+    if (setMatch) {
+      if (!currentExercise) {
+        errors.push(line);
+        continue;
+      }
+      const parsed = parseSetBody(setMatch[2]);
+      if (!parsed) {
+        errors.push(line);
+        continue;
+      }
+      autoOrder += 1;
+      sets.push({
+        exerciseName: currentExercise,
+        setOrder: parseInt(setMatch[1], 10) || autoOrder,
+        ...parsed,
+      });
+      continue;
+    }
+
+    currentExercise = tidyExerciseName(line);
+    autoOrder = 0;
+  }
+
+  return { sets, errors };
+}
+
+function isTimedExerciseName(name) {
+  return /plank/i.test(name || "");
+}
+
+const SET_TYPE_TAG = { warmup: " [Warm-up]", failure: " [Failure]" };
+
+// Kebalikan parseGymLogText - dipakai buat prefill textarea Edit di history biar bisa diedit &
+// disimpan ulang dengan format yang sama.
+export function formatGymLogText(gymSets) {
+  const order = [];
+  const byExercise = new Map();
+  for (const s of gymSets || []) {
+    const name = s.exercise_name ?? s.exerciseName;
+    if (!byExercise.has(name)) {
+      byExercise.set(name, []);
+      order.push(name);
+    }
+    byExercise.get(name).push(s);
+  }
+
+  return order
+    .map((name) => {
+      const lines = byExercise
+        .get(name)
+        .sort((a, b) => (a.set_order ?? a.setOrder) - (b.set_order ?? b.setOrder))
+        .map((s) => {
+          const weight = s.weight_kg ?? s.weightKg;
+          const reps = s.reps;
+          let body;
+          if (weight != null) body = `${Number(weight)} kg x ${reps ?? 0}`;
+          else if (isTimedExerciseName(name)) body = `${reps ?? 0}s`;
+          else body = `${reps ?? 0} reps`;
+          const tag = SET_TYPE_TAG[s.set_type ?? s.setType] || "";
+          const rpe = s.rpe != null ? ` @ RPE ${Number(s.rpe)}` : "";
+          return `Set ${s.set_order ?? s.setOrder}: ${body}${rpe}${tag}`;
+        });
+      return [name, ...lines].join("\n");
+    })
+    .join("\n\n");
+}
+
+// ---------- Durasi sesi (kolom duration_min, numeric menit pecahan) ----------
+// Input yang diterima: "52" (menit), "51:55" / "51.55" (menit:detik - format jam olahraga),
+// "1:05:30" (jam:menit:detik), "52.5" (menit desimal, kalau angka di belakang titik bukan 2 digit).
+// Return menit (bisa pecahan), null kalau kosong, NaN kalau formatnya nggak kebaca.
+export function parseDurationMin(raw) {
+  const str = String(raw ?? "").trim().replace(",", ".");
+  if (!str) return null;
+
+  let m = str.match(/^(\d+):(\d{1,2}):(\d{1,2})$/);
+  if (m) {
+    if (+m[2] >= 60 || +m[3] >= 60) return NaN;
+    return +m[1] * 60 + +m[2] + +m[3] / 60;
+  }
+  m = str.match(/^(\d+)[:.](\d{2})$/);
+  if (m) {
+    if (+m[2] >= 60) return NaN;
+    return +m[1] + +m[2] / 60;
+  }
+  m = str.match(/^(\d+)(?::(\d))?$/);
+  if (m) return +m[1] + (m[2] ? +m[2] / 60 : 0);
+  m = str.match(/^\d+(\.\d+)?$/);
+  if (m) return parseFloat(str);
+  return NaN;
+}
+
+// 52 -> "52min", 51.9167 -> "51:55", 95.5 -> "1:35:30"
+export function formatDurationMin(min) {
+  const n = Number(min);
+  if (!n) return "";
+  const totalSec = Math.round(n * 60);
+  const h = Math.floor(totalSec / 3600);
+  const mm = Math.floor((totalSec % 3600) / 60);
+  const ss = totalSec % 60;
+  if (!ss) return h ? `${h}:${String(mm).padStart(2, "0")}:00` : `${mm}min`;
+  return h ? `${h}:${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}` : `${mm}:${String(ss).padStart(2, "0")}`;
+}
+
+// Nilai buat prefill input Edit: 52 -> "52", 51.9167 -> "51:55"
+export function durationInputValue(min) {
+  const n = Number(min);
+  if (!n) return "";
+  const totalSec = Math.round(n * 60);
+  if (totalSec % 60 === 0) return String(totalSec / 60);
+  return `${Math.floor(totalSec / 60)}:${String(totalSec % 60).padStart(2, "0")}`;
+}

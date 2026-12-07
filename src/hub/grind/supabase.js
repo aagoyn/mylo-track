@@ -251,7 +251,7 @@ export async function getSessionsSince(phone, sinceISO) {
 // tetap kesimpen tapi jadi sesi spontan (nggak nyambung ke plan manapun).
 export async function createSession(
   phone,
-  { planId, sessionDate, sessionTime, type, subType, durationMin, distanceKm, avgPace, avgHr, notes }
+  { planId, sessionDate, sessionTime, endTime, type, subType, durationMin, distanceKm, avgPace, avgHr, notes }
 ) {
   let linkedPlanId = null;
   if (planId) {
@@ -266,6 +266,7 @@ export async function createSession(
       plan_id: linkedPlanId,
       session_date: sessionDate,
       session_time: sessionTime,
+      ...(endTime ? { end_time: endTime } : {}),
       type,
       sub_type: subType || null,
       duration_min: durationMin ?? null,
@@ -301,7 +302,7 @@ async function revertPlanIfOrphaned(phone, planId) {
 // sessionDate dianggap "koreksi hari sebenarnya" - kalau beda dari tanggal yang kesimpen
 // sekarang, sesi itu dilepas dari plan_id lama-nya (plan itu dianggap belum tentu selesai lagi
 // di hari aslinya) sebelum balik ngecek apakah plan lama jadi yatim (lihat revertPlanIfOrphaned).
-export async function updateSession(phone, id, { sessionDate, durationMin, distanceKm, avgPace, avgHr, notes }) {
+export async function updateSession(phone, id, { sessionDate, endTime, durationMin, distanceKm, avgPace, avgHr, notes }) {
   const { data: existing, error: fetchErr } = await supabase
     .from("grind_sessions")
     .select("plan_id, session_date")
@@ -323,6 +324,9 @@ export async function updateSession(phone, id, { sessionDate, durationMin, dista
       avg_pace: avgPace || null,
       avg_hr: avgHr ?? null,
       notes: notes || null,
+      // undefined = form nggak punya field jam selesai (sesi non-Gym) -> kolomnya nggak disentuh
+      ...(endTime !== undefined ? { end_time: endTime || null } : {}),
+      ...(sessionTimeFromEndTime(endTime) ? { session_time: sessionTimeFromEndTime(endTime) } : {}),
     })
     .eq("phone", phone)
     .eq("id", id);
@@ -402,6 +406,45 @@ export async function addGymSets(sessionId, sets) {
   }));
   const { error } = await supabase.from("grind_gym_sets").insert(rows);
   if (error) throw error;
+}
+
+// Ganti SEMUA set sebuah sesi GYM (dipakai Edit -> "Workout log" di history). Kepemilikan sesi
+// dicek dulu lewat phone, karena grind_gym_sets sendiri nggak punya kolom phone.
+export async function replaceGymSets(phone, sessionId, sets) {
+  const { data: session, error: fetchErr } = await supabase
+    .from("grind_sessions")
+    .select("id")
+    .eq("phone", phone)
+    .eq("id", sessionId)
+    .eq("type", "GYM")
+    .maybeSingle();
+  if (fetchErr) throw fetchErr;
+  if (!session) throw new Error("Gym session not found.");
+
+  const { error } = await supabase.from("grind_gym_sets").delete().eq("session_id", session.id);
+  if (error) throw error;
+  await addGymSets(session.id, sets);
+}
+
+// Semua nama gerakan yang pernah dipakai user - buat nyocokin nama hasil paste log secara
+// case-insensitive ("seated row" -> "Seated Row" yang udah ada) biar PREVIOUS/PR tetap nyambung.
+export async function getKnownExerciseNames(phone) {
+  const sessions = await getAllGymSessionsWithSets(phone);
+  const names = new Set();
+  for (const s of sessions) for (const set of s.sets) names.add(set.exerciseName);
+  return [...names];
+}
+
+// "20:30" -> "PM", "07:15" -> "AM", selain format HH:MM -> null.
+export function sessionTimeFromEndTime(endTime) {
+  const m = String(endTime || "").match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return null;
+  return parseInt(m[1], 10) < 12 ? "AM" : "PM";
+}
+
+// "HH:MM" jam WIB sekarang - default jam selesai di dialog Done Gym.
+export function nowTimeWib() {
+  return getJakartaNow().toISOString().slice(11, 16);
 }
 
 // ---------- Personal Best / Personal Record (lihat personal-best.js) ----------
@@ -537,7 +580,9 @@ export async function getRecentSessions(phone, limit = 30) {
     .from("grind_gym_sets")
     .select("*")
     .in("session_id", gymIds)
-    .order("set_order", { ascending: true });
+    // urutan insert (id) = urutan gerakan aslinya; set_order cuma nomor set per gerakan, kalau
+    // di-sort pakai itu semua "Set 1" dari tiap gerakan jadi ngumpul di depan
+    .order("id", { ascending: true });
   if (setsErr) throw setsErr;
 
   const setsBySession = {};
@@ -608,7 +653,8 @@ function planSessionTypeToType(sessionType) {
 const PLAN_TYPE_TO_SUBTYPE = { EASY: "Easy", QUALITY: "Tempo", "LONG RUN": "Long Run", "RACE DAY": "Race" };
 
 // Bulk import TSV (paste dari Google Sheets/Excel) - upsert tiap baris ke grind_plans
-// berdasarkan (phone, plan_date). Baris berstatus "Selesai" dengan data aktual (atau sesi
+// berdasarkan (phone, plan_date, session_type) - HARUS sama persis dengan unique constraint
+// grind_plans di schema.sql (dulu (phone, plan_date), diganti waktu 1 tanggal boleh >1 plan). Baris berstatus "Selesai" dengan data aktual (atau sesi
 // badminton yang selesai) otomatis bikin historical record di grind_sessions juga, source
 // ditandai 'IMPORT' biar re-import nggak bikin duplikat (dicek per plan, bukan per tanggal -
 // lihat source check di bawah).
@@ -617,19 +663,40 @@ const PLAN_TYPE_TO_SUBTYPE = { EASY: "Easy", QUALITY: "Tempo", "LONG RUN": "Long
 // manual lewat web), status dari TSV TIDAK boleh menimpa balik ke PENDING/SKIPPED - sheet
 // training plan sering di-paste ulang sebelum kolom "Status"-nya diupdate manual, jadi re-import
 // nggak boleh "mengundo" progress yang udah tercatat.
+const SHEET_SESSION_TYPES = ["EASY", "QUALITY", "LONG RUN", "RACE DAY", "REST"];
+
 export async function importTrainingPlan(phone, tsvText) {
   const rows = parseTrainingPlanTsv(tsvText);
   if (!rows.length) return { imported: 0, sessionsCreated: 0 };
 
   const dates = rows.map((r) => r.planDate).sort();
   const existingPlans = await getPlanRange(phone, dates[0], dates[dates.length - 1]);
-  const existingStatusByDate = new Map(existingPlans.map((p) => [p.plan_date, p.status]));
+  const planKey = (date, type) => `${date}|${type}`;
+  const existingStatusByKey = new Map(existingPlans.map((p) => [planKey(p.plan_date, p.session_type), p.status]));
 
   let imported = 0;
   let sessionsCreated = 0;
 
   for (const row of rows) {
-    const finalStatus = existingStatusByDate.get(row.planDate) === "DONE" ? "DONE" : row.status;
+    const finalStatus = existingStatusByKey.get(planKey(row.planDate, row.sessionType)) === "DONE" ? "DONE" : row.status;
+
+    // Sheet = 1 baris per tanggal. Kalau jenis sesi tanggal itu diganti di sheet (mis. EASY -> REST),
+    // plan lama hasil import yang masih PENDING dibuang biar nggak numpuk 2 plan. Cuma jenis-jenis
+    // dari sheet lari - plan tambahan manual (Gym/Tennis/Badminton/Swim) nggak disentuh.
+    const staleIds = existingPlans
+      .filter(
+        (p) =>
+          p.plan_date === row.planDate &&
+          p.session_type !== row.sessionType &&
+          p.status === "PENDING" &&
+          SHEET_SESSION_TYPES.includes(p.session_type) &&
+          SHEET_SESSION_TYPES.includes(row.sessionType)
+      )
+      .map((p) => p.id);
+    if (staleIds.length) {
+      const { error: delErr } = await supabase.from("grind_plans").delete().eq("phone", phone).in("id", staleIds);
+      if (delErr) throw delErr;
+    }
 
     const { data: plan, error } = await supabase
       .from("grind_plans")
@@ -647,7 +714,7 @@ export async function importTrainingPlan(phone, tsvText) {
           instructions: row.instructions,
           status: finalStatus,
         },
-        { onConflict: "phone,plan_date" }
+        { onConflict: "phone,plan_date,session_type" }
       )
       .select("id")
       .single();

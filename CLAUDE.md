@@ -1,0 +1,44 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+Mylo Track: a single Node/Express (ESM) process that hosts two Telegram bots (Spending and Calorie) plus a web "Personal Hub" dashboard (Mood, Journal, Wishlist, Vault, Skincare, Clocked!, Grind). Supabase holds the data, Gemini provides the AI, and the app deploys to Render as one web service. The README (in Indonesian) has the full feature list and setup steps.
+
+The user mostly uses the **web dashboard** now, not the Telegram bots, so put web work first.
+
+## Commands
+
+- `npm install`, then `npm start` (`node src/server.js`). The app runs at `http://localhost:3000/login` and redirects to `/hub` after login.
+- `node scripts/add-user.js <username> <password> <phone>` adds an account. `phone` is the **Telegram chat ID**, not a phone number.
+- `node --check <file>` is a quick syntax check. There is no build step, linter or test suite.
+- DB schema: `supabase/schema.sql`. It is idempotent (`create table if not exists`, `alter table ... add column if not exists`, no drops). It is run manually in the Supabase SQL Editor. When you add a table or column, append it there the same idempotent way.
+
+Required env vars are documented in `.env.example`: Gemini, Supabase service key, two Telegram tokens, `SESSION_SECRET`, VAPID keys, and optional `GROQ_API_KEY`/`ANTHROPIC_API_KEY` fallbacks.
+
+## Architecture
+
+- **`src/server.js`** mounts every feature router on one express app. `express.static("public")` serves the favicons/icons, `manifest.json` and `sw.js` (PWA + web push). On listen, the app registers the Telegram command menus and starts `push-scheduler`.
+- **Feature module pattern.** Each feature folder (`src/spending`, `src/calorie`, `src/hub/<feature>`) has:
+  - `router.js`: an Express router with absolute paths such as `/hub/vault/...`, guarded by `requireAuth` from `shared/auth.js` (sets `req.user = { username, phone }`).
+  - `supabase.js`: all queries for that feature.
+  - `dashboard.js`: **server-rendered HTML as template strings** (no frontend framework or bundler). Client JS is inlined as `<script>` strings.
+  - optional `gemini.js` for AI calls.
+- **User identity = `phone`** (the Telegram chat ID). Every table is keyed by `phone`. The `app_users` table controls who may log in and who may use the bots, and it is shared across the bots and the dashboard. Sessions are an HMAC-signed cookie (`shared/auth.js`), not a DB-backed session.
+- **Shared UI**: `src/shared/dashboard-layout.js` holds the global CSS, `escapeHtml`, nav/bottom nav, icons, SVG chart helpers, and form/overlay/AJAX helper scripts. Reuse these instead of writing new styles or charts, and always `escapeHtml` user data in templates.
+- **AI calls** go through `src/shared/gemini-json.js`. It sends JSON-mode prompts to Gemini Flash and falls back (Groq, text-only; then Claude Haiku 4.5, vision-capable) only on retryable errors (429/5xx/network). The calls are stateless. In Skincare, AI output is only a *suggestion*: rules become active only after the user approves them, and `routine-engine.js` is deterministic and never calls AI.
+- **Timezone**: all "today" logic uses WIB (UTC+7) through manual offset helpers (e.g. `todayDateKeyWib`, `dayOfWeekWib` in `hub/clocked/supabase.js` / grind). Don't use the server's local time.
+- **Grind** (`src/hub/grind`) is the most complex module. Weekly plans can be "virtual" (derived from `gym-program.js` defaults, with no `grind_plans` row) and are materialized when acted on. `gym-page.js` is the standalone `/hub/grind/gym` workout tracker with heavy inline client JS.
+
+## Gotchas
+
+- **Express route order**: register literal-segment routes (e.g. `/hub/grind/plan/gym/move-to-tomorrow`) **before** param routes with the same number of segments (`/hub/grind/plan/:id/...`). Otherwise `gym` is captured as `:id` and the bigint query fails.
+- Telegram bot replies are in Indonesian. Web dashboard UI text is in English. Code comments are mostly in Indonesian.
+- Every page has its own favicon PNG in `public/icons/`.
+
+## Conventions
+
+- Never add a `Co-Authored-By` trailer to commits.
+- Don't publish previews via Artifacts. Keep them as local files.
+- Commit messages follow `feat:` / `fix:` prefixes.

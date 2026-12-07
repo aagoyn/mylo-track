@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm start)",
+      "Bash(npm install)",
+      "Bash(node --check *)",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(git show*)",
+      "Bash(codegraph *)",
+      "mcp__codegraph__codegraph_explore"
+    ],
+    "deny": [
+      "Read(./.env)"
+    ]
+  }
+}

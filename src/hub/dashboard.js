@@ -1,4 +1,4 @@
-import { DASHBOARD_CSS, escapeHtml, navHeader, faviconLink, iconLabel, svgIcon, svgIconLabel, themeToggleHtml, bottomNavHtml } from "../shared/dashboard-layout.js";
+import { DASHBOARD_CSS, escapeHtml, navHeader, faviconLink, svgIcon, svgIconLabel, themeToggleHtml, bottomNavHtml } from "../shared/dashboard-layout.js";
 import { clockedHubCardHtml } from "./clocked/dashboard.js";
 import { grindHubCardHtml } from "./grind/dashboard.js";
 
@@ -474,7 +474,7 @@ ${faviconLink("/icons/hub.png")}
 
     ${thisWeekStripHtml(thisWeek, todayKey)}
 
-    <h2>${iconLabel("/icons/grind-icon.png", "Grind")}</h2>
+    <h2>${svgIconLabel("activity", "Grind", { size: 14 })}</h2>
     <div class="card bento-card glass-card" onclick="location.href='/hub/grind'" style="cursor:pointer;">${grindCard}</div>
 
     <h2>Recent</h2>

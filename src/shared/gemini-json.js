@@ -2,7 +2,8 @@ import Anthropic from "@anthropic-ai/sdk";
 
 // Fallback ke Claude Haiku 4.5 kalau Gemini API lagi sibuk/limit - cuma aktif kalau
 // ANTHROPIC_API_KEY diisi di .env, dan cuma dipakai buat error yang "retryable"
-// (503/429/5xx/network), bukan buat error konten (400) atau JSON yang gagal di-parse.
+// (503/429/5xx/network, plus 400 "location not supported"), bukan buat error konten (400)
+// atau JSON yang gagal di-parse.
 const CLAUDE_FALLBACK_MODEL = "claude-haiku-4-5";
 let anthropicClient;
 
@@ -12,8 +13,15 @@ function getAnthropicClient() {
   return anthropicClient;
 }
 
+// 400 "User location is not supported" = IP server Render ditolak Google (region/geo-IP),
+// bukan masalah input - jadi tetap layak fallback ke Groq/Claude.
+function isLocationUnsupportedError(message) {
+  return /location is not supported/i.test(message);
+}
+
 function isRetryableGeminiError(err) {
   const message = err.message || String(err);
+  if (isLocationUnsupportedError(message)) return true;
   const statusMatch = message.match(/\[(\d{3})[^\]]*\]/);
   if (statusMatch) {
     const status = Number(statusMatch[1]);
@@ -114,6 +122,9 @@ async function tryClaudeFallback(contents) {
 // status HTTP digabung jadi satu string panjang) jadi pesan singkat yang enak dibaca user.
 function friendlyGeminiError(err) {
   const message = err.message || String(err);
+  if (isLocationUnsupportedError(message)) {
+    return "Gemini API nggak tersedia dari lokasi server ini (region server ditolak Google).";
+  }
   const statusMatch = message.match(/\[(\d{3})[^\]]*\]\s*(.*)$/s);
 
   if (statusMatch) {

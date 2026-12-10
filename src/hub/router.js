@@ -343,7 +343,9 @@ router.get("/hub", requireAuth, async (req, res) => {
         getSessionsByDate(phone, dateKey),
         getUpcomingRace(phone, dateKey),
       ]);
-      const todayPlansAll = injectDefaultGymPlans(rawTodayPlans, dateKey, dateKey);
+      // markCompletedGymPlans: plan Gym/Badminton virtual yang sesinya udah di-log hari ini jadi
+      // DONE - tanpa ini kartu Grind /hub tetap nampilin "Start Gym" padahal udah selesai.
+      const todayPlansAll = markCompletedGymPlans(injectDefaultGymPlans(rawTodayPlans, dateKey, dateKey), todaySessions);
       const todayPlan = todayPlansAll.find((p) => p.status === "PENDING") || todayPlansAll[0] || null;
       return { todayPlan, todaySessions, upcomingRace };
     })(),

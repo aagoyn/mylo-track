@@ -11,21 +11,31 @@ const MINI_APPS = [
   { icon: "shieldCheck", label: "Vault", href: "/hub/vault", accent: "var(--c-vault)" },
   { icon: "clock", label: "Clocked!", href: "/hub/clocked", accent: "var(--c-clock)" },
   { icon: "dumbbell", label: "Gym", href: "/hub/grind/gym", accent: "var(--c-grind)" },
-  { icon: "sparkle", label: "Skincare", href: "/hub/skincare", accent: "var(--c-skin)" },
-  { icon: "book", label: "Journal", href: "/hub/journal", accent: "var(--c-journal)" },
   { icon: "smile", label: "Mood", href: "/hub/mood", accent: "var(--c-mood)" },
-  { icon: "heart", label: "Wishlist", href: "/hub/wishlist", accent: "var(--c-wish)" },
+  // jarang dipakai (cek data Des 2026) - disembunyikan di "More apps" biar Hub fokus
+  { icon: "sparkle", label: "Skincare", href: "/hub/skincare", accent: "var(--c-skin)", more: true },
+  { icon: "book", label: "Journal", href: "/hub/journal", accent: "var(--c-journal)", more: true },
+  { icon: "heart", label: "Wishlist", href: "/hub/wishlist", accent: "var(--c-wish)", more: true },
 ];
 
 // Launcher ala home screen HP - ikon bulat berwarna (warna per fitur) + label kecil di bawahnya.
-function miniAppsGridHtml() {
-  const tiles = MINI_APPS.map(
-    (app) => `<a class="launcher-app" href="${app.href}" style="--fa:${app.accent}">
+function launcherTileHtml(app) {
+  return `<a class="launcher-app" href="${app.href}" style="--fa:${app.accent}">
       <span class="launcher-icon">${svgIcon(app.icon, { size: 22 })}</span>
       <span class="launcher-label">${escapeHtml(app.label)}</span>
-    </a>`
-  ).join("");
-  return `<div class="card glass-card hub-card launcher-card"><div class="launcher-grid">${tiles}</div></div>`;
+    </a>`;
+}
+
+function miniAppsGridHtml() {
+  const mainTiles = MINI_APPS.filter((a) => !a.more).map(launcherTileHtml).join("");
+  const moreApps = MINI_APPS.filter((a) => a.more);
+  const moreHtml = moreApps.length
+    ? `<details class="launcher-more">
+        <summary>More apps (${moreApps.length})</summary>
+        <div class="launcher-grid">${moreApps.map(launcherTileHtml).join("")}</div>
+      </details>`
+    : "";
+  return `<div class="card glass-card hub-card launcher-card"><div class="launcher-grid">${mainTiles}</div>${moreHtml}</div>`;
 }
 
 // ---------- This Week strip (full-width, below the 2x2 bento grid, directly above GRIND) ----------
@@ -374,6 +384,12 @@ const HUB_PAGE_CSS = `
   .launcher-app:hover .launcher-icon { transform: translateY(-2px) scale(1.04); }
   .launcher-app:active .launcher-icon { transform: scale(.94); }
   .launcher-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .launcher-more { margin-top: 12px; border-top: 1px solid var(--border, rgba(127,127,127,.18)); padding-top: 10px; }
+  .launcher-more summary { cursor: pointer; list-style: none; text-align: center; font-size: 11.5px; color: var(--text-dim); user-select: none; }
+  .launcher-more summary::-webkit-details-marker { display: none; }
+  .launcher-more summary::after { content: " ▾"; }
+  .launcher-more[open] summary::after { content: " ▴"; }
+  .launcher-more[open] .launcher-grid { margin-top: 12px; }
 
   /* FAB "+ Rp" ikut warna Spending */
   .hub-fab { background: var(--c-spend) !important; color: var(--hub-on-accent) !important; border: none !important;

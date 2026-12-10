@@ -571,7 +571,7 @@ export function exerciseGuideDialogHtml() {
           <div class="guide-muscle-badge" id="guide-muscles"></div>
           <div class="guide-rpe-badge" id="guide-rpe"></div>
         </div>
-        <button type="button" class="modal-close-btn" id="guide-close" aria-label="Tutup">✕</button>
+        <button type="button" class="modal-close-btn" id="guide-close" aria-label="Close">${svgIcon("close", { size: 14 })}</button>
       </div>
       <div class="guide-diagram-wrap" id="guide-diagram-wrap">
         <div id="guide-diagram"></div>

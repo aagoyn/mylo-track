@@ -47,6 +47,7 @@ Keep sessions cheap. These rules apply to every task in this repo:
 - **Reuse before reading**: for UI work, grep `dashboard-layout.js` for the helper/class you need rather than reading the whole file to "learn the style".
 - **Verify narrowly**: `node --check <file>` for each edited file. Only start the server / open a browser when a UI change genuinely needs visual confirmation, and only check the page that changed.
 - **No subagents or Workflows** unless the task truly spans many unrelated files or the user asks. Never `fork` for simple lookups.
+- **Browser checks go to a low-effort subagent** (the one allowed exception to the rule above). Whenever Chrome is needed (`mcp__claude-in-chrome__*`, `/run`, screenshots, clicking through the dashboard), don't drive the browser from the main session. Spawn **one** `Agent` with `subagent_type: "general-purpose"` and `effort: "low"` (never `fork`). Give it a narrow brief: the exact URL (e.g. `http://localhost:3000/hub/...`), what to check, and whether the server is already running. Ask it to report back in a few lines (pass/fail + what looked wrong), not screenshot dumps or page text.
 - **Short answers**: no file dumps, no recap of unchanged code, no option surveys. Summarize what changed in a few lines.
 - Suggest `/compact` after a long implementation phase and `/clear` when switching to an unrelated feature.
 

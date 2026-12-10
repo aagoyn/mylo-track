@@ -16,6 +16,9 @@ const CLOCKED_PAGE_CSS = `
     white-space: nowrap;
   }
   .mode-pill .svg-icon { width: 13px; height: 13px; margin: 0; }
+  .mode-pill.mode-wfh { background: var(--success-bg); color: var(--success-text); }
+  .mode-pill.mode-off { background: var(--surface-hover); color: var(--text-muted); }
+  .clocked-main-card { padding-top: 18px; padding-bottom: 18px; }
   .duration-cell { white-space: nowrap; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 `;
 
@@ -103,7 +106,7 @@ function dayOfWeekWib() {
 }
 
 function modeIconLabel(mode) {
-  return `<span class="mode-pill">${svgIcon(MODE_ICON[mode] || MODE_ICON.WFO, { size: 13 })}${MODE_LABEL[mode] || mode}</span>`;
+  return `<span class="mode-pill mode-${String(mode).toLowerCase()}">${svgIcon(MODE_ICON[mode] || MODE_ICON.WFO, { size: 13 })}${MODE_LABEL[mode] || mode}</span>`;
 }
 
 function countdownScript(elId, btnId, targetMs) {
@@ -287,12 +290,12 @@ ${faviconLink("/icons/clocked.png")}
     <div class="card glass-card clocked-reminder-banner" style="margin-bottom:12px;">
       <div>
         <div class="card-label">${svgIconLabel("bell", "Reminder Clock In/Out", { size: 15 })}</div>
-        <div class="card-sub" id="push-status">Mengecek status notifikasi...</div>
+        <div class="card-sub" id="push-status">Checking notification status...</div>
       </div>
       <button type="button" class="btn-secondary btn-sm" id="push-toggle-btn" disabled>...</button>
     </div>
 
-    <div class="card">${cardHtml}</div>
+    <div class="card glass-card clocked-main-card">${cardHtml}</div>
 
     <h2>History</h2>
     <div class="table-wrap">
@@ -328,13 +331,13 @@ function pushToggleScript() {
       const btn = document.getElementById("push-toggle-btn");
 
       if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
-        statusEl.textContent = "Browser ini nggak support push notification.";
+        statusEl.textContent = "This browser doesn't support push notifications.";
         return;
       }
 
       function render(subscribed) {
-        statusEl.textContent = subscribed ? "Reminder aktif di device ini." : "Reminder belum aktif di device ini.";
-        btn.textContent = subscribed ? "Matikan" : "Aktifkan";
+        statusEl.textContent = subscribed ? "Reminders are on for this device." : "Reminders are off on this device.";
+        btn.textContent = subscribed ? "Turn off" : "Turn on";
       }
 
       navigator.serviceWorker.ready.then(function (reg) {
@@ -366,7 +369,7 @@ function pushToggleScript() {
           }
 
           if (Notification.permission === "denied") {
-            statusEl.textContent = "Notifikasi diblokir browser. Tap ikon gembok/pengaturan di sebelah URL bar → Permissions → Notifications → Allow, lalu refresh.";
+            statusEl.textContent = "Notifications are blocked. Tap the lock/settings icon next to the URL bar → Permissions → Notifications → Allow, then refresh.";
             btn.disabled = false;
             return;
           }
@@ -377,18 +380,18 @@ function pushToggleScript() {
             })
             .then(function (permission) {
               if (permission === "denied") {
-                statusEl.textContent = "Notifikasi diblokir browser. Tap ikon gembok/pengaturan di sebelah URL bar → Permissions → Notifications → Allow, lalu refresh.";
+                statusEl.textContent = "Notifications are blocked. Tap the lock/settings icon next to the URL bar → Permissions → Notifications → Allow, then refresh.";
                 btn.disabled = false;
                 return Promise.reject(null);
               }
-              if (permission !== "granted") throw new Error("Izin notifikasi ditolak.");
+              if (permission !== "granted") throw new Error("Notification permission denied.");
               return fetch("/push/public-key").then(function (r) { return r.json(); });
             })
             .then(function (data) {
               // publicKey kosong berarti server belum disetel buat push (VAPID_PUBLIC_KEY/
               // VAPID_PRIVATE_KEY belum di-set di environment) - bedain dari "izin ditolak" biar
               // pesan errornya nggak nyesatin pas penyebabnya sebenarnya di server, bukan di HP.
-              if (!data.publicKey) throw new Error("Server belum disetel buat push notification (VAPID key kosong).");
+              if (!data.publicKey) throw new Error("Server isn't configured for push notifications (missing VAPID key).");
               return reg.pushManager.subscribe({
                 userVisibleOnly: true,
                 applicationServerKey: urlBase64ToUint8Array(data.publicKey),
@@ -409,7 +412,7 @@ function pushToggleScript() {
             .catch(function (err) {
               if (!err) return;
               console.error(err);
-              statusEl.textContent = "Gagal aktifin reminder: " + err.message;
+              statusEl.textContent = "Couldn't turn on reminders: " + err.message;
               btn.disabled = false;
             });
         });

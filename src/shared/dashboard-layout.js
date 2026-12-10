@@ -734,6 +734,7 @@ export const DASHBOARD_CSS = `
     background: var(--warning); color: #fff7ed; font-size: 13px; font-weight: 600; text-decoration: none; text-align: center; cursor: pointer;
   }
   .btn-warning:hover:not(:disabled) { background: var(--warning-hover); }
+  .btn-primary, .btn-secondary, .btn-warning { font-family: inherit; }
   .btn-primary:disabled, .btn-secondary:disabled, .btn-warning:disabled {
     opacity: 0.45; cursor: not-allowed;
   }

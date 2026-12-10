@@ -48,6 +48,7 @@ import {
   defaultSplitForDay,
   defaultGymPlanForDate,
   defaultBadmintonPlanForDate,
+  defaultRunPlanForDate,
   injectDefaultGymPlans,
   markCompletedGymPlans,
   validateGymScheduleOverride,
@@ -188,6 +189,10 @@ router.get("/hub/grind", requireAuth, async (req, res) => {
     if (/^\d{4}-\d{2}-\d{2}$/.test(req.query.date || "") && req.query.date <= todayKey) {
       prefill = { sessionDate: req.query.date };
     }
+    // ?subtype= (Log dari plan lari default, mis. "Long Run") - pre-select jenis di form Run
+    if (typeof req.query.subtype === "string" && req.query.subtype) {
+      prefill = { ...(prefill || {}), subType: req.query.subtype };
+    }
     if (req.query.complete && /^\d+$/.test(req.query.complete)) {
       const plan = await getPlanById(phone, req.query.complete);
       if (plan) {
@@ -270,6 +275,44 @@ router.post("/hub/grind/plan/:id/complete-rest", requireAuth, async (req, res) =
   } catch (err) {
     console.error(err);
     redirectWithError(res, `Failed to complete: ${err.message}`);
+  }
+});
+
+// Skip plan default (virtual Gym/Badminton/lari - belum punya row grind_plans, jadi nggak bisa
+// lewat /plan/:id/skip). Dimaterialize jadi row asli berstatus SKIPPED di tanggal itu - karena
+// tanggal itu sekarang udah punya plan asli dengan jenis yang sama, injectDefaultGymPlans nggak
+// nyisipin versi virtual-nya lagi. HARUS didaftarin SEBELUM /hub/grind/plan/:id/skip (lihat
+// Gotchas route order: "virtual" bakal ketangkep sebagai :id).
+router.post("/hub/grind/plan/virtual/skip", requireAuth, async (req, res) => {
+  try {
+    const phone = req.user.phone;
+    const planDate = String(req.body.plan_date || "");
+    const sessionType = String(req.body.session_type || "");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(planDate)) return redirectWithError(res, "Tanggal plan nggak valid.");
+
+    const virtual =
+      sessionType === "GYM"
+        ? defaultGymPlanForDate(planDate)
+        : sessionType === "BADMINTON"
+          ? defaultBadmintonPlanForDate(planDate)
+          : defaultRunPlanForDate(planDate);
+    if (!virtual || virtual.session_type !== sessionType) {
+      return redirectWithError(res, "Nggak ada jadwal default buat tanggal itu.");
+    }
+    const existing = await getPlanByDate(phone, planDate, sessionType);
+    if (existing) return redirectWithError(res, "Plan ini udah bukan default lagi, pakai Skip biasa.");
+
+    await createPlan(phone, {
+      planDate,
+      sessionType,
+      subType: virtual.sub_type,
+      instructions: virtual.instructions || virtual.title,
+      status: "SKIPPED",
+    });
+    res.redirect("/hub/grind?ok=1");
+  } catch (err) {
+    console.error(err);
+    redirectWithError(res, `Failed to skip plan: ${err.message}`);
   }
 });
 

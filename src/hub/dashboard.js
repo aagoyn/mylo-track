@@ -62,6 +62,9 @@ function upNextActionHtml(plan) {
   if (plan.virtual && plan.session_type === "GYM") {
     return `<a class="week-strip-action-pill" href="/hub/grind/gym?split=${encodeURIComponent(plan.sub_type)}" onclick="event.stopPropagation()">Log →</a>`;
   }
+  if (plan.virtual && ["EASY", "QUALITY", "LONG RUN"].includes(plan.session_type)) {
+    return `<a class="week-strip-action-pill" href="/hub/grind?form=run&subtype=${encodeURIComponent(plan.sub_type || "")}#today-logger" onclick="event.stopPropagation()">Log →</a>`;
+  }
   if (plan.virtual && plan.session_type === "BADMINTON") {
     return `<a class="week-strip-action-pill" href="/hub/grind?form=badminton#today-logger" onclick="event.stopPropagation()">Log →</a>`;
   }
@@ -91,6 +94,10 @@ function thisWeekStripHtml(thisWeek, todayKey) {
 
 // Baris "Up Next" di bawah kartu Grind - sesi PENDING berikutnya minggu ini (plan yang udah tampil
 // di kartu hari ini dikecualiin di router, lihat GET /hub). Hari ditulis kalau bukan hari ini.
+const UPNEXT_TYPE_LABEL = {
+  EASY: "Easy Run", QUALITY: "Quality Run", "LONG RUN": "Long Run", "RACE DAY": "Race Day",
+  GYM: "Gym", BADMINTON: "Badminton", REST: "Rest", SWIM: "Swim", TENNIS: "Tennis",
+};
 function upNextRowHtml(upNextPlan, todayKey) {
   if (!upNextPlan) {
     return `<div class="week-strip-upnext">
@@ -104,7 +111,7 @@ function upNextRowHtml(upNextPlan, todayKey) {
       : WEEKDAY_SHORT[new Date(`${upNextPlan.plan_date}T00:00:00Z`).getUTCDay()];
   return `<div class="week-strip-upnext">
     <span class="week-strip-upnext-label">Up Next</span>
-    <span class="week-strip-upnext-title">${escapeHtml(upNextPlan.title || upNextPlan.session_type)}</span>
+    <span class="week-strip-upnext-title">${escapeHtml(upNextPlan.title || UPNEXT_TYPE_LABEL[upNextPlan.session_type] || upNextPlan.session_type)}${upNextPlan.target_distance_km ? ` · ${upNextPlan.target_distance_km} km` : ""}</span>
     <span class="week-strip-time-badge">${day}${upNextPlan.scheduled_time ? ` · ${upNextPlan.scheduled_time}` : ""}</span>
     ${upNextActionHtml(upNextPlan)}
   </div>`;
@@ -222,6 +229,12 @@ const HUB_PAGE_CSS = `
   .plan-status-pill .svg-icon { margin: 0; }
   .plan-status-done { background: color-mix(in srgb, var(--fa) var(--hub-tint), transparent); color: var(--fa); }
   .plan-status-skipped { background: var(--hub-track); color: var(--text-muted); }
+  /* Kartu Grind versi padat (plan hari ini udah Done/Skipped) - hero kecil, pill sebaris judul */
+  .grind-hub-compact .plan-hero { margin-bottom: 2px; }
+  .grind-hub-compact .plan-hero .icon-badge { width: 38px; height: 38px; border-radius: 12px; }
+  .grind-hub-compact .plan-hero-value { font-size: 20px; }
+  .grind-hub-compact .plan-hero .plan-status-pill { margin: 0 0 0 auto; }
+  .grind-hub-compact .plan-hero-subtype { margin: 2px 0 6px; }
 
   /* ---------- Banner countdown race (di bawah salam, cuma pas race week) ---------- */
   a.card.race-banner {

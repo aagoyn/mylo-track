@@ -118,13 +118,14 @@ function extractZone(str) {
 
 // Hero "plan hari ini": icon-badge gede + angka jarak besar (buat sesi berbasis jarak) atau
 // label jenis sesi polos (Gym/Rest/dst yang nggak punya target jarak).
-function planHeroHtml(plan) {
+function planHeroHtml(plan, trailing = "") {
   const iconName = SESSION_TYPE_ICON_NAME[plan.session_type] || "activity";
-  const label = SESSION_TYPE_LABEL_TEXT[plan.session_type] || plan.session_type;
+  // Lari default (virtual) pakai judulnya ("Interval Run"), bukan label tipe polos ("Quality")
+  const label = (isVirtualRunPlan(plan) && plan.title) || SESSION_TYPE_LABEL_TEXT[plan.session_type] || plan.session_type;
   const hasDistance = plan.target_distance_km != null;
   return `<div class="plan-hero">
     <div class="icon-badge">${svgIcon(iconName, { size: 24 })}</div>
-    <div class="plan-hero-value">${hasDistance ? `${plan.target_distance_km}<span class="plan-hero-unit">km</span>` : escapeHtml(label)}</div>
+    <div class="plan-hero-value">${hasDistance ? `${plan.target_distance_km}<span class="plan-hero-unit">km</span>` : escapeHtml(label)}</div>${trailing}
   </div>
   ${hasDistance ? `<div class="plan-hero-subtype">${escapeHtml(label)}</div>` : ""}`;
 }
@@ -229,15 +230,13 @@ function raceRibbonHtml(upcomingRace) {
   </div>`;
 }
 
-// Hero race di paling atas /hub/grind - countdown besar + catatan race (kalimat sesudah judul di
+// Hero race di paling atas /hub/grind - countdown besar + judul race (catatan race sengaja nggak ditampilin; dulu kalimat sesudah judul di
 // race_name). Ganti ribbon kecil yang dulu nempel di kartu Today halaman ini.
 function raceHeroHtml(upcomingRace) {
   if (!upcomingRace) return "";
   const diff = daysUntil(upcomingRace.plan_date);
   if (diff < 0) return "";
   const title = raceShortTitle(upcomingRace.race_name);
-  const rest = String(upcomingRace.race_name || "").split(".").slice(1).join(".").trim();
-  const tip = rest.length > 170 ? `${rest.slice(0, 170).trim()}…` : rest;
   const phase = upcomingRace.phase ? ` · Week ${upcomingRace.week_num || "?"} ${upcomingRace.phase}` : "";
   const count =
     diff === 0 ? `<b>Today</b><span>race day</span>` : `<b>${diff}</b><span>day${diff === 1 ? "" : "s"} to go</span>`;
@@ -246,7 +245,6 @@ function raceHeroHtml(upcomingRace) {
     <div class="race-hero-main">
       <div class="race-hero-kicker">Race · ${escapeHtml(dateLabel(upcomingRace.plan_date))}${escapeHtml(phase)}</div>
       <div class="race-hero-title">${escapeHtml(title)}</div>
-      ${tip ? `<div class="race-hero-tip">${escapeHtml(tip)}</div>` : ""}
     </div>
     <div class="race-hero-count">${count}</div>
   </div>`;
@@ -299,7 +297,7 @@ function quickAddTilesGrindPage() {
       <button type="submit" class="quick-log-tile sport-btn" style="--fa:var(--c-rest)">${tileInner({ svg: "moon", label: "Rest" })}</button>
     </form>
   </div>
-  <button type="button" class="link-btn gym-log-link" data-gym-done="" data-gym-date="">${svgIconLabel("dumbbell", "Log a gym session without the tracker (e.g. yesterday)", { size: 13 })}</button>`;
+  <button type="button" class="link-btn gym-log-link" data-gym-done="" data-gym-date="" data-gym-log="1">${svgIconLabel("dumbbell", "Log a gym session without the tracker (e.g. yesterday)", { size: 13 })}</button>`;
 }
 
 export function grindHubCardHtml({ todayPlan, todaySessions, upcomingRace }) {
@@ -309,7 +307,14 @@ export function grindHubCardHtml({ todayPlan, todaySessions, upcomingRace }) {
   if (!todayPlan) {
     planBlock = `<div class="empty-state">No plan for today.</div>`;
   } else {
-    planBlock = `${planHeroHtml(todayPlan)}${planFactsGridHtml(todayPlan)}`;
+    // Udah Done/Skipped: pill status sebaris sama judul (hero versi padat, lihat .grind-hub-compact)
+    const compactPill =
+      todayPlan.status === "PENDING"
+        ? ""
+        : todayPlan.status === "DONE"
+          ? `<div class="plan-status-pill plan-status-done">${svgIconLabel("check", "Done", { size: 14 })}</div>`
+          : `<div class="plan-status-pill plan-status-skipped">${svgIconLabel("skip", "Skipped", { size: 14 })}</div>`;
+    planBlock = `${planHeroHtml(todayPlan, compactPill)}${planFactsGridHtml(todayPlan)}`;
 
     if (todayPlan.status === "PENDING") {
       if (todayPlan.virtual && todayPlan.session_type === "GYM") {
@@ -318,6 +323,10 @@ export function grindHubCardHtml({ todayPlan, todaySessions, upcomingRace }) {
         // gym-program.js: defaultGymPlanForDate).
         planBlock += `<div class="button-row" style="margin-top:8px;">
           <a class="btn-primary btn-sm flex-3" href="/hub/grind/gym?split=${encodeURIComponent(todayPlan.sub_type)}" onclick="event.stopPropagation()">${svgIconLabel("dumbbell", "Start Gym", { size: 14 })}</a>
+        </div>`;
+      } else if (isVirtualRunPlan(todayPlan)) {
+        planBlock += `<div class="button-row" style="margin-top:8px;">
+          <a class="btn-primary btn-sm flex-3" href="${virtualRunLogHref(todayPlan)}" onclick="event.stopPropagation()">${svgIconLabel("activity", "Log Run", { size: 14 })}</a>
         </div>`;
       } else if (todayPlan.virtual && todayPlan.session_type === "BADMINTON") {
         // Plan Badminton default (Sabtu pagi, belum ada di DB) - tombol buka form Log Badminton
@@ -339,17 +348,13 @@ export function grindHubCardHtml({ todayPlan, todaySessions, upcomingRace }) {
           </form>
         </div>`;
       }
-    } else {
-      planBlock +=
-        todayPlan.status === "DONE"
-          ? `<div class="plan-status-pill plan-status-done">${svgIconLabel("check", "Done", { size: 14 })}</div>`
-          : `<div class="plan-status-pill plan-status-skipped">${svgIconLabel("skip", "Skipped", { size: 14 })}</div>`;
     }
   }
 
   const sessionsBlock = todaySessions.length ? todaySessions.map(sessionLineHtml).join("") : "";
+  const compact = !!todayPlan && todayPlan.status !== "PENDING";
 
-  return `${raceLine}${planBlock}${sessionsBlock}`;
+  return `<div class="${compact ? "grind-hub-compact" : ""}">${raceLine}${planBlock}${sessionsBlock}</div>`;
 }
 
 // ---------- Import / Paste Training Plan (FAB + dialog, khusus halaman ini) ----------
@@ -445,6 +450,9 @@ const GRIND_PAGE_CSS = `
   /* Area expanded "Edit jam" - indent sejajar sama awal teks judul (bukan nempel ketimpa panah
      ▸ di summary), padding-left-nya ngikutin lebar arrow(~18px) + gap summary(~10px). */
   .schedule-detail-indent { padding-left: 42px; }
+  /* summary baris sesi Schedule padding-nya 0 - tanpa ini border-top .log-detail-body nempel ke
+     bawah icon badge pas di-expand */
+  .schedule-session-row > .log-detail-body { margin-top: 8px; padding-top: 6px; }
   /* Toggle "Edit jam" di dalam kartu yang udah expanded - polos tanpa panah ▸/▾ sendiri (biar
      nggak keliatan "panah dobel" numpuk sama panah expand utama kartu). */
   .inline-toggle-plain > summary::before { content: none; }
@@ -454,16 +462,20 @@ const GRIND_PAGE_CSS = `
      (browser default input[type=time] selalu putih polos, ga ngikut tema) + color-scheme: dark
      biar ikon jam bawaan browser nggak item/ilang pas dark mode. */
   .schedule-time-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
-  .schedule-time-grid label { display: block; font-size: 11px; color: var(--text-dim); margin-bottom: 4px; }
+  .schedule-time-grid label { display: block; font-size: 11px; margin-bottom: 4px; }
+  /* Samain sama input text/date (.glass-card form input) - dulu rgba putih transparan, di light
+     mode jadi keliatan kayak field disabled. Di dalam dialog, warnanya ditimpa --modal-input-*. */
   .schedule-time-grid input[type="time"] {
-    width: 100%; box-sizing: border-box; background: rgba(255, 255, 255, .06);
-    border: 1px solid rgba(255, 255, 255, .14); border-radius: 10px; color: inherit;
-    padding: 10px 12px; font-size: 14px; font-variant-numeric: tabular-nums; font-family: inherit;
+    width: 100%; box-sizing: border-box; background: var(--bg);
+    border: 1px solid var(--border); border-radius: 8px; color: var(--text);
+    padding: 0 10px; font-size: 14px; font-variant-numeric: tabular-nums; font-family: inherit;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) .schedule-time-grid input[type="time"] { color-scheme: dark; }
   }
   :root[data-theme="dark"] .schedule-time-grid input[type="time"] { color-scheme: dark; }
+  /* Tinggi seragam: picker jam bawaan browser bikin input time lebih tinggi dari input text */
+  .schedule-time-grid input { height: 38px; margin-bottom: 0 !important; }
 
   /* .inline-toggle-body button (shared, dashboard-layout.js) nge-paksa semua <button> di dalamnya
      jadi aksen (var(--accent)) - override biar tombol "Reset" (btn-secondary) di form Edit Jam
@@ -552,7 +564,6 @@ const GRIND_PAGE_CSS = `
   .race-hero-main { min-width: 0; }
   .race-hero-kicker { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--fa); }
   .race-hero-title { font-size: 18px; font-weight: 700; margin: 2px 0; }
-  .race-hero-tip { font-size: 12.5px; color: var(--text-muted); line-height: 1.45; }
   .race-hero-count { text-align: right; }
   .race-hero-count b { display: block; font-size: 38px; line-height: 1; color: var(--fa); font-variant-numeric: tabular-nums; }
   .race-hero-count span { font-size: 11.5px; color: var(--text-dim); }
@@ -571,13 +582,24 @@ const GRIND_PAGE_CSS = `
   .plan-status-pill .svg-icon { margin: 0; }
   .plan-status-done { background: color-mix(in srgb, var(--fa) var(--hub-tint), transparent); color: var(--fa); }
   .plan-status-skipped { background: var(--hub-track); color: var(--text-muted); }
-  .today-sessions { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .today-sessions { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .today-session {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; padding: 8px 12px; border-radius: 12px;
+    background: color-mix(in srgb, var(--fa) 8%, transparent);
+  }
   .today-session-title { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--fa); }
   .today-session-title .svg-icon { margin: 0; }
-  .today-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
-  .today-fact { background: color-mix(in srgb, var(--fa) 8%, transparent); border-radius: 12px; padding: 8px 10px; }
-  .today-fact b { display: block; font-size: 15px; font-variant-numeric: tabular-nums; }
+  .today-facts { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-left: auto; }
+  .today-fact { display: inline-flex; align-items: baseline; gap: 4px; }
+  .today-fact b { font-size: 14px; font-variant-numeric: tabular-nums; }
   .today-fact span { font-size: 11px; color: var(--text-dim); }
+  /* Kartu Today versi padat (plan udah Done/Skipped) */
+  .today-card-compact .plan-hero { margin-bottom: 2px; }
+  .today-card-compact .plan-hero .icon-badge { width: 38px; height: 38px; border-radius: 12px; }
+  .today-card-compact .plan-hero-value { font-size: 20px; }
+  .today-card-compact .plan-hero .plan-status-pill { margin: 0 0 0 auto; }
+  .today-card-compact .plan-hero-subtype { margin: 2px 0 6px; }
+  .today-card-compact .today-upnext { margin-top: 12px; padding-top: 10px; }
   .today-upnext {
     display: flex; align-items: center; gap: 8px; margin-top: 14px; padding-top: 12px;
     border-top: 1px solid var(--glass-list-border); font-size: 13px;
@@ -861,10 +883,24 @@ function upNextRowHtml(upNextPlan, todayKey) {
 function todayPlanAndLoggerHtml({ todayPlan, otherTodayPlans = [], todaySessions, upNextPlan, openForm, prefill, defaultTime, todayKey }) {
 
   let body;
+  // Plan udah DONE/SKIPPED/moved: kartu dipadetin (hero kecil, pill status sebaris sama judul)
+  // - nggak ada tombol aksi lagi, jadi hero gede cuma makan tempat.
+  const compact = !!todayPlan && todayPlan.status !== "PENDING";
+  let statusPill = "";
+  if (compact) {
+    const moved = isMovedGymMarker(todayPlan);
+    const statusText = moved
+      ? svgIconLabel("arrowRight", "Moved to Tomorrow", { size: 14 })
+      : todayPlan.status === "DONE"
+        ? svgIconLabel("check", "Done", { size: 14 })
+        : svgIconLabel("skip", "Skipped", { size: 14 });
+    const pillCls = moved || todayPlan.status !== "DONE" ? "plan-status-skipped" : "plan-status-done";
+    statusPill = `<div class="plan-status-pill ${pillCls}">${statusText}</div>`;
+  }
   if (!todayPlan) {
     body = `<div class="empty-state">No plan scheduled for today.</div>`;
   } else {
-    body = `${planHeroHtml(todayPlan)}${planFactsGridHtml(todayPlan)}
+    body = `${planHeroHtml(todayPlan, statusPill)}${planFactsGridHtml(todayPlan)}
       ${todayPlan.instructions ? `<div class="card-sub" style="margin-top:2px;">${escapeHtml(todayPlan.instructions)}</div>` : ""}`;
 
     if (todayPlan.status === "PENDING") {
@@ -873,16 +909,27 @@ function todayPlanAndLoggerHtml({ todayPlan, otherTodayPlans = [], todaySessions
           <a class="btn-primary btn-sm flex-3" href="/hub/grind/gym?split=${encodeURIComponent(todayPlan.sub_type)}">${svgIconLabel("dumbbell", "Start Gym", { size: 14 })}</a>
           ${quickGymDoneButtonHtml(todayPlan.sub_type, { extraClass: "flex-1" })}
         </div>
-        <form method="POST" action="/hub/grind/plan/gym/move-to-tomorrow" style="margin-top:6px;">
-          <button type="submit" class="btn-secondary btn-sm">${svgIconLabel("arrowRight", "Move to Tomorrow", { size: 14 })}</button>
-        </form>`;
+        <div class="button-row" style="margin-top:6px;">
+          <form method="POST" action="/hub/grind/plan/gym/move-to-tomorrow" class="flex-3" style="margin:0;">
+            <button type="submit" class="btn-secondary btn-sm">${svgIconLabel("arrowRight", "Move to Tomorrow", { size: 14 })}</button>
+          </form>
+          ${virtualSkipFormHtml(todayPlan, "flex-1")}
+        </div>`;
+      } else if (isVirtualRunPlan(todayPlan)) {
+        body += `<div class="button-row" style="margin-top:10px;">
+          <a class="btn-primary btn-sm flex-3" href="${virtualRunLogHref(todayPlan)}">${svgIconLabel("activity", "Log Run", { size: 14 })}</a>
+          ${virtualSkipFormHtml(todayPlan, "flex-1")}
+        </div>`;
       } else if (todayPlan.virtual && todayPlan.session_type === "BADMINTON") {
         body += `<div class="button-row" style="margin-top:10px;">
           <a class="btn-primary btn-sm flex-3" href="#form-badminton" onclick="document.getElementById('form-badminton').open=true;event.preventDefault();document.getElementById('form-badminton').scrollIntoView({behavior:'smooth'});">${svgIconLabel("racket", "Log Badminton", { size: 14 })}</a>
         </div>
-        <form method="POST" action="/hub/grind/plan/badminton/move-to-tomorrow" style="margin-top:6px;">
-          <button type="submit" class="btn-secondary btn-sm">${svgIconLabel("arrowRight", "Move to Tomorrow", { size: 14 })}</button>
-        </form>`;
+        <div class="button-row" style="margin-top:6px;">
+          <form method="POST" action="/hub/grind/plan/badminton/move-to-tomorrow" class="flex-3" style="margin:0;">
+            <button type="submit" class="btn-secondary btn-sm">${svgIconLabel("arrowRight", "Move to Tomorrow", { size: 14 })}</button>
+          </form>
+          ${virtualSkipFormHtml(todayPlan, "flex-1")}
+        </div>`;
       } else {
         const completeBtn =
           todayPlan.session_type === "REST"
@@ -900,14 +947,6 @@ function todayPlanAndLoggerHtml({ todayPlan, otherTodayPlans = [], todaySessions
           <button type="submit" class="btn-secondary btn-sm">${svgIconLabel("arrowRight", "Move to Tomorrow", { size: 14 })}</button>
         </form>`;
       }
-    } else {
-      const statusText = isMovedGymMarker(todayPlan)
-        ? `${svgIconLabel("arrowRight", "Moved to Tomorrow", { size: 14 })}`
-        : todayPlan.status === "DONE"
-          ? svgIconLabel("check", "Done", { size: 14 })
-          : svgIconLabel("skip", "Skipped", { size: 14 });
-      const pillCls = isMovedGymMarker(todayPlan) || todayPlan.status !== "DONE" ? "plan-status-skipped" : "plan-status-done";
-      body += `<div class="plan-status-pill ${pillCls}">${statusText}</div>`;
     }
   }
 
@@ -933,7 +972,7 @@ function todayPlanAndLoggerHtml({ todayPlan, otherTodayPlans = [], todaySessions
 
   const todayHeading = `Today · ${dateLabel(todayKey)}`;
   return `<h2>${escapeHtml(todayHeading)}</h2>
-  <div class="card glass-card hub-card today-card" style="--fa:${planAccent(todayPlan)}">${body}${otherPlansHtml}${sessions}${upNextRowHtml(upNextPlan, todayKey)}</div>
+  <div class="card glass-card hub-card today-card${compact ? " today-card-compact" : ""}" style="--fa:${planAccent(todayPlan)}">${body}${otherPlansHtml}${sessions}${upNextRowHtml(upNextPlan, todayKey)}</div>
   ${quickAddTilesGrindPage()}${formsHtml}`;
 }
 
@@ -1161,6 +1200,26 @@ function scheduleTimeBadgeHtml(plan) {
 // (route-nya pakai todayDateKeyWib), jadi cuma dirender di plan hari ini.
 // dateKey opsional - dipakai tombol "Log" di jadwal hari yang udah lewat (dialog kebuka dengan
 // tanggal itu); kosong = hari ini.
+// Plan lari default (virtual, lihat gym-program.js: DEFAULT_RUN_SCHEDULE) - belum ada plan.id, jadi
+// "Log" buka form Run di /hub/grind dengan jenis (subtype) & tanggal (kalau udah lewat) ke-prefill.
+function isVirtualRunPlan(plan) {
+  return !!plan && plan.virtual && ["EASY", "QUALITY", "LONG RUN"].includes(plan.session_type);
+}
+function virtualRunLogHref(plan, todayKey) {
+  const date = todayKey && plan.plan_date < todayKey ? `&date=${plan.plan_date}` : "";
+  return `/hub/grind?form=run&subtype=${encodeURIComponent(plan.sub_type || "")}${date}#today-logger`;
+}
+
+// Tombol Skip buat plan default (virtual) - POST /hub/grind/plan/virtual/skip, yang nyimpen plan
+// itu jadi row SKIPPED asli di tanggalnya (lihat router.js).
+function virtualSkipFormHtml(plan, extraClass = "") {
+  return `<form method="POST" action="/hub/grind/plan/virtual/skip" class="${extraClass}" style="margin:0;">
+    <input type="hidden" name="plan_date" value="${escapeHtml(plan.plan_date)}">
+    <input type="hidden" name="session_type" value="${escapeHtml(plan.session_type)}">
+    <button type="submit" class="btn-secondary btn-sm">Skip</button>
+  </form>`;
+}
+
 function quickGymDoneButtonHtml(split, { extraClass = "", dateKey = "", label = "Done", primary = false } = {}) {
   return `<button type="button" class="${primary ? "btn-primary" : "btn-secondary"} btn-sm ${extraClass}" data-gym-done="${escapeHtml(split || "")}" data-gym-date="${escapeHtml(dateKey)}">${svgIconLabel("check", label, { size: 14 })}</button>`;
 }
@@ -1179,7 +1238,7 @@ function gymDoneModalHtml(todayKey) {
   return `<dialog class="modal-dialog glass-card" id="gym-done-modal">
     <div class="modal-dialog-body">
       <div class="modal-dialog-header">
-        <h3>${svgIconLabel("dumbbell", "Gym Done", { size: 16 })}</h3>
+        <h3>${svgIcon("dumbbell", { size: 16 })}<span id="gym-done-title">Gym Done</span></h3>
         <button type="button" class="modal-close-btn" id="gym-done-close" aria-label="Close">${svgIcon("close", { size: 16 })}</button>
       </div>
       <form method="POST" action="/hub/grind/sessions/gym/quick">
@@ -1219,6 +1278,12 @@ function gymDoneModalScript() {
           return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
         }
       }
+      function yesterdayOf(key) {
+        var d = new Date(key + "T00:00:00Z");
+        if (isNaN(d.getTime())) return "";
+        d.setUTCDate(d.getUTCDate() - 1);
+        return d.toISOString().slice(0, 10);
+      }
       document.querySelectorAll("[data-gym-done]").forEach(function (btn) {
         btn.addEventListener("click", function (e) {
           e.preventDefault();
@@ -1227,6 +1292,11 @@ function gymDoneModalScript() {
           if (split) document.getElementById("gym-done-subtype").value = split;
           var dateInput = document.getElementById("gym-done-date");
           var pastDate = btn.getAttribute("data-gym-date");
+          // link "Log a gym session without the tracker" = nyatet sesi yang udah lewat -> default
+          // kemarin (masih bisa diganti), judul "Log Gym Session" bukan "Gym Done"
+          var isLog = btn.getAttribute("data-gym-log") === "1";
+          if (isLog && !pastDate) pastDate = yesterdayOf(dateInput.getAttribute("data-today"));
+          document.getElementById("gym-done-title").textContent = isLog ? "Log Gym Session" : "Gym Done";
           dateInput.value = pastDate || dateInput.getAttribute("data-today");
           // hari yang udah lewat: jam sekarang nggak relevan, biar diisi sendiri
           document.getElementById("gym-done-endtime").value = pastDate ? "" : nowWib();
@@ -1268,10 +1338,12 @@ function scheduleSessionRowHtml(plan, todayKey) {
             : plan.plan_date < todayKey
               ? `<div class="button-row" style="margin-top:8px;">
           ${quickGymDoneButtonHtml(plan.sub_type, { dateKey: plan.plan_date, label: "Log", primary: true })}
+          ${virtualSkipFormHtml(plan)}
         </div>`
               : `<div class="button-row" style="margin-top:8px;">
           <a class="btn-primary btn-sm" href="/hub/grind/gym?split=${encodeURIComponent(plan.sub_type)}">${svgIconLabel("dumbbell", "Start", { size: 14 })}</a>
           ${plan.plan_date === todayKey ? quickGymDoneButtonHtml(plan.sub_type) : ""}
+          ${virtualSkipFormHtml(plan)}
         </div>`
         }
         <details class="inline-toggle inline-toggle-plain" style="margin-top:8px;">
@@ -1315,14 +1387,18 @@ function scheduleSessionRowHtml(plan, todayKey) {
   // versi ringkas dari blok Gym di atas: cuma tombol "Log" ke form Badminton di /hub/grind, nggak
   // ada Edit jam karena belum ada mekanisme override buat Badminton (lihat gym-program.js:
   // defaultBadmintonPlanForDate).
-  if (plan.virtual && plan.session_type === "BADMINTON") {
+  if (plan.virtual && (plan.session_type === "BADMINTON" || isVirtualRunPlan(plan))) {
     const isDone = plan.status === "DONE";
+    const isRun = isVirtualRunPlan(plan);
+    const logHref = isRun
+      ? virtualRunLogHref(plan, todayKey)
+      : `/hub/grind?form=badminton${plan.plan_date < todayKey ? `&date=${plan.plan_date}` : ""}#today-logger`;
 
     return `<details class="log-item schedule-session-row" style="--fa:${planAccent(plan)}">
       <summary>
         <div class="schedule-session-body">
           <div class="schedule-session-top-row">
-            <div class="schedule-session-title-row">${svgIcon("racket", { size: 16 })} ${escapeHtml(plan.title || badge)}${isDone ? `<span class="schedule-done-badge">${scheduleDoneIconHtml()}</span>` : ""}</div>
+            <div class="schedule-session-title-row">${svgIcon(isRun ? "activity" : "racket", { size: 16 })} ${escapeHtml(plan.title || badge)}${isDone ? `<span class="schedule-done-badge">${scheduleDoneIconHtml()}</span>` : ""}</div>
             ${scheduleTimeBadgeHtml(plan)}
           </div>
         </div>
@@ -1332,7 +1408,8 @@ function scheduleSessionRowHtml(plan, todayKey) {
           isDone
             ? `<div class="card-sub schedule-done-text" style="margin-top:8px;">${scheduleDoneIconHtml()} Completed</div>`
             : `<div class="button-row" style="margin-top:8px;">
-          <a class="btn-primary btn-sm" href="/hub/grind?form=badminton${plan.plan_date < todayKey ? `&date=${plan.plan_date}` : ""}#today-logger">${svgIconLabel("racket", "Log", { size: 14 })}</a>
+          <a class="btn-primary btn-sm" href="${logHref}">${svgIconLabel(isRun ? "activity" : "racket", "Log", { size: 14 })}</a>
+          ${virtualSkipFormHtml(plan)}
         </div>`
         }
       </div>

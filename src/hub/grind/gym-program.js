@@ -65,6 +65,20 @@ export const DEFAULT_BADMINTON_SCHEDULE = [
   },
 ];
 
+// Jadwal lari default (virtual, sama konsepnya kayak Badminton): Selasa Interval, Rabu & Jumat
+// Easy, Minggu Long Run. Cuma nongol kalau tanggal itu belum punya plan lari/REST/race asli dari
+// import training plan (plan asli selalu menang). Jam: Selasa & Minggu pagi; Rabu & Jumat pagi
+// dipakai Gym, jadi Easy Run-nya sore setelah kerja (>=18:00). subType = opsi form Run.
+export const DEFAULT_RUN_SCHEDULE = [
+  { dayOfWeek: 2, sessionType: "QUALITY", subType: "Intervals", title: "Interval Run", startTime: "06:00", endTime: "07:00" },
+  { dayOfWeek: 3, sessionType: "EASY", subType: "Easy", title: "Easy Run", startTime: "18:30", endTime: "19:15" },
+  { dayOfWeek: 5, sessionType: "EASY", subType: "Easy", title: "Easy Run", startTime: "18:30", endTime: "19:15" },
+  { dayOfWeek: 7, sessionType: "LONG RUN", subType: "Long Run", title: "Long Run", startTime: "06:00", endTime: "08:00" },
+];
+
+// session_type plan yang dianggap "hari itu udah ada rencana lari" -> default lari nggak disisipin.
+const RUN_PLAN_TYPES = new Set(["EASY", "QUALITY", "LONG RUN", "RACE DAY", "REST"]);
+
 // Derived dari DEFAULT_GYM_SCHEDULE (bukan daftar terpisah) biar satu-satunya sumber jadwal cuma
 // DEFAULT_GYM_SCHEDULE - nggak ada 2 tempat yang bisa kebablasan nggak sinkron kalau jadwalnya
 // diubah lagi nanti.
@@ -252,6 +266,29 @@ export function defaultBadmintonPlanForDate(dateKey) {
   };
 }
 
+// Plan virtual lari default (lihat DEFAULT_RUN_SCHEDULE) - id: null, virtual: true, tentative.
+export function defaultRunPlanForDate(dateKey) {
+  const entry = DEFAULT_RUN_SCHEDULE.find((e) => e.dayOfWeek === dayOfWeekForDateKey(dateKey));
+  if (!entry) return null;
+  return {
+    id: null,
+    plan_date: dateKey,
+    session_type: entry.sessionType,
+    sub_type: entry.subType,
+    status: "PENDING",
+    target_distance_km: null,
+    target_pace: null,
+    target_hr: null,
+    instructions: null,
+    title: entry.title,
+    start_time: entry.startTime,
+    end_time: entry.endTime,
+    scheduled_time: formatScheduledTime(entry.startTime, entry.endTime),
+    tentative: true,
+    virtual: true,
+  };
+}
+
 // Sisipkan plan gym & Badminton default ke daftar plan 1 minggu (dari DB) buat tanggal-tanggal
 // yang belum punya plan GYM/BADMINTON sama sekali - dipakai weekPlans/nextWeekPlans di GET
 // /hub/grind (Schedule viewer). BEDA dari versi lama: cuma dicek session_type === "GYM"/"BADMINTON"
@@ -261,6 +298,7 @@ export function defaultBadmintonPlanForDate(dateKey) {
 export function injectDefaultGymPlans(plans, startKey, endKey, overrides) {
   const gymDates = new Set(plans.filter((p) => p.session_type === "GYM").map((p) => p.plan_date));
   const badmintonDates = new Set(plans.filter((p) => p.session_type === "BADMINTON").map((p) => p.plan_date));
+  const runDates = new Set(plans.filter((p) => RUN_PLAN_TYPES.has(p.session_type)).map((p) => p.plan_date));
   const overrideByDate = new Map((overrides || []).map((o) => [o.plan_date, o]));
   // Dilacak terpisah dari gymDates (yang cuma plan GYM ASLI) - dipakai buat nyaring Rest default
   // di bawah, soalnya plan GYM VIRTUAL yang baru disisipin di loop ini juga harus ikut diitung
@@ -283,6 +321,10 @@ export function injectDefaultGymPlans(plans, startKey, endKey, overrides) {
         merged.push(virtualBadminton);
         badmintonDates.add(cursor);
       }
+    }
+    if (!runDates.has(cursor)) {
+      const virtualRun = defaultRunPlanForDate(cursor);
+      if (virtualRun) merged.push(virtualRun);
     }
     if (cursor === endKey) break;
     cursor = addDaysToKey(cursor, 1);
@@ -317,10 +359,12 @@ export function injectDefaultGymPlans(plans, startKey, endKey, overrides) {
 export function markCompletedGymPlans(plans, sessions) {
   const loggedGymDates = new Set((sessions || []).filter((s) => s.type === "GYM").map((s) => s.session_date));
   const loggedBadmintonDates = new Set((sessions || []).filter((s) => s.type === "BADMINTON").map((s) => s.session_date));
+  const loggedRunDates = new Set((sessions || []).filter((s) => s.type === "RUN").map((s) => s.session_date));
   return plans.map((p) => {
     if (!p.virtual) return p;
     if (p.session_type === "GYM" && loggedGymDates.has(p.plan_date)) return { ...p, status: "DONE" };
     if (p.session_type === "BADMINTON" && loggedBadmintonDates.has(p.plan_date)) return { ...p, status: "DONE" };
+    if (RUN_PLAN_TYPES.has(p.session_type) && loggedRunDates.has(p.plan_date)) return { ...p, status: "DONE" };
     return p;
   });
 }

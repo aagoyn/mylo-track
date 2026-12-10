@@ -286,6 +286,12 @@ export const DASHBOARD_CSS = `
     background: var(--fab-gradient); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer;
   }
   .glass-card form button:hover { filter: brightness(1.08); }
+  /* Tombol sekunder di dalam form (Skip, Move to Tomorrow, Reset) tetep keliatan sekunder - rule
+     .glass-card form button di atas lebih spesifik dari .btn-secondary dan bikin semuanya cokelat. */
+  .glass-card form button.btn-secondary {
+    background: transparent; border: 1px solid var(--border); color: var(--text-muted); font-weight: 500;
+  }
+  .glass-card form button.btn-secondary:hover { background: var(--surface-hover); color: var(--text); filter: none; }
 
   /* minmax(0, 1fr) (bukan bare 1fr) - kolom boleh nyusut di bawah konten tile-nya, jadi grid
      nggak pernah maksa lebih lebar dari card (lihat juga .sport-tile min-width:0 & label
@@ -759,6 +765,12 @@ export const DASHBOARD_CSS = `
     max-width: 480px; width: 92vw; box-shadow: var(--glass-shadow);
     background: var(--modal-bg); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
   }
+  /* Dialog yang juga pakai .glass-card (Grind, Spending, Gym) - .glass-card nge-!important
+     background/border ke --glass-bg (kaca transparan), jadi --modal-bg solid light theme ketimpa
+     dan dialog keliatan abu-abu keruh. Dark theme nggak berubah (--modal-* alias ke --glass-*). */
+  dialog.modal-dialog.glass-card {
+    background: var(--modal-bg) !important; border-color: var(--modal-border) !important;
+  }
   dialog.modal-dialog::backdrop {
     background: var(--modal-backdrop); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
   }
@@ -780,6 +792,7 @@ export const DASHBOARD_CSS = `
   dialog.modal-dialog .modal-dialog-body input[type="text"],
   dialog.modal-dialog .modal-dialog-body input[type="number"],
   dialog.modal-dialog .modal-dialog-body input[type="date"],
+  dialog.modal-dialog .modal-dialog-body input[type="time"],
   dialog.modal-dialog .modal-dialog-body select,
   dialog.modal-dialog .modal-dialog-body textarea {
     background: var(--modal-input-bg); border-color: var(--modal-input-border); color: var(--text);

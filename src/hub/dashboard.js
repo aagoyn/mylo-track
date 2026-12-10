@@ -182,6 +182,7 @@ const HUB_PAGE_CSS = `
   /* "Mylo says" - bubble 1 kalimat di bawah greeting (lihat hub/mylo-says.js) */
   .mylo-says { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 16px; margin: -8px 0 20px; }
   .mylo-says-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: color-mix(in srgb, var(--accent, #8b7cf6) 18%, transparent); color: var(--accent, #8b7cf6); }
+  .mylo-says-icon .svg-icon { margin: 0; }
   .mylo-says p { margin: 0; font-size: 13.5px; line-height: 1.45; }
   .mylo-says b { display: block; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-dim); margin-bottom: 2px; }
 

@@ -179,6 +179,12 @@ const HUB_PAGE_CSS = `
   /* ---------- Header ---------- */
   .hub-greeting { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: clamp(1.6rem, 6vw, 2.2rem); letter-spacing: -.01em; margin-top: 6px; }
 
+  /* "Mylo says" - bubble 1 kalimat di bawah greeting (lihat hub/mylo-says.js) */
+  .mylo-says { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 16px; margin: -8px 0 20px; }
+  .mylo-says-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: color-mix(in srgb, var(--accent, #8b7cf6) 18%, transparent); color: var(--accent, #8b7cf6); }
+  .mylo-says p { margin: 0; font-size: 13.5px; line-height: 1.45; }
+  .mylo-says b { display: block; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-dim); margin-bottom: 2px; }
+
   /* ---------- Layout: 1 kolom di HP, 2 kolom di desktop ----------
      .hub-col pakai display:contents di HP biar urutan section bisa diatur pakai order
      (Grind naik ke atas Recent), terus jadi kolom beneran mulai 900px. */
@@ -610,6 +616,7 @@ function moodQuickHtml(moodToday) {
 }
 
 export function renderHubDashboard({
+  myloSays = null,
   greeting,
   dateLabel,
   username,
@@ -660,6 +667,7 @@ ${faviconLink("/icons/hub.png")}
       </div>
       <h1 class="hub-greeting">${greeting}</h1>
       <p class="hub-sub">Here's your day so far, ${escapeHtml(username)}.</p>
+      ${myloSays ? `<div class="mylo-says glass-card"><span class="mylo-says-icon">${svgIcon("sparkle", { size: 15 })}</span><p><b>Mylo says</b>${escapeHtml(myloSays)}</p></div>` : ""}
       ${raceBannerHtml(grindToday?.upcomingRace)}
     </header>
 

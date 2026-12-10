@@ -36,6 +36,7 @@ import {
 import { grindActivityRow } from "./grind/dashboard.js";
 import { injectDefaultGymPlans, markCompletedGymPlans } from "./grind/gym-program.js";
 import { renderHubDashboard } from "./dashboard.js";
+import { buildMyloSays } from "./mylo-says.js";
 import { svgIcon } from "../shared/dashboard-layout.js";
 
 const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
@@ -486,8 +487,27 @@ router.get("/hub", requireAuth, async (req, res) => {
   const isWeekend = now.getUTCDay() === 0 || now.getUTCDay() === 6; // Minggu/Sabtu (now udah di-shift ke WIB)
   const isRaceWeek = !!grindToday.upcomingRace && daysUntilDateKey(grindToday.upcomingRace.plan_date, todayKey) <= 7;
 
+  let myloSays = null;
+  try {
+    myloSays = buildMyloSays({
+      now,
+      todayKey,
+      spendingToday,
+      weeklyBudget: weeklyBudgetResult.status === "fulfilled" ? Number(weeklyBudgetResult.value.budget) || 0 : 0,
+      spentThisWeek: weekSpendTotal,
+      grindToday,
+      weekSessions: weekGrind.weekSessions,
+      weekKm,
+      moodToday,
+      journalToday,
+    });
+  } catch (err) {
+    console.error("buildMyloSays gagal:", err);
+  }
+
   res.send(
     renderHubDashboard({
+      myloSays,
       greeting: greetingForHour(now.getUTCHours(), { isWeekend, isRaceWeek }),
       dateLabel: formatDateLabelEn(now),
       username: req.user.username,

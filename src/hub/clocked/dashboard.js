@@ -462,7 +462,7 @@ export function renderClockedPage({ logs, flash, todayLog }) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Clocked!</title>
-${faviconLink("/icons/clocked.png")}
+${faviconLink("clocked")}
 <style>${DASHBOARD_CSS}</style>
 <style>${CLOCKED_PAGE_CSS}</style>
 </head>

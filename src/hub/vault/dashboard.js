@@ -130,7 +130,7 @@ export function renderVaultPage({
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vault</title>
-${faviconLink("/icons/vault.png")}
+${faviconLink("vault")}
 <style>${DASHBOARD_CSS}</style>
 </head>
 <body>

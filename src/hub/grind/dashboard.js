@@ -2167,7 +2167,7 @@ export function renderGrindPage({
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Grind</title>
-${faviconLink("/icons/grind-icon.png")}
+${faviconLink("grind")}
 <style>${DASHBOARD_CSS}</style>
 <style>${GRIND_PAGE_CSS}</style>
 </head>

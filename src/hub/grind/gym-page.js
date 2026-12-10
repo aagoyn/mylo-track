@@ -1110,7 +1110,7 @@ export function renderGymPage({ defaultTime, defaultSplit, runFatigue }) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gym Workout</title>
-${faviconLink("/icons/grind-icon.png")}
+${faviconLink("grind")}
 <style>${DASHBOARD_CSS}</style>
 <style>${GYM_PAGE_CSS}</style>
 <style>${exerciseGuideStyles()}</style>

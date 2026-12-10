@@ -77,7 +77,7 @@ function pageShell({ title, body, active, progressForms = [], overlayFormIds = [
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)}</title>
-${faviconLink("/icons/skincare.png")}
+${faviconLink("skincare")}
 <style>${DASHBOARD_CSS}</style>
 </head>
 <body>

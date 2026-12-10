@@ -404,7 +404,7 @@ export function renderSpendingDashboard({
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Spending Tracker</title>
-${faviconLink("/icons/spending.png")}
+${faviconLink("spending")}
 <style>${DASHBOARD_CSS}</style>
 <style>${SPENDING_PAGE_CSS}</style>
 </head>

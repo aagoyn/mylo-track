@@ -1108,8 +1108,35 @@ export function statBarHtml(pct) {
 // Sekalian nyangkut semua head tag + script buat PWA (manifest, theme-color, apple-touch-icon,
 // service worker registration) - dipanggil di tiap halaman jadi paling gampang numpang di sini
 // daripada nambahin tag/script yang sama di 10 file render terpisah.
-export function faviconLink(iconPath) {
-  return `<link rel="icon" type="image/png" href="${iconPath}">
+// Favicon tab browser per halaman: ikon SVG (dari SVG_ICON_PATHS) putih di atas badge warna aksen
+// fitur. Hex di-hardcode karena favicon nggak bisa baca CSS var. apple-touch-icon tetap PNG (iOS
+// nggak dukung SVG).
+const FAVICONS = {
+  hub: ["layoutGrid", "#927d6e"],
+  login: ["layoutGrid", "#927d6e"],
+  calorie: ["flame", "#d0642f"],
+  spending: ["wallet", "#23905a"],
+  clocked: ["clock", "#2f72c4"],
+  vault: ["shieldCheck", "#7c55c9"],
+  grind: ["activity", "#12857f"],
+  mood: ["smile", "#b8860b"],
+  journal: ["book", "#a8703a"],
+  skincare: ["sparkle", "#c2577f"],
+  wishlist: ["heart", "#c9485f"],
+};
+
+function faviconSvgDataUri(name) {
+  const [icon, color] = FAVICONS[name];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="${color}"/><g transform="translate(4 4) scale(0.6667)" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${SVG_ICON_PATHS[icon]}</g></svg>`;
+  return "data:image/svg+xml," + encodeURIComponent(svg);
+}
+
+// page: key FAVICONS (mis. "clocked"); path "/icons/x.png" masih didukung buat fallback PNG.
+export function faviconLink(page) {
+  const iconTag = FAVICONS[page]
+    ? `<link rel="icon" type="image/svg+xml" href="${faviconSvgDataUri(page)}">`
+    : `<link rel="icon" type="image/png" href="${page}">`;
+  return `${iconTag}
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/icons/hub.png">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#927d6e">

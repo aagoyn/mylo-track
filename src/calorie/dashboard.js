@@ -269,7 +269,7 @@ export function renderCalorieDashboard({
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Calorie Tracker</title>
-${faviconLink("/icons/calorie.png")}
+${faviconLink("calorie")}
 <style>${DASHBOARD_CSS}</style>
 <style>${CALORIE_PAGE_CSS}</style>
 </head>

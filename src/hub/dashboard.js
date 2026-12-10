@@ -652,7 +652,7 @@ export function renderHubDashboard({
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mylo Hub</title>
-${faviconLink("/icons/hub.png")}
+${faviconLink("hub")}
 <style>${DASHBOARD_CSS}</style>
 <style>${HUB_PAGE_CSS}</style>
 </head>

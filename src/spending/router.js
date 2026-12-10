@@ -5,6 +5,7 @@ import { analyzeReceiptImage } from "./gemini.js";
 import { detectCategory, EXPENSE_CATEGORIES } from "./categorize.js";
 import { parseExpenseInputs } from "./parse.js";
 import { requireAuth } from "../shared/auth.js";
+import { svgIcon } from "../shared/dashboard-layout.js";
 import { getAllowedChatIds } from "../shared/users.js";
 import { renderSpendingDashboard, categoryColor } from "./dashboard.js";
 import {
@@ -14,6 +15,8 @@ import {
   deleteLastExpenseLog,
   updateLastCategory,
   updateExpenseLogCategory,
+  updateExpenseLog,
+  deleteExpenseLog,
   getCategoryOverrides,
   getAggregatedExpenses,
   getWeeklyBudget,
@@ -411,7 +414,15 @@ function transactionItemHtml(r) {
       <div class="txn-amount${income ? " txn-income" : ""}">${income ? "+" : "-"}${formatRupiah(r.amount)}</div>
       ${categoryPillHtml(r)}
     </div>
+    <button type="button" class="icon-btn txn-edit-btn" aria-label="Edit transaction"
+      data-id="${r.id}" data-desc="${attr(r.description)}" data-amount="${Number(r.amount) || 0}"
+      data-date="${toWibDateKey(r.created_at)}">${svgIcon("edit", { size: 14 })}</button>
   </div>`;
+}
+
+// escapeHtml nggak escape kutip - buat nilai di dalam atribut data-* perlu ditambah &quot;
+function attr(str) {
+  return escapeHtml(str ?? "").replace(/"/g, "&quot;");
 }
 
 function formatTimeWib(isoString) {
@@ -621,6 +632,42 @@ router.post("/dashboard/spending/log/:id/category", requireAuth, async (req, res
   } catch (err) {
     console.error(err);
     redirectWithError(res, "/dashboard/spending", `Gagal update kategori: ${err.message}`);
+  }
+});
+
+// Edit transaksi dari modal Edit Transaction. Tanggal cuma diubah kalau beda dari tanggal asli
+// (orig_date) - jamnya disamain ke 12:00 WIB, sama kayak "Log for a past date".
+router.post("/dashboard/spending/log/:id/update", requireAuth, async (req, res) => {
+  const description = (req.body.description || "").trim();
+  const amount = parseInt(String(req.body.amount || "").replace(/\D/g, ""), 10);
+  if (!description) return res.redirect("/dashboard/spending?err=Deskripsi kosong.");
+  if (isNaN(amount) || amount <= 0) return res.redirect("/dashboard/spending?err=Nominal tidak valid.");
+
+  const dateRaw = (req.body.date || "").trim();
+  let createdAt;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateRaw) && dateRaw !== req.body.orig_date && dateRaw <= todayDateKeyWib()) {
+    const [y, m, d] = dateRaw.split("-").map(Number);
+    createdAt = new Date(Date.UTC(y, m - 1, d, 5, 0, 0)).toISOString();
+  }
+
+  try {
+    const ok = await updateExpenseLog(req.user.phone, req.params.id, { description, amount, createdAt });
+    if (!ok) return res.redirect("/dashboard/spending?err=Transaksi tidak ditemukan.");
+    res.redirect("/dashboard/spending?ok=1");
+  } catch (err) {
+    console.error(err);
+    redirectWithError(res, "/dashboard/spending", `Gagal update transaksi: ${err.message}`);
+  }
+});
+
+router.post("/dashboard/spending/log/:id/delete", requireAuth, async (req, res) => {
+  try {
+    const ok = await deleteExpenseLog(req.user.phone, req.params.id);
+    if (!ok) return res.redirect("/dashboard/spending?err=Transaksi tidak ditemukan.");
+    res.redirect("/dashboard/spending?ok=1");
+  } catch (err) {
+    console.error(err);
+    redirectWithError(res, "/dashboard/spending", `Gagal hapus transaksi: ${err.message}`);
   }
 });
 

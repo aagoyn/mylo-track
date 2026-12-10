@@ -153,6 +153,15 @@ const SPENDING_PAGE_CSS = `
     font-size: 11.5px; font-weight: 600; color: var(--c-spend); padding: 3px 10px; border-radius: 999px;
     background: color-mix(in srgb, var(--c-spend) 14%, transparent);
   }
+  .txn-edit-btn { width: 26px; height: 26px; margin-right: -4px; }
+  .txn-edit-form { display: flex; flex-direction: column; gap: 10px; }
+  .txn-edit-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+  .txn-delete-form { margin-top: 10px; }
+  .txn-delete-btn {
+    width: 100%; background: transparent; color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent);
+  }
+  .txn-delete-btn.armed { background: var(--danger); color: #fff; border-color: var(--danger); }
+  .txn-edit-note { margin: 10px 0 0; }
   @media (max-width: 520px) {
     .txn-side { flex-direction: column; align-items: flex-end; gap: 4px; }
     .spend-hero-value { font-size: 26px; }
@@ -260,6 +269,47 @@ function weeklyBudgetDialogScript() {
       var closeBtn = document.getElementById("weekly-budget-close");
       if (!btn || !dialog) return;
       btn.addEventListener("click", function () { dialog.showModal(); });
+      if (closeBtn) closeBtn.addEventListener("click", function () { dialog.close(); });
+      dialog.addEventListener("click", function (e) { if (e.target === dialog) dialog.close(); });
+    })();
+  </script>`;
+}
+
+// Modal Edit Transaction - delegasi klik di document karena list transaksi bisa diganti
+// innerHTML-nya sama hasil search AJAX. Hapus pakai tap dua kali (tanpa confirm() browser).
+function txnEditDialogScript() {
+  return `<script>
+    (function () {
+      var dialog = document.getElementById("txn-edit-dialog");
+      var form = document.getElementById("txn-edit-form");
+      var delForm = document.getElementById("txn-delete-form");
+      var delBtn = document.getElementById("txn-delete-btn");
+      var closeBtn = document.getElementById("txn-edit-close");
+      if (!dialog || !form || !delForm) return;
+      var delLabel = delBtn.innerHTML;
+      var armed = false;
+      document.addEventListener("click", function (e) {
+        var btn = e.target.closest(".txn-edit-btn");
+        if (!btn) return;
+        var id = btn.getAttribute("data-id");
+        form.action = "/dashboard/spending/log/" + id + "/update";
+        delForm.action = "/dashboard/spending/log/" + id + "/delete";
+        form.elements.description.value = btn.getAttribute("data-desc");
+        form.elements.amount.value = btn.getAttribute("data-amount");
+        form.elements.date.value = btn.getAttribute("data-date");
+        form.elements.orig_date.value = btn.getAttribute("data-date");
+        armed = false;
+        delBtn.classList.remove("armed");
+        delBtn.innerHTML = delLabel;
+        dialog.showModal();
+      });
+      delForm.addEventListener("submit", function (e) {
+        if (armed) return;
+        e.preventDefault();
+        armed = true;
+        delBtn.classList.add("armed");
+        delBtn.textContent = "Tap again to delete";
+      });
       if (closeBtn) closeBtn.addEventListener("click", function () { dialog.close(); });
       dialog.addEventListener("click", function (e) { if (e.target === dialog) dialog.close(); });
     })();
@@ -442,6 +492,26 @@ ${faviconLink("/icons/spending.png")}
     </div>
   </dialog>
 
+  <dialog class="modal-dialog glass-card" id="txn-edit-dialog">
+    <div class="modal-dialog-body">
+      <div class="modal-dialog-header">
+        <h3>${svgIconLabel("edit", "Edit Transaction")}</h3>
+        <button type="button" class="modal-close-btn" id="txn-edit-close" aria-label="Close">${svgIcon("close", { size: 16 })}</button>
+      </div>
+      <form method="POST" id="txn-edit-form" class="txn-edit-form">
+        <label>Description<input type="text" name="description" required></label>
+        <label>Amount (Rp)<input type="number" name="amount" min="1" inputmode="numeric" required></label>
+        <label>Date<input type="date" name="date" max="${todayDateKey}" required></label>
+        <input type="hidden" name="orig_date">
+        <button type="submit">Save changes</button>
+      </form>
+      <form method="POST" id="txn-delete-form" class="txn-delete-form">
+        <button type="submit" class="txn-delete-btn" id="txn-delete-btn">${svgIconLabel("trash", "Delete transaction", { size: 15 })}</button>
+      </form>
+      <p class="modal-dialog-caption txn-edit-note">Running balance for later transactions is recalculated automatically.</p>
+    </div>
+  </dialog>
+
   ${progressFormScript([
     { formId: "expense-photo-form", submitId: "expense-photo-submit", progressId: "expense-photo-progress", loadingLabel: "Reading receipt..." },
   ])}
@@ -449,6 +519,7 @@ ${faviconLink("/icons/spending.png")}
   ${txnFilterScript()}
   ${freqChipScript()}
   ${weeklyBudgetDialogScript()}
+  ${txnEditDialogScript()}
 </body>
 </html>`;
 }

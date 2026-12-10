@@ -220,6 +220,78 @@ export async function updateExpenseLogCategory(phone, id, newCategory) {
   return data.description;
 }
 
+// balance_after itu running balance urut `seq` - kalau nominal/tipe satu row berubah atau row
+// dihapus, semua row SETELAHNYA (seq >= fromSeq) harus dihitung ulang. Baseline-nya balance_after
+// row terakhir sebelum fromSeq. Cuma row yang nilainya berubah yang di-upsert (chunk 500).
+async function recomputeBalancesFrom(phone, fromSeq) {
+  const { data: prev, error: prevErr } = await supabase
+    .from("expense_logs")
+    .select("balance_after")
+    .eq("phone", phone)
+    .lt("seq", fromSeq)
+    .order("seq", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (prevErr) throw prevErr;
+
+  const { data: rows, error } = await supabase
+    .from("expense_logs")
+    .select("*")
+    .eq("phone", phone)
+    .gte("seq", fromSeq)
+    .order("seq", { ascending: true });
+  if (error) throw error;
+
+  let balance = prev ? Number(prev.balance_after) || 0 : 0;
+  const changed = [];
+  for (const r of rows || []) {
+    const amount = Number(r.amount) || 0;
+    balance = r.type === "Income" ? balance + amount : balance - amount;
+    if (Number(r.balance_after) !== balance) changed.push({ ...r, balance_after: balance });
+  }
+  for (let i = 0; i < changed.length; i += 500) {
+    const { error: upErr } = await supabase
+      .from("expense_logs")
+      .upsert(changed.slice(i, i + 500), { onConflict: "id" });
+    if (upErr) throw upErr;
+  }
+}
+
+// Edit transaksi dari web (deskripsi, nominal, tanggal). Tanggal cuma ganti created_at - urutan
+// running balance tetap ikut seq (urutan input), sama kayak "Log for a past date".
+export async function updateExpenseLog(phone, id, { description, amount, createdAt }) {
+  const patch = { description, amount };
+  if (createdAt) patch.created_at = createdAt;
+
+  const { data, error } = await supabase
+    .from("expense_logs")
+    .update(patch)
+    .eq("phone", phone)
+    .eq("id", id)
+    .select("seq")
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return false;
+
+  await recomputeBalancesFrom(phone, data.seq);
+  return true;
+}
+
+export async function deleteExpenseLog(phone, id) {
+  const { data, error } = await supabase
+    .from("expense_logs")
+    .delete()
+    .eq("phone", phone)
+    .eq("id", id)
+    .select("seq")
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return false;
+
+  await recomputeBalancesFrom(phone, data.seq);
+  return true;
+}
+
 export async function getCategoryOverrides(phone) {
   const { data, error } = await supabase
     .from("category_overrides")

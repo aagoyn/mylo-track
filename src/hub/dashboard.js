@@ -185,7 +185,9 @@ const HUB_PAGE_CSS = `
   .hub-layout { display: flex; flex-direction: column; }
   .hub-col { display: contents; }
   .hub-sec-today { order: 1; } .hub-sec-week { order: 2; } .hub-sec-grind { order: 3; }
-  .hub-sec-recent { order: 4; } .hub-sec-mood { order: 5; } .hub-sec-apps { order: 6; }
+  .hub-sec-recent { order: 4; } .hub-sec-mood { order: 5; } .hub-sec-apps { order: 6; } .hub-sec-calorie { order: 7; }
+  .hub-card-wide { grid-column: 1 / -1; }
+  .hub-sec-calorie .hub-ring-row { margin-top: 0; }
   .hub-section h2 { margin-top: 26px; }
   .hub-sec-today h2 { margin-top: 0; }
   @media (min-width: 900px) {
@@ -668,11 +670,7 @@ ${faviconLink("/icons/hub.png")}
         <section class="hub-section hub-sec-today">
           <h2>Today</h2>
           <div class="grid-2-always">
-            <a class="card glass-card hub-card bento-card" href="/dashboard/calorie" style="--fa:var(--c-cal)">
-              ${cardLabel("flame", "Calories")}
-              ${calorieCardHtml(calorieToday)}
-            </a>
-            <a class="card glass-card hub-card bento-card" href="/dashboard/spending" style="--fa:var(--c-spend); animation-delay:.04s">
+            <a class="card glass-card hub-card bento-card hub-card-wide" href="/dashboard/spending" style="--fa:var(--c-spend)">
               ${cardLabel("wallet", "Spending")}
               <div id="spending-card-body">${spendingCardInnerHtml(spendingToday)}</div>
             </a>
@@ -691,6 +689,14 @@ ${faviconLink("/icons/hub.png")}
         <section class="hub-section hub-sec-recent">
           <h2>Recent</h2>
           <div class="card glass-card hub-card tl-list" id="recent-activity-list">${recentRows}</div>
+        </section>
+
+        <!-- Calories jarang dipakai - sengaja ditaruh paling bawah (bukan dihapus) -->
+        <section class="hub-section hub-sec-calorie">
+          <h2>${svgIconLabel("flame", "Calories", { size: 14 })}</h2>
+          <a class="card glass-card hub-card bento-card" href="/dashboard/calorie" style="--fa:var(--c-cal)">
+            ${calorieCardHtml(calorieToday)}
+          </a>
         </section>
       </div>
 

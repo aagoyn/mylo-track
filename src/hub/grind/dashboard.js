@@ -2,6 +2,7 @@ import { DASHBOARD_CSS, escapeHtml, navHeader, faviconLink, svgIcon, svgIconLabe
 import { BIG_LIFT_EXERCISES, formatDurationSec } from "./personal-best.js";
 import { DEFAULT_GYM_SCHEDULE, DEFAULT_BADMINTON_SCHEDULE, MOVED_NOTE_PREFIX, GYM_SPLITS } from "./gym-program.js";
 import { formatGymLogText, formatDurationMin, durationInputValue } from "./parse.js";
+import { consistencyHeatmapHtml, liftProgressHtml, liftProgressScript, gymVolumeTrendHtml, PROGRESS_CSS } from "./progress.js";
 
 const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -2155,6 +2156,8 @@ export function renderGrindPage({
   historyLogs,
   personalBests,
   allRunSessions = [],
+  allGymSessions = [],
+  sessionDays = [],
   flash,
   openForm,
   prefill,
@@ -2170,6 +2173,7 @@ export function renderGrindPage({
 ${faviconLink("grind")}
 <style>${DASHBOARD_CSS}</style>
 <style>${GRIND_PAGE_CSS}</style>
+<style>${PROGRESS_CSS}</style>
 </head>
 <body>
   <div class="container">
@@ -2189,6 +2193,9 @@ ${faviconLink("grind")}
         ${scheduleViewerHtml({ weekPlans, nextWeekPlans, weekStart, weekEnd, nextWeekStart, nextWeekEnd, todayKey })}
       </div>
       <div class="grind-col">
+        ${consistencyHeatmapHtml({ sessionDays, weekStart, todayKey })}
+        ${liftProgressHtml(allGymSessions)}
+        ${gymVolumeTrendHtml({ allGymSessions, weekStart })}
         ${weeklyRunTrendHtml({ allRunSessions, weekStart, weekTargetKm, longestRun: personalBests?.run?.longestDistance })}
         ${sportSummaryHtml(monthSummary)}
         ${personalBestsSectionHtml(personalBests)}
@@ -2209,6 +2216,7 @@ ${faviconLink("grind")}
   ${sportSummaryToggleScript()}
   ${historyShowAllScript()}
   ${personalBestsTabScript()}
+  ${liftProgressScript()}
 </body>
 </html>`;
 }

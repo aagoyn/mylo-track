@@ -31,6 +31,7 @@ import {
   setWeeklyRunTargetKm,
   getAllRunSessions,
   getAllGymSessionsWithSets,
+  getSessionDaysSince,
   getGymScheduleOverrides,
   setGymScheduleOverride,
   deleteGymScheduleOverride,
@@ -41,6 +42,7 @@ import {
 } from "./supabase.js";
 import { parseGymLogText, parseDurationMin } from "./parse.js";
 import { renderGrindPage } from "./dashboard.js";
+import { heatmapStartKey } from "./progress.js";
 import { renderGymPage } from "./gym-page.js";
 import {
   GYM_SPLITS,
@@ -132,6 +134,7 @@ router.get("/hub/grind", requireAuth, async (req, res) => {
       allGymSessions,
       weekGymScheduleOverrides,
       nextWeekGymScheduleOverrides,
+      sessionDays,
     ] = await Promise.all([
       getSessionsByDate(phone, todayKey),
       getUpcomingRace(phone, todayKey),
@@ -145,6 +148,7 @@ router.get("/hub/grind", requireAuth, async (req, res) => {
       getAllGymSessionsWithSets(phone),
       getGymScheduleOverrides(phone, weekStart, weekEnd),
       getGymScheduleOverrides(phone, nextWeekStart, nextWeekEnd),
+      getSessionDaysSince(phone, heatmapStartKey(weekStart)),
     ]);
 
     // Personal Bests (lari) & Personal Records (gym) - dihitung dari SELURUH riwayat (bukan cuma
@@ -218,6 +222,8 @@ router.get("/hub/grind", requireAuth, async (req, res) => {
     res.send(
       renderGrindPage({
         allRunSessions,
+        allGymSessions,
+        sessionDays,
         todayPlan,
         otherTodayPlans,
         todaySessions,

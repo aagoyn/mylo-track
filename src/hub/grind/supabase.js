@@ -467,6 +467,17 @@ export async function getAllRunSessions(phone) {
   return data || [];
 }
 
+// Heatmap konsistensi di /hub/grind - cuma tanggal + tipe (ringan), semua jenis sesi.
+export async function getSessionDaysSince(phone, sinceKey) {
+  const { data, error } = await supabase
+    .from("grind_sessions")
+    .select("session_date, type")
+    .eq("phone", phone)
+    .gte("session_date", sinceKey);
+  if (error) throw error;
+  return data || [];
+}
+
 export async function getAllGymSessionsWithSets(phone) {
   const { data: sessions, error } = await supabase
     .from("grind_sessions")

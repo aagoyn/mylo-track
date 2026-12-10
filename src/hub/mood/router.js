@@ -167,7 +167,8 @@ router.post("/hub/mood", requireAuth, async (req, res) => {
 
   try {
     await saveMood(req.user.phone, mood, note);
-    res.redirect("/hub/mood?ok=1");
+    // Kartu mood cepat di /hub ngirim from=hub - balik ke /hub, bukan ke halaman Mood.
+    res.redirect(req.body.from === "hub" ? "/hub" : "/hub/mood?ok=1");
   } catch (err) {
     console.error(err);
     res.redirect(`/hub/mood?err=${encodeURIComponent(`Gagal simpan mood: ${err.message}`)}`);

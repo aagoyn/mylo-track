@@ -1,29 +1,31 @@
 import { DASHBOARD_CSS, escapeHtml, navHeader, faviconLink, svgIcon, svgIconLabel, themeToggleHtml, bottomNavHtml } from "../shared/dashboard-layout.js";
 import { clockedHubCardHtml } from "./clocked/dashboard.js";
 import { grindHubCardHtml } from "./grind/dashboard.js";
+import { CLOCK_OUT_AFTER_MS } from "./clocked/supabase.js";
 
 // Semua halaman/mini-app sekunder yang ada di src/ (selain Calories/Spending/Grind yang udah
 // kebagian kartu bento + section tersendiri di atas) - lihat masing-masing src/hub/<nama>/router.js
 // buat route persisnya. Grind sendiri nggak diulang di sini, tapi Gym (sub-halaman standalone
 // Grind, src/hub/grind/gym-page.js) ikut nongol karena belum ada link langsung ke situ dari /hub.
 const MINI_APPS = [
-  { icon: "shieldCheck", label: "Vault", href: "/hub/vault" },
-  { icon: "clock", label: "Clocked!", href: "/hub/clocked" },
-  { icon: "book", label: "Journal", href: "/hub/journal" },
-  { icon: "dumbbell", label: "Gym", href: "/hub/grind/gym" },
-  { icon: "smile", label: "Mood", href: "/hub/mood" },
-  { icon: "sparkle", label: "Skincare", href: "/hub/skincare" },
-  { icon: "heart", label: "Wishlist", href: "/hub/wishlist" },
+  { icon: "shieldCheck", label: "Vault", href: "/hub/vault", accent: "var(--c-vault)" },
+  { icon: "clock", label: "Clocked!", href: "/hub/clocked", accent: "var(--c-clock)" },
+  { icon: "dumbbell", label: "Gym", href: "/hub/grind/gym", accent: "var(--c-grind)" },
+  { icon: "sparkle", label: "Skincare", href: "/hub/skincare", accent: "var(--c-skin)" },
+  { icon: "book", label: "Journal", href: "/hub/journal", accent: "var(--c-journal)" },
+  { icon: "smile", label: "Mood", href: "/hub/mood", accent: "var(--c-mood)" },
+  { icon: "heart", label: "Wishlist", href: "/hub/wishlist", accent: "var(--c-wish)" },
 ];
 
+// Launcher ala home screen HP - ikon bulat berwarna (warna per fitur) + label kecil di bawahnya.
 function miniAppsGridHtml() {
   const tiles = MINI_APPS.map(
-    (app) => `<a class="card glass-card mini-app-tile" href="${app.href}">
-      <span class="mini-app-icon">${svgIcon(app.icon, { size: 18 })}</span>
-      <span class="mini-app-label">${escapeHtml(app.label)}</span>
+    (app) => `<a class="launcher-app" href="${app.href}" style="--fa:${app.accent}">
+      <span class="launcher-icon">${svgIcon(app.icon, { size: 22 })}</span>
+      <span class="launcher-label">${escapeHtml(app.label)}</span>
     </a>`
   ).join("");
-  return `<div class="mini-apps-grid">${tiles}</div>`;
+  return `<div class="card glass-card hub-card launcher-card"><div class="launcher-grid">${tiles}</div></div>`;
 }
 
 // ---------- This Week strip (full-width, below the 2x2 bento grid, directly above GRIND) ----------
@@ -42,7 +44,11 @@ function weekDayDotsHtml(dayStates, todayKey) {
       const cls = ["week-day-dot", `week-day-dot-${d.state}`, isToday ? "week-day-dot-today" : ""]
         .filter(Boolean)
         .join(" ");
-      return `<span class="${cls}" title="${WEEK_DOT_LETTERS[i]} · ${d.dateKey}"></span>`;
+      const mark = d.state === "done" ? "✓" : d.state === "skipped" ? "–" : "";
+      return `<span class="week-day ${isToday ? "week-day-is-today" : ""}" title="${d.dateKey}">
+        <span class="week-day-letter">${WEEK_DOT_LETTERS[i]}</span>
+        <span class="${cls}">${mark}</span>
+      </span>`;
     })
     .join("");
 }
@@ -74,15 +80,15 @@ function thisWeekStripHtml(thisWeek, todayKey) {
        ${upNextActionHtml(upNextPlan)}`
     : `<span class="week-strip-upnext-title" style="color:var(--text-dim); font-weight:500;">All caught up this week 🎉</span>`;
 
-  return `<div class="card glass-card week-strip" onclick="location.href='/hub/grind'" style="cursor:pointer;">
+  return `<div class="card glass-card hub-card week-strip" style="--fa:var(--c-grind); cursor:pointer;" onclick="location.href='/hub/grind'">
     <div class="week-strip-top">
-      <span class="week-strip-label">THIS WEEK (${escapeHtml(weekRangeLabel)})</span>
-      <div class="week-day-dots">${weekDayDotsHtml(dayStates, todayKey)}</div>
+      <span class="week-strip-label">This week · ${escapeHtml(weekRangeLabel)}</span>
     </div>
+    <div class="week-day-dots">${weekDayDotsHtml(dayStates, todayKey)}</div>
     <div class="week-strip-metrics">
-      <span>${escapeHtml(sessionsLabel)}</span>
-      <span>${escapeHtml(kmLabel)}</span>
-      <span>${escapeHtml(spendLabel)}</span>
+      <div class="week-stat"><b>${escapeHtml(sessionsLabel.replace(/ Sessions$/, ""))}</b><span>sessions</span></div>
+      <div class="week-stat"><b>${escapeHtml(kmLabel)}</b><span>run</span></div>
+      <div class="week-stat"><b>${escapeHtml(spendLabel)}</b><span>spent</span></div>
     </div>
     <div class="week-strip-upnext">
       <span class="week-strip-upnext-label">Up Next</span>
@@ -95,10 +101,18 @@ function formatRupiah(amount) {
   return `Rp${Math.round(amount).toLocaleString("id-ID")}`;
 }
 
-function activityRow({ icon, title, subtitle, time }) {
+const ACTIVITY_ACCENT = {
+  spend: "var(--c-spend)",
+  cal: "var(--c-cal)",
+  mood: "var(--c-mood)",
+  journal: "var(--c-journal)",
+  grind: "var(--c-grind)",
+};
+
+// Recent sebagai timeline vertikal - titik warna sesuai fitur asal (lihat ACTIVITY_ACCENT).
+function activityRow({ kind, title, subtitle, time }) {
   return `
-    <div class="activity-row">
-      <div class="activity-icon">${icon}</div>
+    <div class="tl-row" style="--fa:${ACTIVITY_ACCENT[kind] || "var(--accent)"}">
       <div class="activity-main">
         <div class="activity-title">${escapeHtml(title || "")}</div>
         ${subtitle ? `<div class="activity-subtitle">${escapeHtml(subtitle)}</div>` : ""}
@@ -142,30 +156,144 @@ const HUB_PAGE_CSS = `
     color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; font-family: inherit;
   }
 
-  /* ---------- This Week strip (full-width, below the 2x2 bento grid, directly above GRIND) ---------- */
-  .week-strip { display: flex; flex-direction: column; gap: 8px; margin-top: 20px; margin-bottom: 14px; }
+  /* ---------- Warna aksen per fitur ----------
+     Light = versi lebih tua/jenuh biar kebaca di atas krem; dark = versi lebih terang/pastel.
+     Pola selector-nya sama persis kayak DASHBOARD_CSS (ikut OS kecuali toggle manual). */
+  :root {
+    --c-cal: #d0642f; --c-spend: #23905a; --c-clock: #2f72c4; --c-vault: #7c55c9;
+    --c-grind: #12857f; --c-mood: #b8860b; --c-journal: #a8703a; --c-skin: #c2577f; --c-wish: #c9485f;
+    --c-danger: #c53b3b;
+    --hub-track: rgba(72, 58, 44, 0.10);
+    --hub-on-accent: #ffffff;
+    --hub-tint: 14%;
+    --hub-glow: .10;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --c-cal: #f08a5d; --c-spend: #5fc28c; --c-clock: #6aa6f0; --c-vault: #b08af0;
+      --c-grind: #4fc4c0; --c-mood: #f0c45f; --c-journal: #d9a066; --c-skin: #e59bb5; --c-wish: #f08ab0;
+      --c-danger: #f07a7a;
+      --hub-track: rgba(255, 255, 255, 0.08);
+      --hub-on-accent: #1a1512;
+      --hub-tint: 20%;
+      --hub-glow: .09;
+    }
+  }
+  :root[data-theme="dark"] {
+    --c-cal: #f08a5d; --c-spend: #5fc28c; --c-clock: #6aa6f0; --c-vault: #b08af0;
+    --c-grind: #4fc4c0; --c-mood: #f0c45f; --c-journal: #d9a066; --c-skin: #e59bb5; --c-wish: #f08ab0;
+    --c-danger: #f07a7a;
+    --hub-track: rgba(255, 255, 255, 0.08);
+    --hub-on-accent: #1a1512;
+    --hub-tint: 20%;
+    --hub-glow: .09;
+  }
+
+  /* ---------- Header ---------- */
+  .hub-greeting { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: clamp(1.6rem, 6vw, 2.2rem); letter-spacing: -.01em; margin-top: 6px; }
+  .hub-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 22px; }
+  .hub-chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; font-size: 12.5px;
+    color: var(--text-muted); background: var(--glass-bg); border: 1px solid var(--glass-border); text-decoration: none;
+  }
+  .hub-chip b { color: var(--text); font-weight: 600; }
+  .hub-chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--fa); }
+
+  /* ---------- Layout: 1 kolom di HP, 2 kolom di desktop ----------
+     .hub-col pakai display:contents di HP biar urutan section bisa diatur pakai order
+     (Grind naik ke atas Recent), terus jadi kolom beneran mulai 900px. */
+  .hub-layout { display: flex; flex-direction: column; }
+  .hub-col { display: contents; }
+  .hub-sec-today { order: 1; } .hub-sec-mood { order: 2; } .hub-sec-grind { order: 3; }
+  .hub-sec-recent { order: 4; } .hub-sec-apps { order: 5; }
+  .hub-section h2 { margin-top: 26px; }
+  .hub-sec-today h2 { margin-top: 0; }
+  @media (min-width: 900px) {
+    .container { max-width: 1080px; }
+    .hub-layout { display: grid; grid-template-columns: 1.1fr 1fr; gap: 0 22px; align-items: start; }
+    .hub-col { display: flex; flex-direction: column; }
+    .hub-col-right .hub-section:first-child h2 { margin-top: 0; }
+  }
+
+  /* ---------- Kartu beraksen (--fa = warna fitur) ---------- */
+  .hub-card { position: relative; overflow: hidden; border-radius: 18px !important; padding: 16px 16px 14px; animation: hub-rise .4s ease both; }
+  .hub-card::before {
+    content: ""; position: absolute; left: 0; top: 0; right: 0; height: 3px;
+    background: linear-gradient(90deg, var(--fa, transparent), transparent 75%);
+  }
+  .hub-card::after {
+    content: ""; position: absolute; width: 150px; height: 150px; right: -55px; top: -55px; border-radius: 50%;
+    background: var(--fa, transparent); opacity: var(--hub-glow); filter: blur(8px); pointer-events: none;
+  }
+  @keyframes hub-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .hub-card { animation: none; } }
+  .hub-card .card-label { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; margin-bottom: 0; }
+  .hub-ico {
+    width: 28px; height: 28px; border-radius: 9px; display: inline-grid; place-items: center; flex-shrink: 0;
+    background: color-mix(in srgb, var(--fa) var(--hub-tint), transparent); color: var(--fa);
+  }
+  .hub-ico .svg-icon { margin: 0; }
+  .hub-card .card-value { font-size: 21px; font-weight: 700; margin-top: 10px; letter-spacing: -.01em; }
+  .hub-card .card-sub { color: var(--text-muted); }
+  .hub-card .card-action-link { color: var(--fa); }
+  .hub-card .btn-primary { background: var(--fa); border-color: var(--fa); color: var(--hub-on-accent); }
+
+  .hub-bar { height: 7px; border-radius: 999px; background: var(--hub-track); overflow: hidden; margin: 10px 0 5px; }
+  .hub-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--fa); }
+  .hub-bar.is-over > span { background: var(--c-danger); }
+  .hub-bar-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--text-dim); }
+
+  .hub-ring-row { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+  .hub-ring { width: 58px; height: 58px; flex-shrink: 0; }
+  .hub-ring circle { fill: none; stroke-width: 7; }
+  .hub-ring .ring-bg { stroke: var(--hub-track); }
+  .hub-ring .ring-fg { stroke: var(--fa); stroke-linecap: round; transform: rotate(-90deg); transform-origin: center; }
+  .hub-ring text { fill: var(--text); font-size: 12px; font-weight: 700; }
+  .hub-ring-row .card-value { margin-top: 0; font-size: 18px; }
+  @media (max-width: 520px) {
+    .hub-ring-row { flex-direction: column; align-items: flex-start; gap: 8px; }
+    .hub-ring { width: 50px; height: 50px; }
+  }
+
+  .hub-pill-danger {
+    display: inline-flex; align-items: center; gap: 5px; margin-top: 8px; padding: 3px 10px; border-radius: 999px;
+    background: color-mix(in srgb, var(--c-danger) 14%, transparent); color: var(--c-danger); font-size: 12px; font-weight: 600;
+  }
+  .hub-pill-danger .svg-icon { margin: 0; }
+
+  /* ---------- Mood cepat ---------- */
+  .mood-quick { display: flex; gap: 6px; margin-top: 12px; }
+  .mood-quick form { flex: 1; margin: 0; }
+  /* Selector-nya sengaja lebih spesifik dari ".glass-card form button" (shared) biar nggak ketimpa. */
+  .glass-card .mood-quick form button {
+    width: 100%; margin: 0; filter: none; color: inherit; font-family: inherit; font-size: 22px; line-height: 1; padding: 10px 0; border-radius: 14px; cursor: pointer;
+    background: var(--glass-list-bg); border: 1px solid var(--glass-list-border); transition: transform .12s ease, background .12s ease;
+  }
+  .glass-card .mood-quick form button:hover { transform: scale(1.06); background: color-mix(in srgb, var(--fa) var(--hub-tint), transparent); }
+  .glass-card .mood-quick form button.is-active { background: color-mix(in srgb, var(--fa) var(--hub-tint), transparent); border-color: var(--fa); }
+
+  /* ---------- This Week (di bawah kartu Grind) ---------- */
+  .week-strip { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
   .week-strip-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  .week-strip-label { font-size: 11px; font-weight: 700; letter-spacing: .04em; color: var(--text-dim); }
-  .week-day-dots { display: flex; gap: 6px; }
+  .week-strip-label { font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); }
+  .week-day-dots { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .week-day { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  .week-day-letter { font-size: 11px; color: var(--text-dim); }
+  .week-day-is-today .week-day-letter { color: var(--text); font-weight: 700; }
   .week-day-dot {
-    position: relative; width: 9px; height: 9px; border-radius: 999px; border: 1.5px solid var(--border);
-    background: transparent; box-sizing: border-box;
+    width: 100%; max-width: 38px; aspect-ratio: 1; border-radius: 11px; display: grid; place-items: center;
+    border: 1.5px solid var(--hub-track); font-size: 13px; font-weight: 700; color: var(--fa); box-sizing: border-box;
   }
-  .week-day-dot-done { background: var(--success); border-color: var(--success); }
-  .week-day-dot-planned { border-style: dashed; border-color: var(--accent); }
-  /* Skipped - muted grey fill + a small diagonal strike, clearly different from both the solid
-     accent "done" dot and the dashed "planned" outline. */
-  .week-day-dot-skipped { background: var(--text-dim); border-color: var(--text-dim); opacity: .55; }
-  .week-day-dot-skipped::after {
-    content: ""; position: absolute; left: -1px; right: -1px; top: 50%; height: 1px;
-    background: var(--bg); transform: translateY(-50%) rotate(-45deg);
-  }
-  .week-day-dot-today { box-shadow: 0 0 0 2px rgba(201, 115, 104, .3); }
-  .week-strip-metrics { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--text); }
-  .week-strip-metrics span:not(:last-child)::after { content: "·"; margin-left: 8px; color: var(--text-dim); font-weight: 400; }
+  .week-day-dot-done { background: color-mix(in srgb, var(--fa) var(--hub-tint), transparent); border-color: var(--fa); }
+  .week-day-dot-planned { border-style: dashed; border-color: color-mix(in srgb, var(--fa) 60%, transparent); }
+  .week-day-dot-skipped { background: var(--hub-track); color: var(--text-dim); border-color: transparent; }
+  .week-day-dot-today { box-shadow: 0 0 0 3px color-mix(in srgb, var(--fa) 28%, transparent); }
+  .week-strip-metrics { display: flex; gap: 18px; }
+  .week-stat b { display: block; font-size: 16px; color: var(--text); }
+  .week-stat span { font-size: 11.5px; color: var(--text-dim); }
   .week-strip-upnext {
     display: flex; align-items: center; gap: 8px; font-size: 12.5px;
-    padding-top: 8px; border-top: 1px solid var(--border);
+    padding-top: 10px; border-top: 1px solid var(--glass-list-border);
   }
   .week-strip-upnext-label { flex-shrink: 0; color: var(--text-dim); font-weight: 600; }
   .week-strip-upnext-title {
@@ -180,9 +308,19 @@ const HUB_PAGE_CSS = `
   .week-strip-action-pill {
     flex-shrink: 0; display: inline-flex; align-items: center; gap: 3px;
     padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
-    background: var(--accent-deep); color: var(--accent-light); cursor: pointer; border: none;
+    background: color-mix(in srgb, var(--fa) var(--hub-tint), transparent); color: var(--fa); cursor: pointer; border: none;
     text-decoration: none; font-family: inherit;
   }
+
+  /* ---------- Recent: timeline ---------- */
+  .tl-list { position: relative; padding: 6px 16px 6px 34px; }
+  .tl-list::before { content: ""; position: absolute; left: 20px; top: 18px; bottom: 18px; width: 2px; border-radius: 2px; background: var(--hub-track); }
+  .tl-row { position: relative; display: flex; align-items: flex-start; gap: 10px; padding: 9px 0; }
+  .tl-row::before {
+    content: ""; position: absolute; left: -19px; top: 13px; width: 10px; height: 10px; border-radius: 50%;
+    background: var(--fa); box-shadow: 0 0 0 3px color-mix(in srgb, var(--fa) 22%, transparent);
+  }
+  .tl-row .activity-main { flex: 1; min-width: 0; }
 
   dialog.qe-dialog {
     border: 1px solid var(--glass-border); border-radius: 16px; padding: 0; margin: auto; color: var(--text);
@@ -225,20 +363,23 @@ const HUB_PAGE_CSS = `
     to { opacity: 1; transform: translate(-50%, 0); }
   }
 
-  /* Grid app launcher "Mini Apps & Tools" - 2 kolom compact horizontal (icon kiri + label kanan
-     sejajar presisi di 1 baris), ganti dari 3 kolom kotak besar icon-on-top sebelumnya. */
-  .mini-apps-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .mini-app-tile {
-    min-height: unset; padding: 12px 14px; display: flex; flex-direction: row; align-items: center;
-    justify-content: flex-start; gap: 10px; text-align: left; text-decoration: none; color: var(--text);
+  /* ---------- Apps launcher ---------- */
+  .launcher-card { padding: 16px 10px; }
+  .launcher-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 6px; }
+  .launcher-app { display: flex; flex-direction: column; align-items: center; gap: 7px; text-decoration: none; color: var(--text-muted); font-size: 11.5px; font-weight: 500; }
+  .launcher-icon {
+    width: 50px; height: 50px; border-radius: 16px; display: grid; place-items: center; color: var(--fa);
+    background: linear-gradient(145deg, color-mix(in srgb, var(--fa) 30%, transparent), color-mix(in srgb, var(--fa) 10%, transparent));
+    border: 1px solid color-mix(in srgb, var(--fa) 30%, transparent); transition: transform .15s ease;
   }
-  .mini-app-tile:active { transform: scale(0.96); transition: transform 0.1s ease; }
-  .mini-app-icon {
-    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-    width: 34px; height: 34px; border-radius: 10px; background: var(--accent-deep); color: var(--accent-light);
-  }
-  .mini-app-icon .svg-icon { margin: 0; }
-  .mini-app-label { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .launcher-icon .svg-icon { margin: 0; }
+  .launcher-app:hover .launcher-icon { transform: translateY(-2px) scale(1.04); }
+  .launcher-app:active .launcher-icon { transform: scale(.94); }
+  .launcher-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* FAB "+ Rp" ikut warna Spending */
+  .hub-fab { background: var(--c-spend) !important; color: var(--hub-on-accent) !important; border: none !important;
+    box-shadow: 0 10px 28px color-mix(in srgb, var(--c-spend) 40%, transparent) !important; }
 `;
 
 // Dialog Quick Expense + wiring-nya: FAB buka dialog (autofocus input), chip 1-tap langsung
@@ -288,16 +429,19 @@ function quickExpenseScript() {
       function updateSpendingCard(data) {
         var body = document.getElementById("spending-card-body");
         if (!body) return;
-        var safeHtml = "";
-        if (data.safeToSpend != null) {
-          var over = data.todayTotal > data.safeToSpend;
-          safeHtml = '<div class="card-sub ' + (over ? "text-danger-soft" : "text-success") + '">Safe: ' + formatRupiah(data.safeToSpend) + '/day</div>';
+        var total = data.todayTotal || 0;
+        var safe = data.safeToSpend;
+        var barHtml = "";
+        if (safe != null && safe > 0) {
+          var pct = Math.round(Math.max(0, Math.min(1, total / safe)) * 100);
+          barHtml =
+            '<div class="hub-bar' + (total > safe ? " is-over" : "") + '"><span style="width:' + pct + '%"></span></div>' +
+            '<div class="hub-bar-meta"><span>' + Math.round((total / safe) * 100) + '%</span><span>safe ' + formatRupiah(safe) + '</span></div>';
         }
         body.innerHTML =
-          '<div class="card-value">' + formatRupiah(data.todayTotal) + '</div>' +
+          '<div class="card-value">' + (total > 0 ? formatRupiah(total) : "No spending yet") + '</div>' +
           '<div class="card-sub">' + data.todayCount + ' transaction' + (data.todayCount === 1 ? "" : "s") + ' today</div>' +
-          safeHtml +
-          '<div class="card-action-link">View spending<svg class="svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></div>';
+          barHtml;
       }
 
       function prependRecent(item) {
@@ -306,9 +450,9 @@ function quickExpenseScript() {
         var empty = list.querySelector(".empty-state");
         if (empty) empty.remove();
         var row = document.createElement("div");
-        row.className = "activity-row";
+        row.className = "tl-row";
+        row.style.setProperty("--fa", "var(--c-spend)");
         row.innerHTML =
-          '<div class="activity-icon">${svgIcon("wallet", { size: 16 })}</div>' +
           '<div class="activity-main"><div class="activity-title"></div><div class="activity-subtitle"></div></div>' +
           '<div class="activity-time"></div>';
         row.querySelector(".activity-title").textContent = item.description;
@@ -377,6 +521,105 @@ function quickExpenseScript() {
   </script>`;
 }
 
+const MOOD_QUICK = [
+  { mood: "terrible", emoji: "😫", label: "Terrible" },
+  { mood: "bad", emoji: "😕", label: "Bad" },
+  { mood: "okay", emoji: "😐", label: "Okay" },
+  { mood: "good", emoji: "🙂", label: "Good" },
+  { mood: "great", emoji: "😍", label: "Great" },
+];
+
+function clamp01(x) {
+  return Math.max(0, Math.min(1, x));
+}
+
+function cardLabel(icon, text) {
+  return `<div class="card-label"><span class="hub-ico">${svgIcon(icon, { size: 15 })}</span>${escapeHtml(text)}</div>`;
+}
+
+// Isi kartu Spending - dipakai render awal DAN (versi JS-nya) di quickExpenseScript biar
+// markup-nya sama persis setelah update in-place.
+function spendingCardInnerHtml(spendingToday) {
+  const total = spendingToday?.total || 0;
+  const count = spendingToday?.count || 0;
+  const safe = spendingToday?.safeToSpendPerDay;
+  const bar =
+    safe != null && safe > 0
+      ? `<div class="hub-bar ${total > safe ? "is-over" : ""}"><span style="width:${Math.round(clamp01(total / safe) * 100)}%"></span></div>
+         <div class="hub-bar-meta"><span>${Math.round((total / safe) * 100)}%</span><span>safe ${formatRupiah(safe)}</span></div>`
+      : "";
+  return `
+    <div class="card-value">${total > 0 ? formatRupiah(total) : "No spending yet"}</div>
+    <div class="card-sub">${count} transaction${count === 1 ? "" : "s"} today</div>
+    ${bar}`;
+}
+
+function calorieCardHtml(calorieToday) {
+  const kcal = Math.round(calorieToday?.calories || 0);
+  const target = calorieToday?.target || null;
+  const ratio = target ? kcal / target : 0;
+  const circ = 2 * Math.PI * 24;
+  const ring = `<svg class="hub-ring" viewBox="0 0 58 58" aria-hidden="true">
+      <circle class="ring-bg" cx="29" cy="29" r="24"/>
+      <circle class="ring-fg" cx="29" cy="29" r="24" stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${(circ * (1 - clamp01(ratio))).toFixed(1)}"/>
+      <text x="29" y="33" text-anchor="middle">${target ? `${Math.round(ratio * 100)}%` : "—"}</text>
+    </svg>`;
+  return `
+    <div class="hub-ring-row">
+      ${ring}
+      <div>
+        <div class="card-value">${kcal > 0 ? `${kcal.toLocaleString("en-US")} kcal` : "0 kcal"}</div>
+        <div class="card-sub">${target ? `of ${Number(target).toLocaleString("en-US")} target` : "No target set"}${kcal > 0 && calorieToday?.protein_g ? ` · ${calorieToday.protein_g}g protein` : ""}</div>
+      </div>
+    </div>
+    <div class="card-action-link">${svgIcon("plus", { size: 14 })}Log food</div>`;
+}
+
+// Progress bar menuju jam pulang (9 jam dari clock-in) - cuma kalau lagi WFO & belum clock out.
+function clockedProgressHtml(clockedToday) {
+  if (!clockedToday || clockedToday.work_mode !== "WFO" || !clockedToday.clock_in_at || clockedToday.clock_out_at) return "";
+  const startMs = new Date(clockedToday.clock_in_at).getTime();
+  const pct = Math.round(clamp01((Date.now() - startMs) / CLOCK_OUT_AFTER_MS) * 100);
+  const outAt = new Date(startMs + CLOCK_OUT_AFTER_MS + 7 * 3600000).toISOString().slice(11, 16);
+  return `<div class="hub-bar"><span style="width:${pct}%"></span></div>
+    <div class="hub-bar-meta"><span>${pct}%</span><span>out at ${outAt}</span></div>`;
+}
+
+function headerChipsHtml({ thisWeek, spendingToday, clockedToday, vaultSummary }) {
+  const chips = [];
+  if (thisWeek?.sessionsLabel) {
+    chips.push(`<a class="hub-chip" href="/hub/grind" style="--fa:var(--c-grind)"><b>${escapeHtml(thisWeek.sessionsLabel.replace(/ Sessions$/, ""))}</b> sessions</a>`);
+  }
+  if (spendingToday) {
+    chips.push(`<a class="hub-chip" href="/dashboard/spending" style="--fa:var(--c-spend)"><b>${formatRupiah(spendingToday.total || 0)}</b> spent today</a>`);
+  }
+  if (clockedToday?.work_mode === "WFO" && clockedToday.clock_in_at && !clockedToday.clock_out_at) {
+    const leftMs = new Date(clockedToday.clock_in_at).getTime() + CLOCK_OUT_AFTER_MS - Date.now();
+    const text =
+      leftMs > 0
+        ? `<b>${Math.floor(leftMs / 3600000)}h ${Math.floor((leftMs % 3600000) / 60000)}m</b> to go home`
+        : `<b>Ready</b> to go home`;
+    chips.push(`<a class="hub-chip" href="/hub/clocked" style="--fa:var(--c-clock)">${text}</a>`);
+  }
+  if (vaultSummary?.unpaidBillsCount > 0) {
+    chips.push(`<a class="hub-chip" href="/hub/vault" style="--fa:var(--c-danger)"><b>${vaultSummary.unpaidBillsCount}</b> bill${vaultSummary.unpaidBillsCount === 1 ? "" : "s"} due</a>`);
+  }
+  return chips.length ? `<div class="hub-chips">${chips.join("")}</div>` : "";
+}
+
+function moodQuickHtml(moodToday) {
+  const buttons = MOOD_QUICK.map(
+    (m) => `<form method="POST" action="/hub/mood">
+      <input type="hidden" name="mood" value="${m.mood}"><input type="hidden" name="from" value="hub">
+      <button type="submit" class="${moodToday === m.mood ? "is-active" : ""}" title="${m.label}" aria-label="${m.label}">${m.emoji}</button>
+    </form>`
+  ).join("");
+  return `<div class="card glass-card hub-card" style="--fa:var(--c-mood)">
+    ${cardLabel("smile", moodToday ? "Feeling — tap to update" : "How are you feeling?")}
+    <div class="mood-quick">${buttons}</div>
+  </div>`;
+}
+
 export function renderHubDashboard({
   greeting,
   dateLabel,
@@ -390,31 +633,8 @@ export function renderHubDashboard({
   todayKey,
   recentActivity,
   frequentExpenses = [],
+  moodToday = null,
 }) {
-  const hasSpending = spendingToday && spendingToday.total > 0;
-  const hasCalorie = calorieToday && calorieToday.calories > 0;
-
-  // Card-action-link render DIV (bukan <a>) sengaja - kartu ini udah dibungkus <a class="card">
-  // sendiri (lihat markup di bawah), nested <a> invalid & bisa bikin behavior klik aneh.
-  const calorieCard = `
-    <div class="card-value">${hasCalorie ? `${Math.round(calorieToday.calories).toLocaleString("en-US")} kcal` : "No food logged yet"}</div>
-    ${hasCalorie ? `<div class="card-sub">Protein ${calorieToday.protein_g}g</div>` : ""}
-    <div class="card-action-link">${svgIcon("plus", { size: 14 })}Log food</div>`;
-
-  // Safe-to-Spend: sisa budget mingguan (lihat getWeeklyBudget di spending/supabase.js, derived
-  // dari ledger) dibagi rata ke sisa hari minggu ini (termasuk hari ini) - ijo kalau pengeluaran
-  // hari ini masih di bawah jatah harian, merah lembut kalau udah lewat.
-  const safeToSpendLine =
-    spendingToday?.safeToSpendPerDay != null
-      ? `<div class="card-sub ${(spendingToday.total || 0) > spendingToday.safeToSpendPerDay ? "text-danger-soft" : "text-success"}">Safe: ${formatRupiah(spendingToday.safeToSpendPerDay)}/day</div>`
-      : "";
-
-  const spendingCard = `
-    <div class="card-value">${hasSpending ? formatRupiah(spendingToday.total) : "No spending yet"}</div>
-    <div class="card-sub">${spendingToday?.count || 0} transaction${spendingToday?.count === 1 ? "" : "s"} today</div>
-    ${safeToSpendLine}
-    <div class="card-action-link">View spending${svgIcon("arrowRight", { size: 14 })}</div>`;
-
   const { html: clockedCard, script: clockedScript } = clockedHubCardHtml(clockedToday);
   const grindCard = grindHubCardHtml(grindToday);
 
@@ -426,7 +646,7 @@ export function renderHubDashboard({
   const vaultCard = vaultSummary
     ? `<div class="card-value ${vaultNegative ? "text-danger-soft" : ""}">${formatRupiahSigned(vaultSummary.remainingBalance)}</div>
        <div class="card-sub">left</div>
-       ${vaultSummary.unpaidBillsCount > 0 ? `<div class="card-sub text-danger-soft">${svgIcon("alertCircle", { size: 13 })}${vaultSummary.unpaidBillsCount} unpaid Bill${vaultSummary.unpaidBillsCount === 1 ? "" : "s"}</div>` : ""}`
+       ${vaultSummary.unpaidBillsCount > 0 ? `<span class="hub-pill-danger">${svgIcon("alertCircle", { size: 13 })}${vaultSummary.unpaidBillsCount} unpaid bill${vaultSummary.unpaidBillsCount === 1 ? "" : "s"}</span>` : ""}`
     : `<div class="empty-state">Couldn't load vault.</div>`;
 
   return `<!doctype html>
@@ -451,37 +671,58 @@ ${faviconLink("/icons/hub.png")}
       </div>
       <h1 class="hub-greeting">${greeting}</h1>
       <p class="hub-sub">Here's your day so far, ${escapeHtml(username)}.</p>
+      ${headerChipsHtml({ thisWeek, spendingToday, clockedToday, vaultSummary })}
     </header>
 
-    <section class="grid-2-always">
-      <a class="card bento-card" href="/dashboard/calorie">
-        <div class="card-label">${svgIconLabel("flame", "Calories")}</div>
-        ${calorieCard}
-      </a>
-      <a class="card bento-card card-accent" href="/dashboard/spending">
-        <div class="card-label">${svgIconLabel("wallet", "Spending")}</div>
-        <div id="spending-card-body">${spendingCard}</div>
-      </a>
-      <div class="card bento-card" onclick="location.href='/hub/clocked'" style="cursor:pointer;">
-        <div class="card-label">${svgIconLabel("clock", "Clocked!")}</div>
-        ${clockedCard}
+    <div class="hub-layout">
+      <div class="hub-col hub-col-left">
+        <section class="hub-section hub-sec-today">
+          <h2>Today</h2>
+          <div class="grid-2-always">
+            <a class="card glass-card hub-card bento-card" href="/dashboard/calorie" style="--fa:var(--c-cal)">
+              ${cardLabel("flame", "Calories")}
+              ${calorieCardHtml(calorieToday)}
+            </a>
+            <a class="card glass-card hub-card bento-card" href="/dashboard/spending" style="--fa:var(--c-spend); animation-delay:.04s">
+              ${cardLabel("wallet", "Spending")}
+              <div id="spending-card-body">${spendingCardInnerHtml(spendingToday)}</div>
+            </a>
+            <div class="card glass-card hub-card bento-card" onclick="location.href='/hub/clocked'" style="--fa:var(--c-clock); cursor:pointer; animation-delay:.08s">
+              ${cardLabel("clock", "Clocked!")}
+              ${clockedCard}
+              ${clockedProgressHtml(clockedToday)}
+            </div>
+            <a class="card glass-card hub-card bento-card" href="/hub/vault" style="--fa:var(--c-vault); animation-delay:.12s">
+              ${cardLabel("shieldCheck", "Vault")}
+              ${vaultCard}
+            </a>
+          </div>
+        </section>
+
+        <section class="hub-section hub-sec-mood">
+          <h2>Mood</h2>
+          ${moodQuickHtml(moodToday)}
+        </section>
+
+        <section class="hub-section hub-sec-recent">
+          <h2>Recent</h2>
+          <div class="card glass-card hub-card tl-list" id="recent-activity-list">${recentRows}</div>
+        </section>
       </div>
-      <a class="card bento-card${vaultNegative ? " card-tint-danger" : ""}" href="/hub/vault">
-        <div class="card-label">${svgIconLabel("shieldCheck", "Vault")}</div>
-        ${vaultCard}
-      </a>
-    </section>
 
-    ${thisWeekStripHtml(thisWeek, todayKey)}
+      <div class="hub-col hub-col-right">
+        <section class="hub-section hub-sec-grind">
+          <h2>${svgIconLabel("activity", "Grind", { size: 14 })}</h2>
+          <div class="card glass-card hub-card bento-card" onclick="location.href='/hub/grind'" style="--fa:var(--c-grind); cursor:pointer;">${grindCard}</div>
+          ${thisWeekStripHtml(thisWeek, todayKey)}
+        </section>
 
-    <h2>${svgIconLabel("activity", "Grind", { size: 14 })}</h2>
-    <div class="card bento-card glass-card" onclick="location.href='/hub/grind'" style="cursor:pointer;">${grindCard}</div>
-
-    <h2>Recent</h2>
-    <div class="card glass-card recent-card-list" id="recent-activity-list">${recentRows}</div>
-
-    <h2>Mini Apps & Tools</h2>
-    ${miniAppsGridHtml()}
+        <section class="hub-section hub-sec-apps">
+          <h2>Apps</h2>
+          ${miniAppsGridHtml()}
+        </section>
+      </div>
+    </div>
   </div>
   ${bottomNavHtml("/hub")}
   ${quickExpenseDialogHtml(frequentExpenses)}

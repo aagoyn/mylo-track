@@ -12,7 +12,7 @@ import {
   safeToSpendPerDayFrom,
 } from "../spending/supabase.js";
 import { parseExpenseInputs } from "../spending/parse.js";
-import { getTodayCalories, getTodayMacros, getTodayFoodLogs } from "../calorie/supabase.js";
+import { getTodayCalories, getTodayMacros, getTodayFoodLogs, getDailyTarget } from "../calorie/supabase.js";
 import { getRecentMoodLogs } from "./mood/supabase.js";
 import { getJournalEntry, todayDateKeyWib } from "./journal/supabase.js";
 import { getTopupTotalAllTime } from "../spending/supabase.js";
@@ -304,7 +304,7 @@ router.get("/hub", requireAuth, async (req, res) => {
       ]);
       return { budget, spentThisWeek };
     })(),
-    Promise.all([getTodayCalories(phone), getTodayMacros(phone)]),
+    Promise.all([getTodayCalories(phone), getTodayMacros(phone), getDailyTarget(phone).catch(() => null)]),
     getRecentExpenseLogs(phone, 20),
     getTodayFoodLogs(phone),
     getRecentMoodLogs(phone, 10),
@@ -378,7 +378,7 @@ router.get("/hub", requireAuth, async (req, res) => {
 
   const calorieToday =
     calorieResult.status === "fulfilled"
-      ? { calories: calorieResult.value[0], protein_g: calorieResult.value[1].protein_g }
+      ? { calories: calorieResult.value[0], protein_g: calorieResult.value[1].protein_g, target: calorieResult.value[2] }
       : null;
 
   const journalToday = journalResult.status === "fulfilled" ? journalResult.value : null;
@@ -415,6 +415,7 @@ router.get("/hub", requireAuth, async (req, res) => {
   if (recentSpendingResult.status === "fulfilled") {
     for (const r of recentSpendingResult.value) {
       recentActivity.push({
+        kind: "spend",
         icon: svgIcon("wallet", { size: 16 }),
         title: r.description,
         subtitle: formatRupiah(r.amount),
@@ -425,6 +426,7 @@ router.get("/hub", requireAuth, async (req, res) => {
   if (recentCalorieResult.status === "fulfilled") {
     for (const r of recentCalorieResult.value) {
       recentActivity.push({
+        kind: "cal",
         icon: svgIcon("flame", { size: 16 }),
         title: r.food_name,
         subtitle: `${r.calories} kcal`,
@@ -436,6 +438,7 @@ router.get("/hub", requireAuth, async (req, res) => {
     for (const r of recentMoodResult.value) {
       const meta = MOOD_META[r.mood] || { emoji: "😐", label: r.mood };
       recentActivity.push({
+        kind: "mood",
         icon: meta.emoji,
         title: meta.label,
         subtitle: r.note || "",
@@ -447,6 +450,7 @@ router.get("/hub", requireAuth, async (req, res) => {
     const preview =
       journalToday.content.length > 60 ? `${journalToday.content.slice(0, 60)}…` : journalToday.content;
     recentActivity.push({
+      kind: "journal",
       icon: svgIcon("book", { size: 16 }),
       title: "Journal",
       subtitle: `"${preview}"`,
@@ -454,9 +458,15 @@ router.get("/hub", requireAuth, async (req, res) => {
     });
   }
   for (const s of grindToday.todaySessions) {
-    recentActivity.push(grindActivityRow(s));
+    recentActivity.push({ ...grindActivityRow(s), kind: "grind" });
   }
   recentActivity.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+  // Mood terakhir hari ini (kalau ada) - buat nandain emoji yang aktif di kartu Mood cepat /hub.
+  const moodToday =
+    recentMoodResult.status === "fulfilled"
+      ? recentMoodResult.value.find((r) => toWibDateKey(r.created_at) === todayKey)?.mood || null
+      : null;
 
   const frequentExpenses = frequentExpensesResult.status === "fulfilled" ? frequentExpensesResult.value : [];
 
@@ -477,6 +487,7 @@ router.get("/hub", requireAuth, async (req, res) => {
       todayKey,
       recentActivity: recentActivity.slice(0, 4).map((a) => ({ ...a, time: toWibTime(a.timestamp) })),
       frequentExpenses,
+      moodToday,
     })
   );
 });

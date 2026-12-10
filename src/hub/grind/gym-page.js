@@ -239,7 +239,7 @@ const GYM_PAGE_CSS = `
   /* Dynamic Coach Notice - satu-satunya banner rekomendasi di halaman Gym (banner "Smart Recovery
      Hint" lama udah dihapus biar nggak dobel), isi/prioritas berubah tergantung riwayat lari 3-4
      hari terakhir & split/hari aktif (lihat gymPageScript updateCoachNotice()). Dibikin ramping
-     (padding/font kecil) + bisa ditutup (✕) biar kartu gerakan pertama langsung kelihatan. */
+     (padding/font kecil) + bisa ditutup (tombol close) biar kartu gerakan pertama langsung kelihatan. */
   .gym-coach-notice {
     display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; margin-bottom: 14px;
     font-size: 12px; line-height: 1.4; color: var(--text);
@@ -328,7 +328,7 @@ function gymPageScript(runFatigue) {
       var coachCloseBtn = document.getElementById("gym-coach-close-btn");
 
       // updateCoachNotice() dipanggil ulang tiap pindah split (pesannya emang kudu nyesuain) -
-      // makanya tombol ✕ cuma nutup TAMPILAN SAAT INI (bukan dismiss permanen kayak Quick Tip
+      // makanya tombol close cuma nutup TAMPILAN SAAT INI (bukan dismiss permanen kayak Quick Tip
       // Banner versi lama), biar pesan baru yang relevan tetap muncul begitu konteksnya berubah.
       function updateCoachNotice(split) {
         if (!coachNoticeEl || !coachNoticeText) return;
@@ -579,7 +579,7 @@ function gymPageScript(runFatigue) {
             '<button type="button" class="sec-timer-btn" aria-label="Start countdown" hidden>${svgIcon("play", { size: 13 })}</button>' +
           '</div>' +
           '<button type="button" class="set-check-btn' + (done ? " checked" : "") + '" aria-label="Mark set done">${svgIcon("check", { size: 16 })}</button>' +
-          '<button type="button" class="set-remove-btn" aria-label="Remove set">✕</button>';
+          '<button type="button" class="set-remove-btn" aria-label="Remove set">${svgIcon("close", { size: 14 })}</button>';
 
         var kgInput = row.querySelector(".set-kg-input");
         var repsInput = row.querySelector(".set-reps-input");
@@ -742,7 +742,7 @@ function gymPageScript(runFatigue) {
               '<div class="swap-popover" hidden></div>' +
             '</div>' +
             '<button type="button" class="exercise-guide-btn" aria-label="Exercise guide">${svgIcon("helpCircle", { size: 16 })}</button>' +
-            '<button type="button" class="exercise-remove-btn" aria-label="Remove exercise">✕</button>' +
+            '<button type="button" class="exercise-remove-btn" aria-label="Remove exercise">${svgIcon("close", { size: 14 })}</button>' +
           '</div>' +
           '<div class="set-table-header"><span>Set</span><span>Previous</span><span>Kg</span><span>Reps</span><span></span><span></span></div>' +
           '<div class="set-rows"></div>' +
@@ -1141,7 +1141,7 @@ ${faviconLink("/icons/grind-icon.png")}
       <div class="gym-coach-notice-icon" id="gym-coach-notice-icon">${svgIcon("activity", { size: 16 })}</div>
       <span class="gym-coach-notice-text" id="gym-coach-notice-text"></span>
       <button type="button" class="gym-coach-reduce-btn" id="gym-coach-reduce-btn" hidden>Reduce 1 Set</button>
-      <button type="button" class="gym-coach-close-btn" id="gym-coach-close-btn" aria-label="Tutup notice">✕</button>
+      <button type="button" class="gym-coach-close-btn" id="gym-coach-close-btn" aria-label="Tutup notice">${svgIcon("close", { size: 14 })}</button>
     </div>
 
     <form method="POST" action="/hub/grind/sessions/gym" id="gym-page-form">

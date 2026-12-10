@@ -169,39 +169,6 @@ const HUB_PAGE_CSS = `
     color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; font-family: inherit;
   }
 
-  /* ---------- Warna aksen per fitur ----------
-     Light = versi lebih tua/jenuh biar kebaca di atas krem; dark = versi lebih terang/pastel.
-     Pola selector-nya sama persis kayak DASHBOARD_CSS (ikut OS kecuali toggle manual). */
-  :root {
-    --c-cal: #d0642f; --c-spend: #23905a; --c-clock: #2f72c4; --c-vault: #7c55c9;
-    --c-grind: #12857f; --c-mood: #b8860b; --c-journal: #a8703a; --c-skin: #c2577f; --c-wish: #c9485f;
-    --c-danger: #c53b3b;
-    --hub-track: rgba(72, 58, 44, 0.10);
-    --hub-on-accent: #ffffff;
-    --hub-tint: 14%;
-    --hub-glow: .10;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --c-cal: #f08a5d; --c-spend: #5fc28c; --c-clock: #6aa6f0; --c-vault: #b08af0;
-      --c-grind: #4fc4c0; --c-mood: #f0c45f; --c-journal: #d9a066; --c-skin: #e59bb5; --c-wish: #f08ab0;
-      --c-danger: #f07a7a;
-      --hub-track: rgba(255, 255, 255, 0.08);
-      --hub-on-accent: #1a1512;
-      --hub-tint: 20%;
-      --hub-glow: .09;
-    }
-  }
-  :root[data-theme="dark"] {
-    --c-cal: #f08a5d; --c-spend: #5fc28c; --c-clock: #6aa6f0; --c-vault: #b08af0;
-    --c-grind: #4fc4c0; --c-mood: #f0c45f; --c-journal: #d9a066; --c-skin: #e59bb5; --c-wish: #f08ab0;
-    --c-danger: #f07a7a;
-    --hub-track: rgba(255, 255, 255, 0.08);
-    --hub-on-accent: #1a1512;
-    --hub-tint: 20%;
-    --hub-glow: .09;
-  }
-
   /* ---------- Header ---------- */
   .hub-greeting { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: clamp(1.6rem, 6vw, 2.2rem); letter-spacing: -.01em; margin-top: 6px; }
 
@@ -221,33 +188,13 @@ const HUB_PAGE_CSS = `
     .hub-col-right .hub-section:first-child h2 { margin-top: 0; }
   }
 
-  /* ---------- Kartu beraksen (--fa = warna fitur) ---------- */
-  .hub-card { position: relative; overflow: hidden; border-radius: 18px !important; padding: 16px 16px 14px; animation: hub-rise .4s ease both; }
-  .hub-card::before {
-    content: ""; position: absolute; left: 0; top: 0; right: 0; height: 3px;
-    background: linear-gradient(90deg, var(--fa, transparent), transparent 75%);
-  }
-  .hub-card::after {
-    content: ""; position: absolute; width: 150px; height: 150px; right: -55px; top: -55px; border-radius: 50%;
-    background: var(--fa, transparent); opacity: var(--hub-glow); filter: blur(8px); pointer-events: none;
-  }
-  @keyframes hub-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-  @media (prefers-reduced-motion: reduce) { .hub-card { animation: none; } }
+  /* ---------- Kartu beraksen: override khusus hub (base .hub-card ada di shared) ---------- */
   .hub-card .card-label { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; margin-bottom: 0; }
-  .hub-ico {
-    width: 28px; height: 28px; border-radius: 9px; display: inline-grid; place-items: center; flex-shrink: 0;
-    background: color-mix(in srgb, var(--fa) var(--hub-tint), transparent); color: var(--fa);
-  }
-  .hub-ico .svg-icon { margin: 0; }
   .hub-card .card-value { font-size: 21px; font-weight: 700; margin-top: 10px; letter-spacing: -.01em; }
   .hub-card .card-sub { color: var(--text-muted); }
   .hub-card .card-action-link { color: var(--fa); }
   .hub-card .btn-primary { background: var(--fa); border-color: var(--fa); color: var(--hub-on-accent); }
 
-  .hub-bar { height: 7px; border-radius: 999px; background: var(--hub-track); overflow: hidden; margin: 10px 0 5px; }
-  .hub-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--fa); }
-  .hub-bar.is-over > span { background: var(--c-danger); }
-  .hub-bar-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--text-dim); }
 
   .hub-ring-row { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
   .hub-ring { width: 58px; height: 58px; flex-shrink: 0; }

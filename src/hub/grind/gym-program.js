@@ -1,4 +1,4 @@
-// Program 4-Day Gym Split (Push/Posterior Chain/Pull/Legs, Senin-Rabu-Kamis-Jumat) - satu-satunya sumber data buat:
+// Program 4-Day Gym Split (Pull/Posterior Chain/Push/Legs, Senin-Rabu-Kamis-Jumat) - satu-satunya sumber data buat:
 // (1) starter preset template di getGymTemplate (grind/supabase.js) kalau user belum ada riwayat
 // sesi di split itu, (2) auto-pilih split pills sesuai hari di GET /hub/grind/gym & default rest
 // timer per gerakan (gym-page.js), (3) jadwal gym default mingguan /hub/grind kalau user belum
@@ -13,18 +13,18 @@ export const MOVED_NOTE_PREFIX = "Dipindah ke besok";
 
 // ---------- Gym Schedule & Time Configuration (terpusat, bukan hardcoded di dashboard.js) ----------
 // Senin=1 ... Minggu=7, konsisten sama convention dayOfWeekWib di modul lain. Jam latihan sengaja
-// SELALU di luar jam kerja Senin-Jumat (09:00-18:00): pagi sebelum kerja (Push/Posterior Chain/Legs
-// - Rabu & Jumat WFH jadi bisa mulai lebih siang dikit, 06:30) atau malam setelah kerja selesai,
-// >=18:45 (Pull). Selasa (Interval Run), Sabtu (Badminton), Minggu (Long Run) di luar jadwal Gym
+// SELALU di luar jam kerja Senin-Jumat (09:00-18:00): pagi sebelum kerja (Push Kamis/Posterior
+// Chain/Legs - Rabu & Jumat WFH jadi bisa mulai lebih siang dikit, 06:30) atau malam setelah kerja
+// selesai, >=18:45 (Pull Senin). Selasa (Interval Run), Sabtu (Badminton), Minggu (Long Run) di luar jadwal Gym
 // ini - dicatat manual lewat form Run/Badminton, bukan default plan GYM.
 export const DEFAULT_GYM_SCHEDULE = [
   {
     dayOfWeek: 1,
-    split: "Push",
-    title: "Gym — Push",
-    subtitle: "Chest, Shoulders, Triceps (5 exercises)",
-    startTime: "06:00",
-    endTime: "07:15",
+    split: "Pull",
+    title: "Gym — Pull",
+    subtitle: "Back, Rear Delts, Biceps (6 exercises)",
+    startTime: "18:45",
+    endTime: "20:00",
   },
   {
     dayOfWeek: 3,
@@ -36,11 +36,11 @@ export const DEFAULT_GYM_SCHEDULE = [
   },
   {
     dayOfWeek: 4,
-    split: "Pull",
-    title: "Gym — Pull",
-    subtitle: "Back, Rear Delts, Biceps (6 exercises)",
-    startTime: "18:45",
-    endTime: "20:00",
+    split: "Push",
+    title: "Gym — Push",
+    subtitle: "Chest, Shoulders, Triceps (5 exercises)",
+    startTime: "06:00",
+    endTime: "07:15",
   },
   {
     dayOfWeek: 5,

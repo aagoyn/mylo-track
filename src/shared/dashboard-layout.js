@@ -913,6 +913,67 @@ export const DASHBOARD_CSS = `
   .chart-legend.chart-legend-center { justify-content: center; }
   .chart-legend-item { display: inline-flex; align-items: center; gap: 6px; }
   .chart-legend-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+  /* ---------- Warna aksen per fitur & per sport (dipakai /hub, /hub/grind, dst) ----------
+     Light = versi lebih tua/jenuh biar kebaca di atas krem; dark = versi lebih terang/pastel.
+     Pola selector-nya sama kayak tema di atas (ikut OS kecuali toggle manual). */
+  :root {
+    --c-cal: #d0642f; --c-spend: #23905a; --c-clock: #2f72c4; --c-vault: #7c55c9;
+    --c-grind: #12857f; --c-mood: #b8860b; --c-journal: #a8703a; --c-skin: #c2577f; --c-wish: #c9485f;
+    --c-danger: #c53b3b;
+    --c-run: #d0642f; --c-gym: #12857f; --c-bad: #7c55c9; --c-swim: #2f72c4; --c-tennis: #5f8a14;
+    --c-rest: #8a7a6c; --c-race: #c9485f; --c-pr: #b8860b;
+    --hub-track: rgba(72, 58, 44, 0.10);
+    --hub-on-accent: #ffffff;
+    --hub-tint: 14%;
+    --hub-glow: .10;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+    --c-cal: #f08a5d; --c-spend: #5fc28c; --c-clock: #6aa6f0; --c-vault: #b08af0;
+    --c-grind: #4fc4c0; --c-mood: #f0c45f; --c-journal: #d9a066; --c-skin: #e59bb5; --c-wish: #f08ab0;
+    --c-danger: #f07a7a;
+    --c-run: #f08a5d; --c-gym: #4fc4c0; --c-bad: #b08af0; --c-swim: #6aa6f0; --c-tennis: #b5d86a;
+    --c-rest: #b9a999; --c-race: #f08ab0; --c-pr: #f0c45f;
+    --hub-track: rgba(255, 255, 255, 0.08);
+    --hub-on-accent: #1a1512;
+    --hub-tint: 20%;
+    --hub-glow: .09;
+    }
+  }
+  :root[data-theme="dark"] {
+    --c-cal: #f08a5d; --c-spend: #5fc28c; --c-clock: #6aa6f0; --c-vault: #b08af0;
+    --c-grind: #4fc4c0; --c-mood: #f0c45f; --c-journal: #d9a066; --c-skin: #e59bb5; --c-wish: #f08ab0;
+    --c-danger: #f07a7a;
+    --c-run: #f08a5d; --c-gym: #4fc4c0; --c-bad: #b08af0; --c-swim: #6aa6f0; --c-tennis: #b5d86a;
+    --c-rest: #b9a999; --c-race: #f08ab0; --c-pr: #f0c45f;
+    --hub-track: rgba(255, 255, 255, 0.08);
+    --hub-on-accent: #1a1512;
+    --hub-tint: 20%;
+    --hub-glow: .09;
+  }
+
+  /* Kartu beraksen generik - set --fa (warna fitur) di style kartunya. */
+  .hub-card { position: relative; overflow: hidden; border-radius: 18px !important; padding: 16px 16px 14px; animation: hub-rise .4s ease both; }
+  .hub-card::before {
+    content: ""; position: absolute; left: 0; top: 0; right: 0; height: 3px;
+    background: linear-gradient(90deg, var(--fa, transparent), transparent 75%);
+  }
+  .hub-card::after {
+    content: ""; position: absolute; width: 150px; height: 150px; right: -55px; top: -55px; border-radius: 50%;
+    background: var(--fa, transparent); opacity: var(--hub-glow); filter: blur(8px); pointer-events: none;
+  }
+  @keyframes hub-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .hub-card { animation: none; } }
+  .hub-ico {
+    width: 28px; height: 28px; border-radius: 9px; display: inline-grid; place-items: center; flex-shrink: 0;
+    background: color-mix(in srgb, var(--fa) var(--hub-tint), transparent); color: var(--fa);
+  }
+  .hub-ico .svg-icon { margin: 0; }
+  .hub-bar { height: 7px; border-radius: 999px; background: var(--hub-track); overflow: hidden; margin: 10px 0 5px; }
+  .hub-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--fa); }
+  .hub-bar.is-over > span { background: var(--c-danger); }
+  .hub-bar-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--text-dim); }
 `;
 
 export function escapeHtml(str) {
@@ -940,7 +1001,7 @@ const SVG_ICON_PATHS = {
   moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
   flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/>',
   waves: '<path d="M2 6c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>',
-  racket: '<circle cx="9" cy="9" r="6"/><line x1="13.5" y1="13.5" x2="21" y2="21"/>',
+  racket: '<path d="M12 14l-4-9 4-2 4 2-4 9z"/><path d="M8 5l4 9 4-9"/><circle cx="12" cy="18" r="3"/>',
   tennisBall: '<circle cx="12" cy="12" r="9"/><path d="M4.5 6.5c2.8 2.8 2.8 8.2 0 11M19.5 6.5c-2.8 2.8-2.8 8.2 0 11"/>',
   dumbbell: '<circle cx="5" cy="12" r="3"/><circle cx="19" cy="12" r="3"/><line x1="8" y1="12" x2="16" y2="12"/>',
   plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
@@ -963,6 +1024,8 @@ const SVG_ICON_PATHS = {
   trash: '<path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
   arrowLeft: '<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>',
   check: '<polyline points="20 6 9 17 4 12"/>',
+  close: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+  clipboard: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
   skip: '<polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/>',
   book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/>',
   smile: '<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/>',

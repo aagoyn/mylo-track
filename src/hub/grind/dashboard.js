@@ -56,6 +56,23 @@ const SESSION_TYPE_OPTIONS = [
   { value: "REST", label: "Rest" },
 ];
 
+// Warna aksen per jenis plan/sesi (variabel CSS-nya ada di shared DASHBOARD_CSS: --c-run dst).
+const PLAN_ACCENT = {
+  EASY: "var(--c-run)", QUALITY: "var(--c-run)", "LONG RUN": "var(--c-run)", "RACE DAY": "var(--c-race)",
+  GYM: "var(--c-gym)", BADMINTON: "var(--c-bad)", SWIM: "var(--c-swim)", TENNIS: "var(--c-tennis)", REST: "var(--c-rest)",
+};
+const SESSION_ACCENT = {
+  RUN: "var(--c-run)", GYM: "var(--c-gym)", BADMINTON: "var(--c-bad)", SWIM: "var(--c-swim)",
+  TENNIS: "var(--c-tennis)", REST: "var(--c-rest)",
+};
+function planAccent(plan) {
+  return PLAN_ACCENT[plan?.session_type] || "var(--c-grind)";
+}
+function sessionAccent(s) {
+  if (s.type === "RUN" && /race/i.test(s.sub_type || "")) return "var(--c-race)";
+  return SESSION_ACCENT[s.type] || "var(--c-grind)";
+}
+
 function dateLabel(dateKey) {
   const d = new Date(`${dateKey}T00:00:00Z`);
   return `${WEEKDAYS[d.getUTCDay()]}, ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
@@ -179,6 +196,21 @@ export function grindActivityRow(s) {
   };
 }
 
+// Sesi yang udah di-log hari ini di kartu Today - grid kecil (jam/durasi/jarak/HR), bukan 1 baris teks.
+function todaySessionFactsHtml(s) {
+  const facts = [];
+  if (s.end_time || s.session_time) facts.push({ v: s.end_time || s.session_time, l: s.end_time ? "finished" : "time" });
+  if (s.distance_km) facts.push({ v: formatSessionDistance(s), l: "distance" });
+  if (s.duration_min) facts.push({ v: formatDurationMin(s.duration_min), l: "duration" });
+  if (s.avg_pace) facts.push({ v: formatSessionPace(s), l: "pace" });
+  if (s.avg_hr) facts.push({ v: `${s.avg_hr} bpm`, l: "avg HR" });
+  const cells = facts.slice(0, 3).map((f) => `<div class="today-fact"><b>${escapeHtml(String(f.v))}</b><span>${f.l}</span></div>`).join("");
+  return `<div class="today-session" style="--fa:${sessionAccent(s)}">
+    <div class="today-session-title">${TYPE_ICON[s.type] || ""}${escapeHtml(s.sub_type || s.type)}</div>
+    ${cells ? `<div class="today-facts">${cells}</div>` : ""}
+  </div>`;
+}
+
 function sessionLineHtml(s) {
   const facts = sessionFacts(s);
   return `<div class="card-sub">${TYPE_ICON[s.type] || "•"} ${s.session_time} ${escapeHtml(s.sub_type || s.type)}${facts.length ? " — " + facts.join(" · ") : ""}</div>`;
@@ -194,6 +226,29 @@ function raceRibbonHtml(upcomingRace) {
   return `<div class="race-ribbon" title="${escapeHtml(detail)}">
     <div class="race-ribbon-title">${svgIcon("flag", { size: 14 })}${escapeHtml(raceShortTitle(upcomingRace.race_name))}</div>
     <div class="race-ribbon-pill">${raceWhenLabel(diff)}</div>
+  </div>`;
+}
+
+// Hero race di paling atas /hub/grind - countdown besar + catatan race (kalimat sesudah judul di
+// race_name). Ganti ribbon kecil yang dulu nempel di kartu Today halaman ini.
+function raceHeroHtml(upcomingRace) {
+  if (!upcomingRace) return "";
+  const diff = daysUntil(upcomingRace.plan_date);
+  if (diff < 0) return "";
+  const title = raceShortTitle(upcomingRace.race_name);
+  const rest = String(upcomingRace.race_name || "").split(".").slice(1).join(".").trim();
+  const tip = rest.length > 170 ? `${rest.slice(0, 170).trim()}…` : rest;
+  const phase = upcomingRace.phase ? ` · Week ${upcomingRace.week_num || "?"} ${upcomingRace.phase}` : "";
+  const count =
+    diff === 0 ? `<b>Today</b><span>race day</span>` : `<b>${diff}</b><span>day${diff === 1 ? "" : "s"} to go</span>`;
+  return `<div class="card glass-card hub-card race-hero" style="--fa:var(--c-race)">
+    <span class="race-hero-icon">${svgIcon("trophy", { size: 26 })}</span>
+    <div class="race-hero-main">
+      <div class="race-hero-kicker">Race · ${escapeHtml(dateLabel(upcomingRace.plan_date))}${escapeHtml(phase)}</div>
+      <div class="race-hero-title">${escapeHtml(title)}</div>
+      ${tip ? `<div class="race-hero-tip">${escapeHtml(tip)}</div>` : ""}
+    </div>
+    <div class="race-hero-count">${count}</div>
   </div>`;
 }
 
@@ -214,11 +269,11 @@ export function raceCountdownInfo(upcomingRace) {
 
 // Di /hub/grind sendiri semua 5 olahraga dapet tile (grid 3 kolom x 2 baris bareng Rest).
 const QUICK_ADD_SPORTS_FULL = [
-  { form: "run", svg: "activity", label: "Run" },
-  { form: "swim", svg: "waves", label: "Swim" },
-  { form: "badminton", svg: "racket", label: "Badminton" },
-  { form: "tennis", svg: "tennisBall", label: "Tennis" },
-  { form: "gym", svg: "dumbbell", label: "Gym", href: "/hub/grind/gym" },
+  { form: "run", svg: "activity", label: "Run", accent: "var(--c-run)" },
+  { form: "gym", svg: "dumbbell", label: "Gym", href: "/hub/grind/gym", accent: "var(--c-gym)" },
+  { form: "badminton", svg: "racket", label: "Badminton", accent: "var(--c-bad)" },
+  { form: "swim", svg: "waves", label: "Swim", accent: "var(--c-swim)" },
+  { form: "tennis", svg: "tennisBall", label: "Tennis", accent: "var(--c-tennis)" },
 ];
 
 function restTileHtml({ stopPropagation = false } = {}) {
@@ -230,16 +285,19 @@ function restTileHtml({ stopPropagation = false } = {}) {
 // Dipakai di /hub/grind sendiri - tiap tile nge-trigger buka form yang pas di tempat (lihat
 // quickAddScript), KECUALI Gym yang navigate ke halaman standalone /hub/grind/gym (s.href).
 function quickAddTilesGrindPage() {
+  const tileInner = (s) => `<span class="hub-ico quick-log-ico">${svgIcon(s.svg, { size: 18 })}</span><span class="quick-log-label">${s.label}</span>`;
   const tiles = QUICK_ADD_SPORTS_FULL.map((s) =>
     s.href
-      ? `<a class="sport-tile sport-btn" href="${s.href}">${iconBadgeHtml(svgIcon(s.svg, { size: 20 }))}<span class="sport-tile-label">${s.label}</span></a>`
-      : `<button type="button" class="sport-tile sport-btn" data-target="form-${s.form}">${iconBadgeHtml(svgIcon(s.svg, { size: 20 }))}<span class="sport-tile-label">${s.label}</span></button>`
+      ? `<a class="quick-log-tile sport-btn" href="${s.href}" style="--fa:${s.accent}">${tileInner(s)}</a>`
+      : `<button type="button" class="quick-log-tile sport-btn" data-target="form-${s.form}" style="--fa:${s.accent}">${tileInner(s)}</button>`
   ).join("");
 
-  return `<div class="card-sub" style="margin:10px 0 6px;">Or log a session</div>
-  <div class="sport-tile-grid sport-tile-grid-3" id="today-logger">
+  return `<h2>Log a session</h2>
+  <div class="quick-log-row" id="today-logger">
     ${tiles}
-    ${restTileHtml()}
+    <form method="POST" action="/hub/grind/sessions/rest" class="quick-log-rest">
+      <button type="submit" class="quick-log-tile sport-btn" style="--fa:var(--c-rest)">${tileInner({ svg: "moon", label: "Rest" })}</button>
+    </form>
   </div>
   <button type="button" class="link-btn gym-log-link" data-gym-done="" data-gym-date="">${svgIconLabel("dumbbell", "Log a gym session without the tracker (e.g. yesterday)", { size: 13 })}</button>`;
 }
@@ -271,9 +329,9 @@ export function grindHubCardHtml({ todayPlan, todaySessions, upcomingRace }) {
         const completeBtn =
           todayPlan.session_type === "REST"
             ? `<form method="POST" action="/hub/grind/plan/${todayPlan.id}/complete-rest" class="flex-3" style="margin:0;" onclick="event.stopPropagation()">
-                 <button type="submit" class="btn-primary btn-sm">✓ Complete</button>
+                 <button type="submit" class="btn-primary btn-sm">${svgIconLabel("check", "Complete", { size: 14 })}</button>
                </form>`
-            : `<a class="btn-primary btn-sm flex-3" href="/hub/grind?complete=${todayPlan.id}#today-logger" onclick="event.stopPropagation()">✓ Complete Plan</a>`;
+            : `<a class="btn-primary btn-sm flex-3" href="/hub/grind?complete=${todayPlan.id}#today-logger" onclick="event.stopPropagation()">${svgIconLabel("check", "Complete Plan", { size: 14 })}</a>`;
         planBlock += `<div class="button-row" style="margin-top:8px;">
           ${completeBtn}
           <form method="POST" action="/hub/grind/plan/${todayPlan.id}/skip" class="flex-1" style="margin:0;" onclick="event.stopPropagation()">
@@ -475,6 +533,162 @@ const GRIND_PAGE_CSS = `
   }
   :root[data-theme="dark"] .gym-log-set-pr { background: rgba(232, 167, 158, .14); border-color: rgba(232, 167, 158, .5); }
   .gym-log-link { display: block; margin: 10px auto 0; background: none; border: 0; padding: 4px; width: auto; color: var(--text-dim); font-size: 12px; text-decoration: underline; cursor: pointer; }
+
+  /* ================= Redesign 2026-12: layout, warna per sport, komponen baru ================= */
+  @media (min-width: 920px) {
+    .container { max-width: 1080px; }
+    .grind-layout { display: grid; grid-template-columns: 1.1fr 1fr; gap: 0 22px; align-items: start; }
+  }
+  .grind-col > h2:first-child, .grind-col > .section-header:first-child h2 { margin-top: 8px; }
+  .hub-card .btn-primary { background: var(--fa); border-color: var(--fa); color: var(--hub-on-accent); }
+
+  /* Race hero */
+  .race-hero { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; margin-bottom: 4px; }
+  .race-hero-icon {
+    width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center;
+    background: color-mix(in srgb, var(--fa) var(--hub-tint), transparent); color: var(--fa);
+  }
+  .race-hero-icon .svg-icon { margin: 0; }
+  .race-hero-main { min-width: 0; }
+  .race-hero-kicker { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--fa); }
+  .race-hero-title { font-size: 18px; font-weight: 700; margin: 2px 0; }
+  .race-hero-tip { font-size: 12.5px; color: var(--text-muted); line-height: 1.45; }
+  .race-hero-count { text-align: right; }
+  .race-hero-count b { display: block; font-size: 38px; line-height: 1; color: var(--fa); font-variant-numeric: tabular-nums; }
+  .race-hero-count span { font-size: 11.5px; color: var(--text-dim); }
+  @media (max-width: 520px) {
+    .race-hero { grid-template-columns: auto 1fr; }
+    .race-hero-count { grid-column: 2; text-align: left; display: flex; align-items: baseline; gap: 6px; }
+    .race-hero-count b { display: inline; font-size: 26px; }
+  }
+
+  /* Today */
+  .today-card .icon-badge { background: color-mix(in srgb, var(--fa) var(--hub-tint), transparent) !important; color: var(--fa) !important; }
+  .plan-status-pill {
+    display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 4px 11px; border-radius: 999px;
+    font-size: 12.5px; font-weight: 700;
+  }
+  .plan-status-pill .svg-icon { margin: 0; }
+  .plan-status-done { background: color-mix(in srgb, var(--fa) var(--hub-tint), transparent); color: var(--fa); }
+  .plan-status-skipped { background: var(--hub-track); color: var(--text-muted); }
+  .today-sessions { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .today-session-title { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--fa); }
+  .today-session-title .svg-icon { margin: 0; }
+  .today-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+  .today-fact { background: color-mix(in srgb, var(--fa) 8%, transparent); border-radius: 12px; padding: 8px 10px; }
+  .today-fact b { display: block; font-size: 15px; font-variant-numeric: tabular-nums; }
+  .today-fact span { font-size: 11px; color: var(--text-dim); }
+  .today-upnext {
+    display: flex; align-items: center; gap: 8px; margin-top: 14px; padding-top: 12px;
+    border-top: 1px solid var(--glass-list-border); font-size: 13px;
+  }
+  .today-upnext-label { color: var(--text-dim); font-weight: 600; flex-shrink: 0; }
+  .today-upnext-title { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Log a session: 1 baris tile berwarna (gantiin tile + accordion dobel) */
+  .quick-log-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+  @media (max-width: 520px) { .quick-log-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .quick-log-rest { margin: 0; display: contents; }
+  .quick-log-row .quick-log-tile {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%;
+    padding: 12px 6px; border-radius: 14px; cursor: pointer; text-decoration: none; font: inherit;
+    font-size: 12px; font-weight: 600; color: var(--text); margin: 0;
+    background: color-mix(in srgb, var(--fa) 7%, var(--glass-list-bg)); border: 1px solid var(--glass-list-border);
+    transition: border-color .15s ease, transform .15s ease;
+  }
+  .quick-log-row .quick-log-tile:hover { border-color: var(--fa); transform: translateY(-1px); filter: none; }
+  .quick-log-ico { width: 34px; height: 34px; border-radius: 11px; }
+  .quick-log-label { white-space: nowrap; }
+  /* Form log sport cuma muncul kalau dibuka dari tile (atau ?form=/?complete=) - nggak ada lagi
+     4 kartu "Log Run/Badminton/..." yang selalu nongol di bawah tile. */
+  .forms > details.form-card:not([open]) { display: none; }
+  .forms { margin-top: 10px !important; }
+
+  /* This Week */
+  .week-top { display: flex; align-items: center; gap: 16px; }
+  .week-ring { width: 92px; height: 92px; flex-shrink: 0; }
+  .week-ring circle { fill: none; stroke-width: 9; }
+  .week-ring .ring-bg { stroke: var(--hub-track); }
+  .week-ring .ring-fg { stroke: var(--fa); stroke-linecap: round; transform: rotate(-90deg); transform-origin: center; }
+  .week-ring .ring-main { fill: var(--text); font-size: 17px; font-weight: 800; }
+  .week-ring .ring-sub { fill: var(--text-dim); font-size: 9px; font-weight: 600; }
+  .week-stats { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .week-stats b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+  .week-stats span { font-size: 11.5px; color: var(--text-dim); }
+  .week-bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-top: 16px; }
+  .week-bar { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 11px; color: var(--text-dim); }
+  .week-bar.is-today { color: var(--text); font-weight: 800; }
+  .week-bar-col { height: 72px; width: 100%; max-width: 34px; display: flex; flex-direction: column-reverse; gap: 2px; }
+  .week-bar-seg { display: block; width: 100%; border-radius: 6px; }
+  .week-bar-ghost { display: block; width: 100%; border-radius: 6px; border: 1.5px dashed var(--border-hover); box-sizing: border-box; }
+  .week-bar-empty { display: block; width: 100%; height: 4px; border-radius: 4px; background: var(--hub-track); }
+  .week-legend { display: flex; flex-wrap: wrap; gap: 12px; margin: 10px 0 2px; font-size: 11.5px; color: var(--text-muted); }
+  .week-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  .week-legend i.is-ghost { border: 1.5px dashed var(--border-hover); box-sizing: border-box; }
+
+  /* Schedule: 1 kartu berisi baris per hari */
+  .schedule-list { padding: 4px 14px !important; }
+  .schedule-list .schedule-day-card { border-radius: 0; margin: 0; padding: 12px 0; border: 0; border-bottom: 1px solid var(--glass-list-border); }
+  .schedule-list .schedule-day-card:last-child { border-bottom: 0; }
+  .schedule-list .schedule-day-card-today {
+    margin: 0 -14px; padding: 12px 14px; box-shadow: none; border-color: var(--glass-list-border);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--c-grind) 10%, transparent), transparent);
+  }
+  .schedule-list .schedule-day-card-today .schedule-day-short,
+  .schedule-list .schedule-day-card-today .schedule-day-num { color: var(--c-grind); }
+  .schedule-list .schedule-day-card-race { margin: 0 -14px; padding: 12px 14px; background: color-mix(in srgb, var(--c-race) 9%, transparent); }
+  .schedule-session-title-row > .svg-icon:first-child {
+    width: 28px; height: 28px; padding: 6px; border-radius: 9px; flex-shrink: 0; margin: 0 4px 0 0; box-sizing: border-box;
+    background: color-mix(in srgb, var(--fa) var(--hub-tint), transparent); color: var(--fa);
+  }
+  .schedule-session-note-row { padding-left: 36px; }
+  .schedule-session-note { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .schedule-done-icon {
+    width: 18px; height: 18px; border-radius: 50%; display: inline-grid; place-items: center;
+    background: var(--fa, var(--success)); color: var(--hub-on-accent);
+  }
+  .schedule-done-icon .svg-icon { margin: 0; }
+  .schedule-next-week > summary { margin: 10px 0 8px; }
+
+  /* Weekly running trend */
+  .trend-chart { width: 100%; height: 150px; display: block; }
+  .trend-grid { stroke: var(--glass-list-border); }
+  .trend-val { fill: var(--text-muted); font-size: 10px; font-weight: 700; }
+  .trend-lbl { fill: var(--text-dim); font-size: 10px; }
+
+  /* This Month */
+  .sport-sum-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .sport-sum-wide { grid-column: 1 / -1; }
+  .sport-sum-card .card-label { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+  .sport-sum-card .card-value { font-size: 21px; font-weight: 800; margin-top: 8px; }
+  .sport-sum-card .card-sub { color: var(--text-muted); }
+  .lift-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .lift-chip { font-size: 12px; padding: 4px 9px; border-radius: 8px; background: color-mix(in srgb, var(--fa) 10%, transparent); }
+  .lift-chip b { color: var(--fa); }
+
+  /* PB: sel bertint emas, yang baru dapet outline + tag New */
+  .pb-card .pb-stat-cell, .pb-card .pb-gym-card { background: color-mix(in srgb, var(--c-pr) 8%, transparent); }
+  .pb-card .pb-new { outline: 1.5px solid var(--c-pr); }
+  .pb-new-tag { margin-left: 6px; font-size: 9.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--c-pr); }
+
+  /* History: 1 kartu, header per minggu, ikon berwarna */
+  .history-list { padding: 4px 0 10px !important; }
+  .history-week { display: flex; justify-content: space-between; gap: 8px; padding: 12px 14px 6px; font-size: 11.5px; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: .04em; }
+  .history-list .history-row { background: none; border: 0; border-radius: 0; margin: 0; border-bottom: 1px solid var(--glass-list-border); }
+  .history-list .history-row > summary { display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
+  .history-list .history-row > summary::before { display: none; }
+  .history-list .history-row > .log-detail-body { padding: 0 14px 12px 56px; }
+  .history-ico { width: 32px; height: 32px; border-radius: 10px; }
+  .history-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .history-title { font-size: 14px; font-weight: 600; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 0; }
+  .history-facts { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .history-when { font-size: 11.5px; color: var(--text-dim); text-align: right; white-space: nowrap; line-height: 1.35; }
+  .history-list #history-show-all { width: calc(100% - 28px) !important; margin: 10px 14px 0 !important; }
+  .log-badge-pb, .log-badge-pr { background: color-mix(in srgb, var(--c-pr) 18%, transparent) !important; color: var(--c-pr) !important; }
+
+  /* FAB "+ Plan" ikut warna Grind */
+  .grind-fab { background: var(--c-grind) !important; color: var(--hub-on-accent) !important; border: none !important;
+    box-shadow: 0 10px 26px color-mix(in srgb, var(--c-grind) 38%, transparent) !important; }
 `;
 
 // Triggered from the "+ Plan" FAB (grindFabHtml opens the Add Plan dialog first; the link inside
@@ -484,8 +698,8 @@ function importModalHtml() {
   return `<dialog class="modal-dialog glass-card" id="import-plan-modal">
     <div class="modal-dialog-body">
       <div class="modal-dialog-header">
-        <h3>📋 Import / Paste Training Plan</h3>
-        <button type="button" class="modal-close-btn" id="import-plan-close">✕</button>
+        <h3>${svgIconLabel("clipboard", "Import / Paste Training Plan", { size: 16 })}</h3>
+        <button type="button" class="modal-close-btn" id="import-plan-close" aria-label="Close">${svgIcon("close", { size: 16 })}</button>
       </div>
       <p class="modal-dialog-caption">Paste tab-separated rows from Google Sheets/Excel, column order:</p>
       <p class="modal-dialog-caption-cols">Date · Day · Week # · Phase · Session Type · Target Distance (km) · Target Pace · Target HR · Description/Instructions · Status · Actual Distance (km) · Actual Avg Pace</p>
@@ -629,8 +843,22 @@ function tennisFormHtml({ open, prefill, defaultTime, todayKey }) {
 // ---------- Today's Plan + Interactive Quick Logger (gabungan, biar nggak perlu scroll ke
 // section terpisah buat nge-log - lihat quickAddScript buat wiring klik tile -> buka form) ----------
 
-function todayPlanAndLoggerHtml({ todayPlan, otherTodayPlans = [], todaySessions, upcomingRace, openForm, prefill, defaultTime, todayKey }) {
-  const raceLine = raceRibbonHtml(upcomingRace);
+// Baris "Up Next" di bawah kartu Today - sesi PENDING berikutnya minggu ini (selain plan hari ini).
+function upNextRowHtml(upNextPlan, todayKey) {
+  if (!upNextPlan) {
+    return `<div class="today-upnext"><span class="today-upnext-label">Up Next</span><span class="today-upnext-title" style="color:var(--text-dim);font-weight:500;">All caught up this week</span></div>`;
+  }
+  const day = upNextPlan.plan_date === todayKey ? "Today" : WEEKDAYS[new Date(`${upNextPlan.plan_date}T00:00:00Z`).getUTCDay()];
+  const title = upNextPlan.title || SESSION_TYPE_LABEL_TEXT[upNextPlan.session_type] || upNextPlan.session_type;
+  const dist = upNextPlan.target_distance_km ? ` · ${upNextPlan.target_distance_km} km` : "";
+  return `<div class="today-upnext" style="--fa:${planAccent(upNextPlan)}">
+    <span class="today-upnext-label">Up Next</span>
+    <span class="today-upnext-title">${escapeHtml(title)}${dist}</span>
+    <span class="schedule-time-badge">${day}${upNextPlan.scheduled_time ? ` · ${escapeHtml(upNextPlan.scheduled_time)}` : ""}</span>
+  </div>`;
+}
+
+function todayPlanAndLoggerHtml({ todayPlan, otherTodayPlans = [], todaySessions, upNextPlan, openForm, prefill, defaultTime, todayKey }) {
 
   let body;
   if (!todayPlan) {
@@ -659,9 +887,9 @@ function todayPlanAndLoggerHtml({ todayPlan, otherTodayPlans = [], todaySessions
         const completeBtn =
           todayPlan.session_type === "REST"
             ? `<form method="POST" action="/hub/grind/plan/${todayPlan.id}/complete-rest" class="flex-3" style="margin:0;">
-                 <button type="submit" class="btn-primary btn-sm">✓ Complete</button>
+                 <button type="submit" class="btn-primary btn-sm">${svgIconLabel("check", "Complete", { size: 14 })}</button>
                </form>`
-            : `<a class="btn-primary btn-sm flex-3" href="/hub/grind?complete=${todayPlan.id}#today-logger">✓ Complete Plan</a>`;
+            : `<a class="btn-primary btn-sm flex-3" href="/hub/grind?complete=${todayPlan.id}#today-logger">${svgIconLabel("check", "Complete Plan", { size: 14 })}</a>`;
         body += `<div class="button-row" style="margin-top:10px;">
           ${completeBtn}
           <form method="POST" action="/hub/grind/plan/${todayPlan.id}/skip" class="flex-1" style="margin:0;">
@@ -676,9 +904,10 @@ function todayPlanAndLoggerHtml({ todayPlan, otherTodayPlans = [], todaySessions
       const statusText = isMovedGymMarker(todayPlan)
         ? `${svgIconLabel("arrowRight", "Moved to Tomorrow", { size: 14 })}`
         : todayPlan.status === "DONE"
-          ? "✅ Done"
-          : "⏭ Skipped";
-      body += `<div class="card-sub" style="margin-top:6px;">${statusText}</div>`;
+          ? svgIconLabel("check", "Done", { size: 14 })
+          : svgIconLabel("skip", "Skipped", { size: 14 });
+      const pillCls = isMovedGymMarker(todayPlan) || todayPlan.status !== "DONE" ? "plan-status-skipped" : "plan-status-done";
+      body += `<div class="plan-status-pill ${pillCls}">${statusText}</div>`;
     }
   }
 
@@ -691,7 +920,7 @@ function todayPlanAndLoggerHtml({ todayPlan, otherTodayPlans = [], todaySessions
     : "";
 
   const sessions = todaySessions.length
-    ? `<div style="margin-top:10px; border-top:1px solid var(--border); padding-top:10px;">${todaySessions.map(sessionLineHtml).join("")}</div>`
+    ? `<div class="today-sessions">${todaySessions.map(todaySessionFactsHtml).join("")}</div>`
     : "";
 
   const prefillFor = (key) => (openForm === key ? prefill : null);
@@ -702,7 +931,10 @@ function todayPlanAndLoggerHtml({ todayPlan, otherTodayPlans = [], todaySessions
     ${tennisFormHtml({ open: openForm === "tennis", prefill: prefillFor("tennis"), defaultTime, todayKey })}
   </div>`;
 
-  return `<h2>Today</h2><div class="card glass-card">${raceLine}${body}${otherPlansHtml}${sessions}${quickAddTilesGrindPage()}</div>${formsHtml}`;
+  const todayHeading = `Today · ${dateLabel(todayKey)}`;
+  return `<h2>${escapeHtml(todayHeading)}</h2>
+  <div class="card glass-card hub-card today-card" style="--fa:${planAccent(todayPlan)}">${body}${otherPlansHtml}${sessions}${upNextRowHtml(upNextPlan, todayKey)}</div>
+  ${quickAddTilesGrindPage()}${formsHtml}`;
 }
 
 // Klik tile Run/Badminton/Gym -> buka <details class="form-card"> yang sesuai persis di bawah
@@ -710,7 +942,7 @@ function todayPlanAndLoggerHtml({ todayPlan, otherTodayPlans = [], todaySessions
 // dalam satu waktu kayak accordion.
 function quickAddScript() {
   return `<script>
-    document.querySelectorAll('.sport-tile[data-target]').forEach(function (btn) {
+    document.querySelectorAll('.quick-log-tile[data-target]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         document.querySelectorAll('.form-card[id^="form-"]').forEach(function (d) {
           if (d.id !== btn.dataset.target) d.open = false;
@@ -726,16 +958,67 @@ function quickAddScript() {
 
 // ---------- Weekly Plan vs Actual ----------
 
-function weeklyProgressHtml({ weekPlans, weekSessions, weekTargetKm }) {
+const DAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
+
+// This Week: ring km lari vs target + statistik + bar per hari (segmen per sesi, warna per sport,
+// tinggi ~ durasi). Hari yang masih ada plan PENDING dapet bar putus-putus ("planned").
+function weeklyProgressHtml({ weekPlans, weekSessions, weekTargetKm, weekStart, weekEnd, todayKey }) {
   const actualKm = weekSessions.filter((s) => s.type === "RUN").reduce((sum, s) => sum + (Number(s.distance_km) || 0), 0);
   const activeDays = new Set(weekSessions.map((s) => s.session_date)).size;
-  const pct = weekTargetKm > 0 ? Math.round((actualKm / weekTargetKm) * 100) : 0;
+  const trainable = weekPlans.filter((p) => p.session_type !== "REST");
+  const doneCount = trainable.filter((p) => p.status === "DONE").length;
+  const totalMin = weekSessions.reduce((sum, s) => sum + (Number(s.duration_min) || 0), 0);
+  const hours = `${Math.floor(totalMin / 60)}:${String(Math.round(totalMin % 60)).padStart(2, "0")}`;
 
-  return `<h2>Weekly Plan vs Actual</h2>
-  <div class="card glass-card">
-    <div class="card-label">Target ${weekTargetKm.toFixed(1)}km · Actual ${actualKm.toFixed(1)}km</div>
-    <div class="stat-bar"><div class="stat-bar-fill ${pct >= 100 ? "tier-high" : pct >= 50 ? "tier-mid" : "tier-low"}" style="width:${Math.min(100, pct)}%"></div></div>
-    <div class="card-sub">${activeDays} active day${activeDays === 1 ? "" : "s"} this week · ${weekPlans.length} session${weekPlans.length === 1 ? "" : "s"} scheduled</div>
+  const ratio = weekTargetKm > 0 ? Math.min(1, actualKm / weekTargetKm) : 0;
+  const circ = 2 * Math.PI * 38;
+  const ring = `<svg class="week-ring" viewBox="0 0 92 92" aria-hidden="true">
+    <circle class="ring-bg" cx="46" cy="46" r="38"/>
+    <circle class="ring-fg" cx="46" cy="46" r="38" stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${(circ * (1 - ratio)).toFixed(1)}"/>
+    <text x="46" y="48" text-anchor="middle" class="ring-main">${actualKm.toFixed(1)}</text>
+    <text x="46" y="62" text-anchor="middle" class="ring-sub">of ${weekTargetKm.toFixed(0)} km</text>
+  </svg>`;
+
+  const dates = allDateKeysInRange(weekStart, weekEnd);
+  const minutesOf = (s) => Number(s.duration_min) || 25;
+  const dayTotals = dates.map((d) => weekSessions.filter((s) => s.session_date === d).reduce((sum, s) => sum + minutesOf(s), 0));
+  const scale = 64 / Math.max(90, ...dayTotals);
+  const bars = dates
+    .map((d, i) => {
+      const sessions = weekSessions.filter((s) => s.session_date === d);
+      const pending = weekPlans.filter((p) => p.plan_date === d && p.status === "PENDING" && p.session_type !== "REST");
+      let col;
+      if (sessions.length) {
+        col = sessions
+          .map((s) => `<span class="week-bar-seg" style="height:${Math.max(8, Math.round(minutesOf(s) * scale))}px;background:${sessionAccent(s)}" title="${escapeHtml(s.sub_type || s.type)}"></span>`)
+          .join("");
+      } else if (pending.length) {
+        const isRace = pending.some((p) => p.session_type === "RACE DAY");
+        col = `<span class="week-bar-ghost" style="height:${isRace ? 56 : 30}px;${isRace ? "border-color:var(--c-race);" : ""}"></span>`;
+      } else {
+        col = `<span class="week-bar-empty"></span>`;
+      }
+      return `<div class="week-bar${d === todayKey ? " is-today" : ""}"><div class="week-bar-col">${col}</div>${DAY_LETTERS[i]}</div>`;
+    })
+    .join("");
+
+  const typesThisWeek = [...new Set(weekSessions.map((s) => s.type))];
+  const legend = typesThisWeek
+    .map((t) => `<span><i style="background:${SESSION_ACCENT[t] || "var(--c-grind)"}"></i>${escapeHtml(SESSION_TYPE_LABEL_TEXT[t] || t.charAt(0) + t.slice(1).toLowerCase())}</span>`)
+    .join("");
+
+  return `<h2>This Week</h2>
+  <div class="card glass-card hub-card week-card" style="--fa:var(--c-run)">
+    <div class="week-top">
+      ${ring}
+      <div class="week-stats">
+        <div><b>${activeDays}/7</b><span>active days</span></div>
+        <div><b>${doneCount}/${trainable.length}</b><span>sessions done</span></div>
+        <div><b>${hours}</b><span>hours trained</span></div>
+      </div>
+    </div>
+    <div class="week-bars">${bars}</div>
+    <div class="week-legend">${legend}<span><i class="is-ghost"></i>Planned</span></div>
     <details class="inline-toggle">
       <summary>Change weekly target</summary>
       <div class="inline-toggle-body">
@@ -749,9 +1032,57 @@ function weeklyProgressHtml({ weekPlans, weekSessions, weekTargetKm }) {
   </div>`;
 }
 
+// Tren lari mingguan 8 minggu terakhir (termasuk minggu ini) - dari allRunSessions (sudah di-query
+// buat Personal Bests, jadi nggak nambah query). Minggu ini solid + garis putus-putus sampai target.
+function weeklyRunTrendHtml({ allRunSessions, weekStart, weekTargetKm, longestRun }) {
+  const weeks = [];
+  for (let i = 7; i >= 0; i--) {
+    const start = addDaysToKey(weekStart, -7 * i);
+    const end = addDaysToKey(start, 6);
+    const km = allRunSessions
+      .filter((s) => s.session_date >= start && s.session_date <= end)
+      .reduce((sum, s) => sum + (Number(s.distance_km) || 0), 0);
+    weeks.push({ start, km });
+  }
+  const maxKm = Math.max(weekTargetKm || 0, ...weeks.map((w) => w.km), 5);
+  const H = 96, top = 18, colW = 30, gap = 19;
+  const y = (km) => top + H - (km / maxKm) * H;
+  const bars = weeks
+    .map((w, i) => {
+      const x = 14 + i * (colW + gap);
+      const isCurrent = i === weeks.length - 1;
+      const h = Math.max(2, (w.km / maxKm) * H);
+      const d = new Date(`${w.start}T00:00:00Z`);
+      const lbl = i === 0 || d.getUTCDate() <= 7 ? `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}` : String(d.getUTCDate());
+      const target =
+        isCurrent && weekTargetKm > w.km
+          ? `<rect x="${x}" y="${y(weekTargetKm).toFixed(1)}" width="${colW}" height="${(y(w.km) - y(weekTargetKm)).toFixed(1)}" rx="6" fill="none" stroke="var(--c-run)" stroke-dasharray="4 3"/>`
+          : "";
+      const valY = isCurrent && weekTargetKm > w.km ? y(weekTargetKm) - 5 : y(w.km) - 5;
+      const valText = isCurrent && weekTargetKm > w.km ? `${w.km.toFixed(1)} / ${weekTargetKm.toFixed(0)}` : w.km.toFixed(w.km < 10 && w.km % 1 ? 1 : 0);
+      return `<rect x="${x}" y="${(top + H - h).toFixed(1)}" width="${colW}" height="${h.toFixed(1)}" rx="6" fill="var(--c-run)" opacity="${isCurrent ? 1 : 0.5}"/>
+        ${target}
+        <text class="trend-val" x="${x + colW / 2}" y="${valY.toFixed(1)}" text-anchor="middle">${valText}</text>
+        <text class="trend-lbl" x="${x + colW / 2}" y="${top + H + 16}" text-anchor="middle">${lbl}</text>`;
+    })
+    .join("");
+  const past = weeks.slice(0, -1);
+  const avg = past.reduce((sum, w) => sum + w.km, 0) / past.length;
+  return `<h2>Weekly Running · last 8 weeks</h2>
+  <div class="card glass-card hub-card" style="--fa:var(--c-run)">
+    <svg class="trend-chart" viewBox="0 0 400 140" preserveAspectRatio="none" role="img" aria-label="Weekly running distance, last 8 weeks">
+      <line class="trend-grid" x1="0" y1="${top}" x2="400" y2="${top}"/>
+      <line class="trend-grid" x1="0" y1="${top + H / 2}" x2="400" y2="${top + H / 2}"/>
+      <line class="trend-grid" x1="0" y1="${top + H}" x2="400" y2="${top + H}"/>
+      ${bars}
+    </svg>
+    <div class="card-sub">Avg <b style="color:var(--text)">${avg.toFixed(1)} km/week</b> over the previous 7 weeks${longestRun ? ` · longest run ${longestRun.km.toFixed(1)} km (${escapeHtml(dateLabel(longestRun.date))})` : ""}</div>
+  </div>`;
+}
+
 // ---------- Schedule & Plan Viewer ----------
 
-// Ikon check inline (ganti emoji ✅) - dipakai di item jadwal yang udah Completed, warna
+// Ikon check inline (pengganti emoji centang) - dipakai di item jadwal yang udah Completed, warna
 // var(--success) biar konsisten sama state "done" di tempat lain (mis. set-row-done di gym-page.js).
 function scheduleDoneIconHtml() {
   return `<span class="schedule-done-icon">${svgIcon("check", { size: 12 })}</span>`;
@@ -849,7 +1180,7 @@ function gymDoneModalHtml(todayKey) {
     <div class="modal-dialog-body">
       <div class="modal-dialog-header">
         <h3>${svgIconLabel("dumbbell", "Gym Done", { size: 16 })}</h3>
-        <button type="button" class="modal-close-btn" id="gym-done-close">✕</button>
+        <button type="button" class="modal-close-btn" id="gym-done-close" aria-label="Close">${svgIcon("close", { size: 16 })}</button>
       </div>
       <form method="POST" action="/hub/grind/sessions/gym/quick">
         <label>Split</label>
@@ -920,7 +1251,7 @@ function scheduleSessionRowHtml(plan, todayKey) {
   if (plan.virtual && plan.session_type === "GYM") {
     const isDone = plan.status === "DONE";
 
-    return `<details class="log-item schedule-session-row">
+    return `<details class="log-item schedule-session-row" style="--fa:${planAccent(plan)}">
       <summary>
         <div class="schedule-session-body">
           <div class="schedule-session-top-row">
@@ -987,7 +1318,7 @@ function scheduleSessionRowHtml(plan, todayKey) {
   if (plan.virtual && plan.session_type === "BADMINTON") {
     const isDone = plan.status === "DONE";
 
-    return `<details class="log-item schedule-session-row">
+    return `<details class="log-item schedule-session-row" style="--fa:${planAccent(plan)}">
       <summary>
         <div class="schedule-session-body">
           <div class="schedule-session-top-row">
@@ -1025,11 +1356,11 @@ function scheduleSessionRowHtml(plan, todayKey) {
       ? `<div class="button-row" style="margin-top:8px;">
           ${
             plan.session_type === "REST"
-              ? `<form method="POST" action="/hub/grind/plan/${plan.id}/complete-rest" style="margin:0;"><button type="submit" class="btn-primary btn-sm">✓ Complete</button></form>`
+              ? `<form method="POST" action="/hub/grind/plan/${plan.id}/complete-rest" style="margin:0;"><button type="submit" class="btn-primary btn-sm">${svgIconLabel("check", "Complete", { size: 14 })}</button></form>`
               : plan.session_type === "GYM"
                 ? // nggak ada form Gym di /hub/grind - pakai dialog Done (auto-link ke plan ini lewat tanggal, lihat resolvePlanId)
                   quickGymDoneButtonHtml(plan.sub_type, { dateKey: plan.plan_date < todayKey ? plan.plan_date : "", label: "Complete", primary: true })
-                : `<a class="btn-primary btn-sm" href="/hub/grind?complete=${plan.id}#today-logger">✓ Complete</a>`
+                : `<a class="btn-primary btn-sm" href="/hub/grind?complete=${plan.id}#today-logger">${svgIconLabel("check", "Complete", { size: 14 })}</a>`
           }
           <form method="POST" action="/hub/grind/plan/${plan.id}/skip" style="margin:0;"><button type="submit" class="btn-secondary btn-sm">Skip</button></form>
         </div>`
@@ -1047,7 +1378,7 @@ function scheduleSessionRowHtml(plan, todayKey) {
         </form>`
     : "";
 
-  return `<details class="log-item schedule-session-row">
+  return `<details class="log-item schedule-session-row" style="--fa:${planAccent(plan)}">
     <summary>
       <div class="schedule-session-body">
         <div class="schedule-session-top-row">
@@ -1089,13 +1420,14 @@ function scheduleSessionRowHtml(plan, todayKey) {
 // baca tanggal satu-satu. Hari kosong tetap dirender ("No sessions") biar 1 minggu penuh scannable.
 function scheduleDayCardHtml(dateKey, plansForDay, todayKey) {
   const isToday = dateKey === todayKey;
+  const isRaceDay = plansForDay.some((p) => p.session_type === "RACE DAY");
   const sessionsHtml = plansForDay.length
     ? plansForDay.map((p) => scheduleSessionRowHtml(p, todayKey)).join("")
     : `<div class="schedule-day-empty">No sessions</div>`;
 
-  return `<div class="schedule-day-card glass-card${isToday ? " schedule-day-card-today" : ""}">
+  return `<div class="schedule-day-card${isToday ? " schedule-day-card-today" : ""}${isRaceDay ? " schedule-day-card-race" : ""}">
     <div class="schedule-day-left">
-      <div class="schedule-day-short">${shortDayLabel(dateKey)}</div>
+      <div class="schedule-day-short">${isToday ? "TODAY" : shortDayLabel(dateKey)}</div>
       <div class="schedule-day-num">${dayNumLabel(dateKey)}</div>
     </div>
     <div class="schedule-day-right">${sessionsHtml}</div>
@@ -1122,11 +1454,10 @@ function scheduleViewerHtml({ weekPlans, nextWeekPlans, weekStart, weekEnd, next
   // "Add Plan" dipicu dari FAB global (.grind-fab, lihat renderGrindPage) - bukan tombol di
   // header section ini ataupun tombol per-kartu lagi, biar konten Day Card bisa full-width.
   return `<h2>Schedule</h2>
-  <div class="card-sub" style="margin:-4px 0 8px;">This Week</div>
-  ${thisWeek}
+  <div class="card glass-card schedule-list">${thisWeek}</div>
   <details class="schedule-next-week">
     <summary>Next Week (${nextWeekPlans.length})</summary>
-    <div class="schedule-next-week-body">${nextWeek}</div>
+    <div class="card glass-card schedule-list schedule-next-week-body">${nextWeek}</div>
   </details>`;
 }
 
@@ -1192,7 +1523,7 @@ function addPlanModalHtml(todayKey) {
     <div class="modal-dialog-body">
       <div class="modal-dialog-header">
         <h3>${svgIconLabel("plus", "Add Plan", { size: 16 })}</h3>
-        <button type="button" class="modal-close-btn" id="add-plan-close">✕</button>
+        <button type="button" class="modal-close-btn" id="add-plan-close" aria-label="Close">${svgIcon("close", { size: 16 })}</button>
       </div>
       <p class="modal-dialog-caption">1-tap to auto-fill (default schedule, still fully editable) or fill in manually:</p>
       <div class="quick-add-chip-row" id="add-plan-chips">${chips}</div>
@@ -1261,9 +1592,9 @@ function addPlanScript(todayKey) {
 
 // ---------- Sport Summary (bulan ini) ----------
 
-function sportSummaryCardHtml(iconSvg, label, valueHtml, subHtml, { hidden = false } = {}) {
-  return `<div class="card"${hidden ? ' hidden data-sport-summary-extra' : ""}>
-    <div class="card-label">${svgIconLabel(iconSvg, label)}</div>
+function sportSummaryCardHtml(iconSvg, label, valueHtml, subHtml, { hidden = false, accent = "var(--c-grind)", wide = false } = {}) {
+  return `<div class="card glass-card hub-card sport-sum-card${wide ? " sport-sum-wide" : ""}" style="--fa:${accent}"${hidden ? ' hidden data-sport-summary-extra' : ""}>
+    <div class="card-label"><span class="hub-ico">${svgIcon(iconSvg, { size: 15 })}</span>${escapeHtml(label)}</div>
     <div class="card-value card-value-compact">${valueHtml}</div>
     <div class="card-sub">${subHtml}</div>
   </div>`;
@@ -1276,34 +1607,38 @@ function sportSummaryCardHtml(iconSvg, label, valueHtml, subHtml, { hidden = fal
 function sportSummaryHtml(monthSummary) {
   const { run, badminton, gym, swim, tennis } = monthSummary;
 
-  const coreCards = [
+  const plural = (n) => `${n} session${n === 1 ? "" : "s"}`;
+  // Sport yang 0 sesi bulan ini disembunyiin (masih bisa diintip lewat "Show all sports").
+  const cards = [
     sportSummaryCardHtml(
-      "activity", "Run", `${run.totalKm.toFixed(1)}km`,
-      `${run.count} session${run.count === 1 ? "" : "s"}${run.avgPace ? ` · avg ${run.avgPace}/km` : ""}${run.avgHr ? ` · avg ${run.avgHr}bpm` : ""}`
+      "activity", "Run", `${run.totalKm.toFixed(1)} km`,
+      `${plural(run.count)}${run.avgPace ? ` · ${run.avgPace}/km` : ""}${run.avgHr ? ` · ${run.avgHr} bpm` : ""}`,
+      { accent: "var(--c-run)", hidden: run.count === 0 }
     ),
-    sportSummaryCardHtml("racket", "Badminton", `${badminton.count} session${badminton.count === 1 ? "" : "s"}`, `${badminton.totalHours}h total`),
-    sportSummaryCardHtml(
-      "dumbbell", "Gym", `${gym.count} session${gym.count === 1 ? "" : "s"}`,
-      gym.topLifts.length ? gym.topLifts.map((l) => `${escapeHtml(l.exerciseName)} ${l.maxWeight}kg`).join(", ") : "No lift data yet."
-    ),
+    sportSummaryCardHtml("dumbbell", "Gym", plural(gym.count), gym.count ? "Strength sessions this month" : "No sessions yet", { accent: "var(--c-gym)", hidden: gym.count === 0 }),
+    sportSummaryCardHtml("racket", "Badminton", plural(badminton.count), `${badminton.totalHours}h total`, { accent: "var(--c-bad)", hidden: badminton.count === 0 }),
+    sportSummaryCardHtml("waves", "Swim", `${swim.totalKm.toFixed(1)} km`, plural(swim.count), { accent: "var(--c-swim)", hidden: swim.count === 0 }),
+    sportSummaryCardHtml("tennisBall", "Tennis", plural(tennis.count), `${tennis.totalHours}h total`, { accent: "var(--c-tennis)", hidden: tennis.count === 0 }),
   ];
-
-  const swimCard = sportSummaryCardHtml("waves", "Swim", `${swim.totalKm.toFixed(1)}km`, `${swim.count} session${swim.count === 1 ? "" : "s"}`, { hidden: swim.count === 0 });
-  const tennisCard = sportSummaryCardHtml("tennisBall", "Tennis", `${tennis.count} session${tennis.count === 1 ? "" : "s"}`, `${tennis.totalHours}h total`, { hidden: tennis.count === 0 });
-  const hasHiddenSports = swim.count === 0 || tennis.count === 0;
+  const liftsCard = gym.topLifts.length
+    ? `<div class="card glass-card hub-card sport-sum-card sport-sum-wide" style="--fa:var(--c-gym)">
+        <div class="card-label">Top lifts</div>
+        <div class="lift-chips">${gym.topLifts.map((l) => `<span class="lift-chip">${escapeHtml(l.exerciseName)} <b>${l.maxWeight}kg</b></span>`).join("")}</div>
+      </div>`
+    : "";
+  const hasHiddenSports = [run, gym, badminton, swim, tennis].some((x) => x.count === 0);
 
   const toggle = hasHiddenSports
     ? `<button type="button" class="nav-link" id="sport-summary-toggle" data-more-label="Show all sports" data-less-label="Hide" style="background:none; border:none; padding:0; cursor:pointer; font:inherit;">Show all sports</button>`
     : "";
 
   return `<div class="section-header">
-    <h2>Sport Summary (This Month)</h2>
+    <h2>This Month</h2>
     ${toggle}
   </div>
-  <div class="cards">
-    ${coreCards.join("")}
-    ${swimCard}
-    ${tennisCard}
+  <div class="sport-sum-grid">
+    ${cards.join("")}
+    ${liftsCard}
   </div>`;
 }
 
@@ -1328,9 +1663,14 @@ function sportSummaryToggleScript() {
 // Section ditaruh tepat di atas History (lihat renderGrindPage) - datanya (personalBests) sudah
 // dihitung sekali di router.js dari SELURUH riwayat (lihat personal-best.js), bukan di sini.
 
-function pbStatCellHtml(label, valueHtml, dateHtml) {
-  return `<div class="pb-stat-cell">
-    <div class="pb-stat-label">${label}</div>
+// PB/PR yang tercipta 14 hari terakhir ditandai "New".
+function isRecentDate(dateKey) {
+  return !!dateKey && daysUntil(dateKey) >= -14;
+}
+
+function pbStatCellHtml(label, valueHtml, dateHtml, isNew = false) {
+  return `<div class="pb-stat-cell${isNew ? " pb-new" : ""}">
+    <div class="pb-stat-label">${label}${isNew ? `<span class="pb-new-tag">New</span>` : ""}</div>
     <div class="pb-stat-value tabular-nums">${valueHtml}</div>
     <div class="pb-stat-date tabular-nums">${dateHtml}</div>
   </div>`;
@@ -1340,16 +1680,17 @@ function runPBsGridHtml(run) {
   const best5k = run.milestones["5K"];
   const best10k = run.milestones["10K"];
   return `<div class="pb-grid">
-    ${pbStatCellHtml("Longest Distance", run.longestDistance ? `${run.longestDistance.km.toFixed(1)}km` : "—", run.longestDistance ? pbDateLabel(run.longestDistance.date) : "—")}
-    ${pbStatCellHtml("Fastest Pace", run.fastestPace ? `${run.fastestPace.pace}/km` : "—", run.fastestPace ? pbDateLabel(run.fastestPace.date) : "—")}
-    ${pbStatCellHtml("Best 5K", best5k ? formatDurationSec(best5k.timeSec) : "—", best5k ? pbDateLabel(best5k.date) : "—")}
-    ${pbStatCellHtml("Best 10K", best10k ? formatDurationSec(best10k.timeSec) : "—", best10k ? pbDateLabel(best10k.date) : "—")}
+    ${pbStatCellHtml("Longest Distance", run.longestDistance ? `${run.longestDistance.km.toFixed(1)}km` : "—", run.longestDistance ? pbDateLabel(run.longestDistance.date) : "—", isRecentDate(run.longestDistance?.date))}
+    ${pbStatCellHtml("Fastest Pace", run.fastestPace ? `${run.fastestPace.pace}/km` : "—", run.fastestPace ? pbDateLabel(run.fastestPace.date) : "—", isRecentDate(run.fastestPace?.date))}
+    ${pbStatCellHtml("Best 5K", best5k ? formatDurationSec(best5k.timeSec) : "—", best5k ? pbDateLabel(best5k.date) : "—", isRecentDate(best5k?.date))}
+    ${pbStatCellHtml("Best 10K", best10k ? formatDurationSec(best10k.timeSec) : "—", best10k ? pbDateLabel(best10k.date) : "—", isRecentDate(best10k?.date))}
   </div>`;
 }
 
 function gymPRCardHtml(exerciseName, rec) {
-  return `<div class="pb-gym-card">
-    <div class="pb-gym-name">${escapeHtml(exerciseName)}</div>
+  const isNew = isRecentDate(rec.maxWeight.date);
+  return `<div class="pb-gym-card${isNew ? " pb-new" : ""}">
+    <div class="pb-gym-name">${escapeHtml(exerciseName)}${isNew ? `<span class="pb-new-tag">New</span>` : ""}</div>
     <div class="pb-gym-value tabular-nums">${rec.maxWeight.kg}kg × ${rec.maxWeight.reps}</div>
     <div class="pb-gym-sub">Est. 1RM ${Math.round(rec.best1RM.est)}kg · ${pbDateLabel(rec.maxWeight.date)}</div>
   </div>`;
@@ -1383,7 +1724,7 @@ function personalBestsSectionHtml(personalBests) {
   return `<div class="section-header">
     <h2>${svgIconLabel("trophy", "Personal Bests", { size: 18 })}</h2>
   </div>
-  <div class="card glass-card pb-card">
+  <div class="card glass-card hub-card pb-card" style="--fa:var(--c-pr)">
     <div class="segmented-tabs pb-tabs" id="pb-tabs">
       <button type="button" class="segmented-tab active" data-pb-tab="run">Run</button>
       <button type="button" class="segmented-tab" data-pb-tab="gym">Gym</button>
@@ -1497,12 +1838,19 @@ function historyRowHtml(s, personalBests) {
   const brokenSets = (personalBests && personalBests.gym.setBreaks[s.id]) || null;
 
   const setsHtml = gymSetsHistoryHtml(s.gymSets, brokenSets);
+  if (s.type === "GYM" && s.gymSets?.length) {
+    const exCount = new Set(s.gymSets.map((g) => g.exercise_name || g.exerciseName || g.name)).size;
+    if (exCount) facts.push(`${exCount} exercise${exCount === 1 ? "" : "s"}`);
+  }
 
-  return `<details class="log-item">
+  return `<details class="log-item history-row" style="--fa:${sessionAccent(s)}">
     <summary>
-      <span class="log-time">${dateLabel(s.session_date)} ${s.end_time ? escapeHtml(s.end_time) : s.session_time}</span>
-      <span class="log-name">${TYPE_ICON[s.type] || "•"} ${escapeHtml(s.sub_type || s.type)}${historyBadgeHtml(s, personalBests)}</span>
-      <span class="log-calories">${facts.join(" · ")}</span>
+      <span class="hub-ico history-ico">${TYPE_ICON[s.type] || svgIcon("activity", { size: 16 })}</span>
+      <span class="history-main">
+        <span class="history-title">${escapeHtml(s.sub_type || s.type)}${historyBadgeHtml(s, personalBests)}</span>
+        <span class="history-facts">${facts.join(" · ")}</span>
+      </span>
+      <span class="history-when">${WEEKDAYS[new Date(`${s.session_date}T00:00:00Z`).getUTCDay()]}, ${new Date(`${s.session_date}T00:00:00Z`).getUTCDate()} ${MONTHS[new Date(`${s.session_date}T00:00:00Z`).getUTCMonth()]}<br>${s.end_time ? escapeHtml(s.end_time) : escapeHtml(s.session_time || "")}</span>
     </summary>
     <div class="log-detail-body">
       ${s.notes ? `<div class="card-sub">${escapeHtml(s.notes)}</div>` : ""}
@@ -1547,7 +1895,7 @@ function historyRowHtml(s, personalBests) {
         </div>
       </details>
       <form method="POST" action="/hub/grind/sessions/${s.id}/delete" style="margin-top:8px;" onsubmit="return confirm('Delete this session?')">
-        <button type="submit" class="btn-secondary btn-sm">🗑 Delete</button>
+        <button type="submit" class="btn-secondary btn-sm">${svgIconLabel("trash", "Delete", { size: 14 })}</button>
       </form>
     </div>
   </details>`;
@@ -1555,19 +1903,56 @@ function historyRowHtml(s, personalBests) {
 
 const HISTORY_VISIBLE_COUNT = 7;
 
-function historyLogHtml(historyLogs, personalBests) {
+// Senin (WIB date key) dari minggu tanggal itu - buat ngelompokkin History per minggu.
+function mondayOf(dateKey) {
+  const dow = new Date(`${dateKey}T00:00:00Z`).getUTCDay() || 7;
+  return addDaysToKey(dateKey, -(dow - 1));
+}
+
+function historyWeekLabel(monday, todayKey) {
+  const thisMonday = mondayOf(todayKey);
+  if (monday === thisMonday) return "This week";
+  if (monday === addDaysToKey(thisMonday, -7)) return "Last week";
+  const end = addDaysToKey(monday, 6);
+  const a = new Date(`${monday}T00:00:00Z`);
+  const b = new Date(`${end}T00:00:00Z`);
+  return a.getUTCMonth() === b.getUTCMonth()
+    ? `${a.getUTCDate()}–${b.getUTCDate()} ${MONTHS[b.getUTCMonth()]}`
+    : `${a.getUTCDate()} ${MONTHS[a.getUTCMonth()]} – ${b.getUTCDate()} ${MONTHS[b.getUTCMonth()]}`;
+}
+
+// Render baris History dengan header per minggu (jumlah sesi & km lari minggu itu). `state`
+// dibagi antara blok yang kelihatan & blok "Show all" biar header nggak dobel di perbatasannya.
+function historyRowsWithWeeks(logs, allLogs, personalBests, todayKey, state) {
+  return logs
+    .map((s) => {
+      const monday = mondayOf(s.session_date);
+      let header = "";
+      if (monday !== state.lastMonday) {
+        state.lastMonday = monday;
+        const inWeek = allLogs.filter((x) => mondayOf(x.session_date) === monday);
+        const km = inWeek.filter((x) => x.type === "RUN").reduce((sum, x) => sum + (Number(x.distance_km) || 0), 0);
+        header = `<div class="history-week"><span>${historyWeekLabel(monday, todayKey)}</span><span>${inWeek.length} session${inWeek.length === 1 ? "" : "s"}${km ? ` · ${km.toFixed(1)} km` : ""}</span></div>`;
+      }
+      return header + historyRowHtml(s, personalBests);
+    })
+    .join("");
+}
+
+function historyLogHtml(historyLogs, personalBests, todayKey) {
   if (!historyLogs.length) return `<h2>History</h2><div class="empty-state">No training history yet.</div>`;
 
-  const visibleRows = historyLogs.slice(0, HISTORY_VISIBLE_COUNT).map((s) => historyRowHtml(s, personalBests)).join("");
+  const state = { lastMonday: null };
+  const visibleRows = historyRowsWithWeeks(historyLogs.slice(0, HISTORY_VISIBLE_COUNT), historyLogs, personalBests, todayKey, state);
   const restLogs = historyLogs.slice(HISTORY_VISIBLE_COUNT);
   const restRows = restLogs.length
-    ? `<div id="history-rest" hidden>${restLogs.map((s) => historyRowHtml(s, personalBests)).join("")}</div>
+    ? `<div id="history-rest" hidden>${historyRowsWithWeeks(restLogs, historyLogs, personalBests, todayKey, state)}</div>
        <button type="button" class="btn-secondary btn-sm" id="history-show-all"
          data-more-label="Show All (${restLogs.length} more)" data-less-label="Show Less"
-         style="width:100%; margin-top:4px;">Show All (${restLogs.length} more)</button>`
+         style="width:100%; margin-top:8px;">Show All (${restLogs.length} more)</button>`
     : "";
 
-  return `<h2>History</h2>${visibleRows}${restRows}`;
+  return `<h2>History</h2><div class="card glass-card history-list">${visibleRows}${restRows}</div>`;
 }
 
 // Toggle 2 arah - sebelumnya cuma sekali pakai (klik -> tampil semua, nggak bisa balik ke
@@ -1663,6 +2048,19 @@ function pacecalcScript() {
 
 // ---------- Page ----------
 
+// Sesi PENDING berikutnya minggu ini, selain plan yang udah tampil di kartu Today.
+function findUpNextPlan(weekPlans, todayPlan, otherTodayPlans, todayKey) {
+  const shown = new Set([todayPlan, ...(otherTodayPlans || [])].filter(Boolean));
+  return (
+    weekPlans
+      .filter((p) => !shown.has(p) && p.status === "PENDING" && p.plan_date >= todayKey && p.session_type !== "REST")
+      .sort((a, b) => {
+        if (a.plan_date !== b.plan_date) return a.plan_date < b.plan_date ? -1 : 1;
+        return (a.start_time || "") < (b.start_time || "") ? -1 : 1;
+      })[0] || null
+  );
+}
+
 export function renderGrindPage({
   todayPlan,
   otherTodayPlans,
@@ -1679,6 +2077,7 @@ export function renderGrindPage({
   monthSummary,
   historyLogs,
   personalBests,
+  allRunSessions = [],
   flash,
   openForm,
   prefill,
@@ -1704,12 +2103,21 @@ ${faviconLink("/icons/grind-icon.png")}
 
     ${flash ? `<div class="flash flash-${flash.type}">${escapeHtml(flash.text)}</div>` : ""}
 
-    ${todayPlanAndLoggerHtml({ todayPlan, otherTodayPlans, todaySessions, upcomingRace, openForm, prefill, defaultTime, todayKey })}
-    ${weeklyProgressHtml({ weekPlans, weekSessions, weekTargetKm })}
-    ${scheduleViewerHtml({ weekPlans, nextWeekPlans, weekStart, weekEnd, nextWeekStart, nextWeekEnd, todayKey })}
-    ${sportSummaryHtml(monthSummary)}
-    ${personalBestsSectionHtml(personalBests)}
-    ${historyLogHtml(historyLogs, personalBests)}
+    ${raceHeroHtml(upcomingRace)}
+
+    <div class="grind-layout">
+      <div class="grind-col">
+        ${todayPlanAndLoggerHtml({ todayPlan, otherTodayPlans, todaySessions, upNextPlan: findUpNextPlan(weekPlans, todayPlan, otherTodayPlans, todayKey), openForm, prefill, defaultTime, todayKey })}
+        ${weeklyProgressHtml({ weekPlans, weekSessions, weekTargetKm, weekStart, weekEnd, todayKey })}
+        ${scheduleViewerHtml({ weekPlans, nextWeekPlans, weekStart, weekEnd, nextWeekStart, nextWeekEnd, todayKey })}
+      </div>
+      <div class="grind-col">
+        ${weeklyRunTrendHtml({ allRunSessions, weekStart, weekTargetKm, longestRun: personalBests?.run?.longestDistance })}
+        ${sportSummaryHtml(monthSummary)}
+        ${personalBestsSectionHtml(personalBests)}
+        ${historyLogHtml(historyLogs, personalBests, todayKey)}
+      </div>
+    </div>
   </div>
   ${bottomNavHtml("/hub/grind")}
   ${grindFabHtml()}

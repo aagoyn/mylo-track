@@ -212,6 +212,7 @@ router.get("/hub/grind", requireAuth, async (req, res) => {
 
     res.send(
       renderGrindPage({
+        allRunSessions,
         todayPlan,
         otherTodayPlans,
         todaySessions,
@@ -728,8 +729,8 @@ router.get("/hub/grind/gym", requireAuth, async (req, res) => {
     const recentSessions4d = await getSessionsSince(phone, since4dISO);
 
     // Prioritas split yang dibuka: ?split= dari query (mis. tombol "Start Gym" di jadwal mingguan)
-    // > default hari ini (Senin=Push dst, lihat gym-program.js) > tab pertama (Push).
-    // Senin=Push, Rabu=Posterior Chain, Kamis=Pull, Jumat=Legs (lihat gym-program.js DEFAULT_GYM_SCHEDULE).
+    // > default hari ini (Senin=Pull dst, lihat gym-program.js) > tab pertama (Push).
+    // Senin=Pull, Rabu=Posterior Chain, Kamis=Push, Jumat=Legs (lihat gym-program.js DEFAULT_GYM_SCHEDULE).
     const defaultSplit = VALID_GYM_SPLITS.includes(req.query.split)
       ? req.query.split
       : defaultSplitForDay(dayOfWeekWib()) || GYM_SPLITS[0];

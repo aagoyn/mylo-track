@@ -468,7 +468,10 @@ ${faviconLink("/icons/clocked.png")}
 </head>
 <body>
   <div class="container">
-    ${navHeader({ icon: "/icons/clocked.png", title: "Clocked!" })}
+    ${navHeader({
+      iconHtml: `<span class="icon-badge header-icon-badge">${svgIcon("clock", { size: 20 })}</span>`,
+      title: "Clocked!",
+    })}
 
     ${flash ? `<div class="flash flash-${flash.type}">${escapeHtml(flash.text)}</div>` : ""}
 

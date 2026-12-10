@@ -1480,6 +1480,15 @@ function gymSetsHistoryHtml(gymSets, brokenSets) {
   return `<div class="gym-log">${blocks.join("")}</div>`;
 }
 
+// Opsi split buat form Edit sesi Gym di History. Kalau split yang kesimpen di luar GYM_SPLITS
+// (data lama), tetap ditampilin sebagai opsi terpilih biar nggak ketimpa diam-diam pas Save.
+function gymSplitOptionsHtml(current) {
+  const splits = current && !GYM_SPLITS.includes(current) ? [current, ...GYM_SPLITS] : GYM_SPLITS;
+  return splits
+    .map((sp) => `<option value="${escapeHtml(sp)}"${sp === current ? " selected" : ""}>${escapeHtml(sp)}</option>`)
+    .join("");
+}
+
 function historyRowHtml(s, personalBests) {
   const facts = sessionFacts(s);
   const isDistanceSport = DISTANCE_SPORT_TYPES.includes(s.type);
@@ -1525,7 +1534,9 @@ function historyRowHtml(s, personalBests) {
             <textarea name="notes" rows="2">${escapeHtml(s.notes || "")}</textarea>
             ${
               s.type === "GYM"
-                ? `<label>Finished at</label>
+                ? `<label>Split</label>
+            <select name="sub_type">${gymSplitOptionsHtml(s.sub_type)}</select>
+            <label>Finished at</label>
             <input type="time" name="end_time" value="${escapeHtml(s.end_time || "")}">
             <label>Workout log</label>
             <textarea name="gym_log" rows="10" placeholder="${escapeHtml(GYM_LOG_PLACEHOLDER)}">${escapeHtml(formatGymLogText(s.gymSets))}</textarea>`

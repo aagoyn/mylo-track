@@ -262,7 +262,7 @@ export const DASHBOARD_CSS = `
   .form-card[open] > summary::before { content: "▾ "; }
   .form-card input[type="text"], .form-card input[type="number"], .form-card input[type="date"],
   .ai-suggestion-card input[type="text"], .ai-suggestion-card input[type="number"],
-  .inline-toggle-body input[type="text"], .inline-toggle-body input[type="number"], .inline-toggle-body input[type="date"],
+  .inline-toggle-body input[type="text"], .inline-toggle-body input[type="number"], .inline-toggle-body input[type="date"], .inline-toggle-body select,
   .glass-card form input[type="text"], .glass-card form input[type="number"], .glass-card form input[type="date"] {
     width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border);
     background: var(--bg); color: var(--text); box-sizing: border-box; font-size: 14px; margin-bottom: 8px;

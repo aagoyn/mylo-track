@@ -302,7 +302,7 @@ async function revertPlanIfOrphaned(phone, planId) {
 // sessionDate dianggap "koreksi hari sebenarnya" - kalau beda dari tanggal yang kesimpen
 // sekarang, sesi itu dilepas dari plan_id lama-nya (plan itu dianggap belum tentu selesai lagi
 // di hari aslinya) sebelum balik ngecek apakah plan lama jadi yatim (lihat revertPlanIfOrphaned).
-export async function updateSession(phone, id, { sessionDate, endTime, durationMin, distanceKm, avgPace, avgHr, notes }) {
+export async function updateSession(phone, id, { sessionDate, endTime, subType, durationMin, distanceKm, avgPace, avgHr, notes }) {
   const { data: existing, error: fetchErr } = await supabase
     .from("grind_sessions")
     .select("plan_id, session_date")
@@ -326,6 +326,8 @@ export async function updateSession(phone, id, { sessionDate, endTime, durationM
       notes: notes || null,
       // undefined = form nggak punya field jam selesai (sesi non-Gym) -> kolomnya nggak disentuh
       ...(endTime !== undefined ? { end_time: endTime || null } : {}),
+      // undefined = split nggak diubah (sesi non-Gym / nilai nggak valid)
+      ...(subType !== undefined ? { sub_type: subType } : {}),
       ...(sessionTimeFromEndTime(endTime) ? { session_time: sessionTimeFromEndTime(endTime) } : {}),
     })
     .eq("phone", phone)

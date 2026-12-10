@@ -688,6 +688,8 @@ router.post("/hub/grind/sessions/:id/update", requireAuth, async (req, res) => {
     await updateSession(req.user.phone, req.params.id, {
       sessionDate: (req.body.session_date || "").trim(),
       endTime: isGym && req.body.end_time !== undefined ? cleanEndTime(req.body.end_time) : undefined,
+      // Split Gym cuma diganti kalau nilainya valid (GYM_SPLITS) - selain itu kolomnya nggak disentuh.
+      subType: isGym && GYM_SPLITS.includes(req.body.sub_type) ? req.body.sub_type : undefined,
       distanceKm,
       durationMin: readDurationMin(req.body.duration_min),
       avgPace: (req.body.avg_pace || "").trim(),

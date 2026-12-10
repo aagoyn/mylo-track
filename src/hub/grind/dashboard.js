@@ -197,6 +197,19 @@ function raceRibbonHtml(upcomingRace) {
   </div>`;
 }
 
+// Info ringkas race buat banner countdown di /hub (lihat hub/dashboard.js raceBannerHtml) -
+// pakai helper yang sama kayak raceRibbonHtml biar judul/label-nya konsisten.
+export function raceCountdownInfo(upcomingRace) {
+  if (!upcomingRace) return null;
+  const diff = daysUntil(upcomingRace.plan_date);
+  return {
+    title: raceShortTitle(upcomingRace.race_name),
+    dateLabel: shortDateLabel(upcomingRace.plan_date),
+    diff,
+    whenLabel: raceWhenLabel(diff),
+  };
+}
+
 // ---------- Hub card (ringkas, dipakai di /hub) ----------
 
 // Di /hub/grind sendiri semua 5 olahraga dapet tile (grid 3 kolom x 2 baris bareng Rest).
@@ -269,7 +282,10 @@ export function grindHubCardHtml({ todayPlan, todaySessions, upcomingRace }) {
         </div>`;
       }
     } else {
-      planBlock += `<div class="card-sub">${todayPlan.status === "DONE" ? "✅ Done" : "⏭ Skipped"}</div>`;
+      planBlock +=
+        todayPlan.status === "DONE"
+          ? `<div class="plan-status-pill plan-status-done">${svgIconLabel("check", "Done", { size: 14 })}</div>`
+          : `<div class="plan-status-pill plan-status-skipped">${svgIconLabel("skip", "Skipped", { size: 14 })}</div>`;
     }
   }
 

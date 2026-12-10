@@ -410,7 +410,18 @@ router.get("/hub", requireAuth, async (req, res) => {
     sessionsLabel: `${weekActiveDays}/7 Sessions`,
     kmLabel: `${weekKm.toFixed(1)} km`,
     spendLabel: weekSpendTotal != null ? formatRupiah(weekSpendTotal) : "— spend",
-    upNextPlan: findUpNextPlan(weekGrind.weekPlans, todayKey),
+    // Plan yang udah tampil di kartu Grind hari ini nggak diulang jadi "Up Next".
+    upNextPlan: findUpNextPlan(
+      weekGrind.weekPlans.filter(
+        (p) =>
+          !(
+            grindToday.todayPlan &&
+            p.plan_date === grindToday.todayPlan.plan_date &&
+            p.session_type === grindToday.todayPlan.session_type
+          )
+      ),
+      todayKey
+    ),
   };
 
   const recentActivity = [];

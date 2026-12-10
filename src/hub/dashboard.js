@@ -1,6 +1,6 @@
 import { DASHBOARD_CSS, escapeHtml, navHeader, faviconLink, svgIcon, svgIconLabel, themeToggleHtml, bottomNavHtml } from "../shared/dashboard-layout.js";
 import { clockedHubCardHtml } from "./clocked/dashboard.js";
-import { grindHubCardHtml } from "./grind/dashboard.js";
+import { grindHubCardHtml, raceCountdownInfo } from "./grind/dashboard.js";
 import { CLOCK_OUT_AFTER_MS } from "./clocked/supabase.js";
 
 // Semua halaman/mini-app sekunder yang ada di src/ (selain Calories/Spending/Grind yang udah
@@ -71,14 +71,10 @@ function upNextActionHtml(plan) {
   return `<a class="week-strip-action-pill" href="/hub/grind?complete=${plan.id}#today-logger" onclick="event.stopPropagation()">Log →</a>`;
 }
 
-function thisWeekStripHtml(thisWeek, todayKey) {
-  const { weekRangeLabel, dayStates, sessionsLabel, kmLabel, spendLabel, upNextPlan } = thisWeek;
+const WEEKDAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-  const upNextRight = upNextPlan
-    ? `<span class="week-strip-upnext-title">${escapeHtml(upNextPlan.title || upNextPlan.session_type)}</span>
-       ${upNextPlan.scheduled_time ? `<span class="week-strip-time-badge">${upNextPlan.scheduled_time}</span>` : ""}
-       ${upNextActionHtml(upNextPlan)}`
-    : `<span class="week-strip-upnext-title" style="color:var(--text-dim); font-weight:500;">All caught up this week 🎉</span>`;
+function thisWeekStripHtml(thisWeek, todayKey) {
+  const { weekRangeLabel, dayStates, sessionsLabel, kmLabel, spendLabel } = thisWeek;
 
   return `<div class="card glass-card hub-card week-strip" style="--fa:var(--accent); cursor:pointer;" onclick="location.href='/hub/grind'">
     <div class="week-strip-top">
@@ -90,10 +86,27 @@ function thisWeekStripHtml(thisWeek, todayKey) {
       <div class="week-stat"><b>${escapeHtml(kmLabel)}</b><span>run</span></div>
       <div class="week-stat"><b>${escapeHtml(spendLabel)}</b><span>spent</span></div>
     </div>
-    <div class="week-strip-upnext">
+  </div>`;
+}
+
+// Baris "Up Next" di bawah kartu Grind - sesi PENDING berikutnya minggu ini (plan yang udah tampil
+// di kartu hari ini dikecualiin di router, lihat GET /hub). Hari ditulis kalau bukan hari ini.
+function upNextRowHtml(upNextPlan, todayKey) {
+  if (!upNextPlan) {
+    return `<div class="week-strip-upnext">
       <span class="week-strip-upnext-label">Up Next</span>
-      ${upNextRight}
-    </div>
+      <span class="week-strip-upnext-title" style="color:var(--text-dim); font-weight:500;">All caught up this week</span>
+    </div>`;
+  }
+  const day =
+    upNextPlan.plan_date === todayKey
+      ? "Today"
+      : WEEKDAY_SHORT[new Date(`${upNextPlan.plan_date}T00:00:00Z`).getUTCDay()];
+  return `<div class="week-strip-upnext">
+    <span class="week-strip-upnext-label">Up Next</span>
+    <span class="week-strip-upnext-title">${escapeHtml(upNextPlan.title || upNextPlan.session_type)}</span>
+    <span class="week-strip-time-badge">${day}${upNextPlan.scheduled_time ? ` · ${upNextPlan.scheduled_time}` : ""}</span>
+    ${upNextActionHtml(upNextPlan)}
   </div>`;
 }
 
@@ -254,6 +267,31 @@ const HUB_PAGE_CSS = `
   }
   .hub-pill-danger .svg-icon { margin: 0; }
 
+  /* ---------- Status plan Grind (Done/Skipped) ---------- */
+  .plan-status-pill {
+    display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 4px 11px; border-radius: 999px;
+    font-size: 12.5px; font-weight: 700;
+  }
+  .plan-status-pill .svg-icon { margin: 0; }
+  .plan-status-done { background: color-mix(in srgb, var(--fa) var(--hub-tint), transparent); color: var(--fa); }
+  .plan-status-skipped { background: var(--hub-track); color: var(--text-muted); }
+
+  /* ---------- Banner countdown race (di bawah salam, cuma pas race week) ---------- */
+  a.card.race-banner {
+    display: flex; align-items: center; gap: 14px; margin: 4px 0 22px; padding: 14px 16px; text-decoration: none; color: var(--text);
+  }
+  .race-banner-icon {
+    width: 44px; height: 44px; border-radius: 14px; flex-shrink: 0; display: grid; place-items: center;
+    background: color-mix(in srgb, var(--fa) var(--hub-tint), transparent); color: var(--fa);
+  }
+  .race-banner-icon .svg-icon { margin: 0; }
+  .race-banner-main { flex: 1; min-width: 0; }
+  .race-banner-kicker { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--fa); }
+  .race-banner-title { font-size: 15px; font-weight: 700; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .race-banner-count { text-align: right; flex-shrink: 0; }
+  .race-banner-count b { display: block; font-size: 26px; line-height: 1; color: var(--fa); font-variant-numeric: tabular-nums; }
+  .race-banner-count span { font-size: 11.5px; color: var(--text-dim); }
+
   /* ---------- Mood cepat ---------- */
   .mood-quick { display: flex; gap: 6px; margin-top: 12px; }
   .mood-quick form { flex: 1; margin: 0; }
@@ -286,7 +324,7 @@ const HUB_PAGE_CSS = `
   .week-stat span { font-size: 11.5px; color: var(--text-dim); }
   .week-strip-upnext {
     display: flex; align-items: center; gap: 8px; font-size: 12.5px;
-    padding-top: 10px; border-top: 1px solid var(--glass-list-border);
+    margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--glass-list-border);
   }
   .week-strip-upnext-label { flex-shrink: 0; color: var(--text-dim); font-weight: 600; }
   .week-strip-upnext-title {
@@ -578,6 +616,26 @@ function clockedProgressHtml(clockedToday) {
     <div class="hub-bar-meta"><span>${pct}%</span><span>out at ${outAt}</span></div>`;
 }
 
+// Banner race - cuma tampil kalau race-nya 0-7 hari lagi, biar kelihatan tanpa scroll ke Grind.
+function raceBannerHtml(upcomingRace) {
+  const info = raceCountdownInfo(upcomingRace);
+  if (!info || info.diff < 0 || info.diff > 7) return "";
+  const count =
+    info.diff === 0
+      ? `<b>Today</b><span>good luck!</span>`
+      : info.diff === 1
+        ? `<b>1</b><span>day to go</span>`
+        : `<b>${info.diff}</b><span>days to go</span>`;
+  return `<a class="card glass-card hub-card race-banner" href="/hub/grind" style="--fa:var(--c-grind)">
+    <span class="race-banner-icon">${svgIcon("trophy", { size: 22 })}</span>
+    <span class="race-banner-main">
+      <span class="race-banner-kicker">Race week · ${escapeHtml(info.dateLabel)}</span>
+      <span class="race-banner-title" style="display:block">${escapeHtml(info.title)}</span>
+    </span>
+    <span class="race-banner-count">${count}</span>
+  </a>`;
+}
+
 function moodQuickHtml(moodToday) {
   const buttons = MOOD_QUICK.map(
     (m) => `<form method="POST" action="/hub/mood">
@@ -642,6 +700,7 @@ ${faviconLink("/icons/hub.png")}
       </div>
       <h1 class="hub-greeting">${greeting}</h1>
       <p class="hub-sub">Here's your day so far, ${escapeHtml(username)}.</p>
+      ${raceBannerHtml(grindToday?.upcomingRace)}
     </header>
 
     <div class="hub-layout">
@@ -683,7 +742,7 @@ ${faviconLink("/icons/hub.png")}
 
         <section class="hub-section hub-sec-grind">
           <h2>${svgIconLabel("activity", "Grind", { size: 14 })}</h2>
-          <div class="card glass-card hub-card bento-card" onclick="location.href='/hub/grind'" style="--fa:var(--c-grind); cursor:pointer;">${grindCard}</div>
+          <div class="card glass-card hub-card bento-card" onclick="location.href='/hub/grind'" style="--fa:var(--c-grind); cursor:pointer;">${grindCard}${upNextRowHtml(thisWeek?.upNextPlan, todayKey)}</div>
         </section>
 
         <section class="hub-section hub-sec-mood">

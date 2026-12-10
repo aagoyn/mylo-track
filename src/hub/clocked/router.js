@@ -24,7 +24,7 @@ function redirectTarget(req) {
 router.get("/hub/clocked", requireAuth, async (req, res) => {
   try {
     const phone = req.user.phone;
-    const [logs, todayLog] = await Promise.all([getRecentClockLogs(phone, 30), getTodayClockLog(phone)]);
+    const [logs, todayLog] = await Promise.all([getRecentClockLogs(phone, 45), getTodayClockLog(phone)]);
     const flash = req.query.err
       ? { type: "error", text: req.query.err }
       : req.query.ok

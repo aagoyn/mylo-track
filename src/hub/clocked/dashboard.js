@@ -12,14 +12,74 @@ const CLOCKED_PAGE_CSS = `
   .clocked-action-row button { width: 100%; }
   .mode-pill {
     display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
-    font-size: 12px; font-weight: 600; background: var(--accent-light); color: var(--accent-deep);
+    font-size: 12px; font-weight: 600; --pill: var(--c-clock);
+    background: color-mix(in srgb, var(--pill) var(--hub-tint), transparent); color: var(--pill);
     white-space: nowrap;
   }
   .mode-pill .svg-icon { width: 13px; height: 13px; margin: 0; }
-  .mode-pill.mode-wfh { background: var(--success-bg); color: var(--success-text); }
-  .mode-pill.mode-off { background: var(--surface-hover); color: var(--text-muted); }
+  .mode-pill.mode-wfh { --pill: var(--c-spend); }
+  .mode-pill.mode-off { --pill: var(--c-rest); }
   .clocked-main-card { padding-top: 18px; padding-bottom: 18px; }
-  .duration-cell { white-space: nowrap; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+
+  /* ---------- Ringkasan bulan ini ---------- */
+  .ck-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .ck-stat {
+    background: var(--glass-list-bg); border: 1px solid var(--glass-list-border); border-radius: 12px;
+    padding: 10px 12px; min-width: 0;
+  }
+  .ck-stat-label { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: .04em; }
+  .ck-stat-label .svg-icon { width: 12px; height: 12px; margin: 0; }
+  .ck-stat-value { font-size: 18px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ck-stat-value small { font-size: 12px; font-weight: 500; color: var(--text-muted); margin-left: 2px; }
+  @media (max-width: 520px) { .ck-stats { grid-template-columns: repeat(2, 1fr); } }
+
+  /* ---------- History per minggu ---------- */
+  .ck-week { margin-top: 18px; }
+  .ck-week-head {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+    padding: 0 4px 6px; font-size: 12.5px;
+  }
+  .ck-week-title { font-weight: 600; color: var(--text); }
+  .ck-week-meta { color: var(--text-dim); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .ck-list {
+    background: var(--glass-list-bg); border: 1px solid var(--glass-list-border); border-radius: 14px; overflow: hidden;
+  }
+  .ck-row {
+    --ck: var(--c-clock);
+    display: flex; align-items: center; gap: 12px; padding: 10px 14px;
+    border-top: 1px solid var(--glass-list-border);
+  }
+  .ck-row:first-child { border-top: none; }
+  .ck-row.mode-wfh { --ck: var(--c-spend); }
+  .ck-row.mode-off { --ck: var(--c-rest); }
+  .ck-row.mode-off .ck-main, .ck-row.mode-off .ck-date { opacity: .7; }
+  .ck-row.is-today { background: color-mix(in srgb, var(--ck) 8%, transparent); }
+  .ck-date {
+    flex-shrink: 0; width: 42px; height: 42px; border-radius: 10px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; line-height: 1.05;
+    background: color-mix(in srgb, var(--ck) var(--hub-tint), transparent); color: var(--ck);
+  }
+  .ck-dow { font-size: 9.5px; font-weight: 700; letter-spacing: .06em; }
+  .ck-day { font-size: 16px; font-weight: 700; }
+  .ck-main { flex: 1; min-width: 0; }
+  .ck-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ck-times { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; }
+  .ck-times .ck-arrow { color: var(--text-dim); margin: 0 3px; }
+  .ck-note { font-size: 12.5px; color: var(--text-muted); }
+  .ck-warn { font-size: 12px; color: var(--warning); }
+  .ck-bar { height: 5px; border-radius: 999px; background: var(--hub-track); overflow: hidden; margin-top: 7px; }
+  .ck-bar span { display: block; height: 100%; border-radius: 999px; background: var(--ck); }
+  .ck-bar.met span { background: var(--success); }
+  .ck-dur { flex-shrink: 0; text-align: right; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ck-dur.muted { color: var(--text-dim); font-weight: 500; }
+  .ck-dur.met { color: var(--success); }
+  .ck-live { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--ck); font-weight: 600; }
+  .ck-live::before {
+    content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor;
+    animation: ck-pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes ck-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
+  .ck-empty { padding: 18px; text-align: center; color: var(--text-dim); font-size: 13px; }
 `;
 
 const MODE_ICON = { WFO: "building", WFH: "home", OFF: "umbrella" };
@@ -75,13 +135,6 @@ function bigActionButtonHtml(mode, { stopPropagation = false } = {}) {
 function toWibTime(isoString) {
   const wib = new Date(new Date(isoString).getTime() + WIB_OFFSET_MS);
   return wib.toISOString().slice(11, 16);
-}
-
-function toWibDateLabel(dateKey) {
-  const d = new Date(`${dateKey}T00:00:00Z`);
-  const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  return `${WEEKDAYS[d.getUTCDay()]}, ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
 }
 
 function formatDuration(ms) {
@@ -251,25 +304,157 @@ export function clockedFullCardHtml(todayLog) {
   return { html: statusHtml + overrideSectionHtml(todayLog?.work_mode), script };
 }
 
-function historyRowHtml(log) {
-  const duration =
-    log.clock_in_at && log.clock_out_at
-      ? formatDurationShort(new Date(log.clock_out_at) - new Date(log.clock_in_at))
-      : "—";
-  return `<tr>
-    <td class="nowrap">${toWibDateLabel(log.work_date)}</td>
-    <td class="nowrap">${modeIconLabel(log.work_mode)}</td>
-    <td class="nowrap">${log.clock_in_at ? toWibTime(log.clock_in_at) : "—"}</td>
-    <td class="nowrap">${log.clock_out_at ? toWibTime(log.clock_out_at) : "—"}</td>
-    <td class="duration-cell">${duration}</td>
-  </tr>`;
+// ---------- History: ringkasan bulan ini + list dikelompokkan per minggu (Senin-Minggu) ----------
+
+const WEEKDAYS_SHORT = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function todayKeyWib() {
+  return new Date(Date.now() + WIB_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+function shiftDateKey(dateKey, days) {
+  const d = new Date(`${dateKey}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function weekStartKey(dateKey) {
+  const dow = new Date(`${dateKey}T00:00:00Z`).getUTCDay() || 7;
+  return shiftDateKey(dateKey, 1 - dow);
+}
+
+// durasi kerja (ms) - hari ini yang belum clock out dihitung sampai sekarang
+function workedMs(log, todayKey) {
+  if (log.work_mode !== "WFO" || !log.clock_in_at) return 0;
+  if (log.clock_out_at) return new Date(log.clock_out_at) - new Date(log.clock_in_at);
+  if (log.work_date === todayKey) return Math.max(0, Date.now() - new Date(log.clock_in_at));
+  return 0;
+}
+
+// menit sejak 00:00 WIB, buat rata-rata jam masuk
+function wibMinutesOfDay(isoString) {
+  const wib = new Date(new Date(isoString).getTime() + WIB_OFFSET_MS);
+  return wib.getUTCHours() * 60 + wib.getUTCMinutes();
+}
+
+function statTileHtml(icon, label, value) {
+  return `<div class="ck-stat">
+    <div class="ck-stat-label">${svgIcon(icon, { size: 12 })}${label}</div>
+    <div class="ck-stat-value">${value}</div>
+  </div>`;
+}
+
+function monthSummaryHtml(logs, todayKey) {
+  const monthPrefix = todayKey.slice(0, 7);
+  const monthLogs = logs.filter((l) => l.work_date.startsWith(monthPrefix));
+  const count = (mode) => monthLogs.filter((l) => l.work_mode === mode).length;
+  const doneWfo = monthLogs.filter((l) => l.work_mode === "WFO" && l.clock_in_at && l.clock_out_at);
+  const avgDay = doneWfo.length
+    ? formatDurationShort(doneWfo.reduce((sum, l) => sum + workedMs(l, todayKey), 0) / doneWfo.length)
+    : "—";
+  const ins = monthLogs.filter((l) => l.work_mode === "WFO" && l.clock_in_at);
+  let avgIn = "—";
+  if (ins.length) {
+    const mins = Math.round(ins.reduce((sum, l) => sum + wibMinutesOfDay(l.clock_in_at), 0) / ins.length);
+    avgIn = `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
+  }
+  const days = (n) => `${n}<small>day${n === 1 ? "" : "s"}</small>`;
+
+  return `<div class="section-header"><h2>This Month · ${MONTHS_SHORT[Number(todayKey.slice(5, 7)) - 1]}</h2></div>
+    <div class="ck-stats">
+      ${statTileHtml(MODE_ICON.WFO, "Office", days(count("WFO")))}
+      ${statTileHtml(MODE_ICON.WFH, "WFH", days(count("WFH")))}
+      ${statTileHtml("clock", "Avg day", avgDay)}
+      ${statTileHtml("arrowRight", "Avg in", avgIn)}
+    </div>`;
+}
+
+function weekTitle(weekKey, todayKey) {
+  const thisWeek = weekStartKey(todayKey);
+  if (weekKey === thisWeek) return "This week";
+  if (weekKey === shiftDateKey(thisWeek, -7)) return "Last week";
+  const start = new Date(`${weekKey}T00:00:00Z`);
+  const end = new Date(`${shiftDateKey(weekKey, 6)}T00:00:00Z`);
+  const sm = MONTHS_SHORT[start.getUTCMonth()];
+  const em = MONTHS_SHORT[end.getUTCMonth()];
+  return sm === em
+    ? `${start.getUTCDate()} – ${end.getUTCDate()} ${em}`
+    : `${start.getUTCDate()} ${sm} – ${end.getUTCDate()} ${em}`;
+}
+
+function historyRowHtml(log, todayKey) {
+  const d = new Date(`${log.work_date}T00:00:00Z`);
+  const isToday = log.work_date === todayKey;
+  const mode = log.work_mode;
+  let mainHtml;
+  let durHtml;
+
+  if (mode !== "WFO") {
+    mainHtml = `<div class="ck-top">${modeIconLabel(mode)}<span class="ck-note">${MODE_DESCRIPTION[mode] || ""}</span></div>`;
+    durHtml = `<div class="ck-dur muted">—</div>`;
+  } else {
+    const ms = workedMs(log, todayKey);
+    const inProgress = isToday && log.clock_in_at && !log.clock_out_at;
+    const met = ms >= CLOCK_OUT_AFTER_MS;
+    const pct = Math.min(100, Math.round((ms / CLOCK_OUT_AFTER_MS) * 100));
+    const inTime = log.clock_in_at ? toWibTime(log.clock_in_at) : "—";
+    const outTime = log.clock_out_at ? toWibTime(log.clock_out_at) : inProgress ? "now" : "—";
+    const warn = !log.clock_out_at && !inProgress ? `<span class="ck-warn">No clock-out</span>` : "";
+
+    mainHtml = `<div class="ck-top">
+        ${modeIconLabel(mode)}
+        <span class="ck-times">${inTime}<span class="ck-arrow">→</span>${outTime}</span>
+        ${warn}
+      </div>
+      ${ms ? `<div class="ck-bar${met ? " met" : ""}"><span style="width:${pct}%"></span></div>` : ""}`;
+    durHtml = inProgress
+      ? `<div class="ck-dur"><span class="ck-live">${formatDurationShort(ms)}</span></div>`
+      : ms
+        ? `<div class="ck-dur${met ? " met" : ""}">${formatDurationShort(ms)}</div>`
+        : `<div class="ck-dur muted">—</div>`;
+  }
+
+  return `<div class="ck-row mode-${mode.toLowerCase()}${isToday ? " is-today" : ""}">
+    <div class="ck-date"><span class="ck-dow">${WEEKDAYS_SHORT[d.getUTCDay()]}</span><span class="ck-day">${d.getUTCDate()}</span></div>
+    <div class="ck-main">${mainHtml}</div>
+    ${durHtml}
+  </div>`;
+}
+
+function historyHtml(logs, todayKey) {
+  if (!logs.length) return `<div class="ck-list"><div class="ck-empty">No history yet.</div></div>`;
+
+  const weeks = new Map();
+  for (const log of logs) {
+    const key = weekStartKey(log.work_date);
+    if (!weeks.has(key)) weeks.set(key, []);
+    weeks.get(key).push(log);
+  }
+
+  return [...weeks.entries()]
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .map(([weekKey, weekLogs]) => {
+      weekLogs.sort((a, b) => b.work_date.localeCompare(a.work_date));
+      const office = weekLogs.filter((l) => l.work_mode === "WFO").length;
+      const wfh = weekLogs.filter((l) => l.work_mode === "WFH").length;
+      const total = weekLogs.reduce((sum, l) => sum + workedMs(l, todayKey), 0);
+      const meta = [
+        office ? `${office} office` : "",
+        wfh ? `${wfh} WFH` : "",
+        total ? formatDurationShort(total) : "",
+      ].filter(Boolean).join(" · ");
+      return `<div class="ck-week">
+        <div class="ck-week-head"><span class="ck-week-title">${weekTitle(weekKey, todayKey)}</span><span class="ck-week-meta">${meta}</span></div>
+        <div class="ck-list">${weekLogs.map((l) => historyRowHtml(l, todayKey)).join("")}</div>
+      </div>`;
+    })
+    .join("");
 }
 
 export function renderClockedPage({ logs, flash, todayLog }) {
   const { html: cardHtml, script } = clockedFullCardHtml(todayLog);
-  const historyRows = logs.length
-    ? logs.map(historyRowHtml).join("")
-    : `<tr><td colspan="5">No history yet.</td></tr>`;
+  const todayKey = todayKeyWib();
 
   return `<!doctype html>
 <html lang="en">
@@ -297,13 +482,10 @@ ${faviconLink("/icons/clocked.png")}
 
     <div class="card glass-card clocked-main-card">${cardHtml}</div>
 
-    <h2>History</h2>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>${svgIconLabel("calendar", "Date", { size: 13 })}</th><th>Mode</th><th>${svgIconLabel("arrowRight", "Clock In", { size: 13 })}</th><th>${svgIconLabel("arrowLeft", "Clock Out", { size: 13 })}</th><th>${svgIconLabel("clock", "Duration", { size: 13 })}</th></tr></thead>
-        <tbody>${historyRows}</tbody>
-      </table>
-    </div>
+    ${monthSummaryHtml(logs, todayKey)}
+
+    <div class="section-header"><h2>History</h2></div>
+    ${historyHtml(logs, todayKey)}
   </div>
   ${bottomNavHtml("/hub/clocked")}
   ${script}

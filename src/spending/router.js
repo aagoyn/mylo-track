@@ -6,7 +6,7 @@ import { detectCategory, EXPENSE_CATEGORIES } from "./categorize.js";
 import { parseExpenseInputs } from "./parse.js";
 import { requireAuth } from "../shared/auth.js";
 import { getAllowedChatIds } from "../shared/users.js";
-import { renderSpendingDashboard } from "./dashboard.js";
+import { renderSpendingDashboard, categoryColor } from "./dashboard.js";
 import {
   saveExpenseLogsBatch,
   uploadReceiptImage,
@@ -22,6 +22,7 @@ import {
   searchTransactions,
   getRecentExpenseLogs,
   getWeekExpenseLogs,
+  getFrequentExpenses,
   getDayBoundsWib,
   getWeekBoundsWib,
   getMonthBoundsWib,
@@ -388,28 +389,70 @@ export const router = express.Router();
 // (/dashboard/spending/log/:id/category), sama persis behaviour kayak sebelumnya, cuma beda
 // markup/styling (lihat .category-select di shared/dashboard-layout.js).
 function categoryPillHtml(r) {
-  if (r.type !== "Expense") return escapeHtml(r.category);
+  if (r.type !== "Expense") return `<span class="txn-cat-static">${escapeHtml(r.category)}</span>`;
   return `<form method="POST" action="/dashboard/spending/log/${r.id}/category" style="margin:0;">
-    <select name="category" class="category-select" onchange="this.form.submit()">
+    <select name="category" class="category-select" onchange="this.form.submit()" aria-label="Category">
       ${EXPENSE_CATEGORIES.map((c) => `<option value="${c}" ${c === r.category ? "selected" : ""}>${escapeHtml(c)}</option>`).join("")}
     </select>
   </form>`;
 }
 
-// List item Recent Transactions (bukan <table> lagi) - nominal selalu utuh/nggak kepotong di HP
-// (lihat .txn-item di shared/dashboard-layout.js). Filter client-side (txnFilterScript di
-// dashboard.js) baca langsung dari .txn-title, jadi nggak butuh data-attribute terpisah di sini.
+// Satu baris transaksi - titik warna kategori (sama kayak chart/breakdown) + deskripsi + jam,
+// nominal & pill kategori di kanan. Dirender di dalam grup per hari (transactionListHtml).
 function transactionItemHtml(r) {
-  return `<div class="txn-item">
+  const income = r.type === "Income";
+  return `<div class="txn-item" style="--cat:${income ? "var(--c-spend)" : categoryColor(r.category)}">
+    <span class="txn-dot" aria-hidden="true"></span>
     <div class="txn-main">
       <div class="txn-title">${escapeHtml(r.description)}</div>
-      <div class="txn-date">${formatDateLabelWib(r.created_at)}</div>
+      <div class="txn-date">${formatTimeWib(r.created_at)}</div>
     </div>
     <div class="txn-side">
-      <div class="txn-amount${r.type === "Income" ? " txn-income" : ""}">${r.type === "Income" ? "+" : "-"}${formatRupiah(r.amount)}</div>
+      <div class="txn-amount${income ? " txn-income" : ""}">${income ? "+" : "-"}${formatRupiah(r.amount)}</div>
       ${categoryPillHtml(r)}
     </div>
   </div>`;
+}
+
+function formatTimeWib(isoString) {
+  const wib = new Date(new Date(isoString).getTime() + 7 * 60 * 60 * 1000);
+  return `${String(wib.getUTCHours()).padStart(2, "0")}:${String(wib.getUTCMinutes()).padStart(2, "0")}`;
+}
+
+// Recent Transactions dikelompokkan per hari WIB (Today / Yesterday / "8 Des") + total pengeluaran
+// hari itu - dipakai halaman utama MAUPUN hasil search AJAX biar tampilannya sama.
+// Label grup hari di web dashboard (UI bahasa Inggris) - "Tue, 8 Dec"
+function englishDayLabel(dateKey) {
+  const d = new Date(`${dateKey}T00:00:00Z`);
+  const wd = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getUTCDay()];
+  const mo = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()];
+  return `${wd}, ${d.getUTCDate()} ${mo}`;
+}
+
+function transactionListHtml(rows) {
+  if (!rows.length) return "";
+  const todayKey = todayDateKeyWib();
+  const yesterdayKey = new Date(Date.parse(`${todayKey}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
+  const groups = [];
+  for (const r of rows) {
+    const key = toWibDateKey(r.created_at);
+    let g = groups[groups.length - 1];
+    if (!g || g.key !== key) {
+      g = { key, rows: [] };
+      groups.push(g);
+    }
+    g.rows.push(r);
+  }
+  return groups
+    .map((g) => {
+      const label = g.key === todayKey ? "Today" : g.key === yesterdayKey ? "Yesterday" : englishDayLabel(g.key);
+      const spent = g.rows.filter((r) => r.type === "Expense").reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+      return `<div class="txn-group">
+        <div class="txn-group-head"><span>${label}</span>${spent ? `<span>-${formatRupiah(spent)}</span>` : ""}</div>
+        <div class="txn-group-card">${g.rows.map(transactionItemHtml).join("")}</div>
+      </div>`;
+    })
+    .join("");
 }
 
 const MONTHS_FULL = [
@@ -430,17 +473,18 @@ router.get("/dashboard/spending", requireAuth, async (req, res) => {
     const monthKey = /^\d{4}-\d{2}$/.test(req.query.month || "") ? req.query.month : currentCalendarMonthKeyWib();
     const monthBounds = getCalendarMonthBoundsFor(monthKey);
 
-    const [balance, weeklyBudget, today, week, month, transactions, weekLogs] = await Promise.all([
+    const [balance, weeklyBudget, today, week, month, transactions, weekLogs, frequentExpenses] = await Promise.all([
       getLastBalance(chatId),
       getWeeklyBudget(chatId),
       getAggregatedExpenses(chatId, dayBounds.startISO, dayBounds.endISO),
       getAggregatedExpenses(chatId, weekBounds.startISO, weekBounds.endISO),
       getAggregatedExpenses(chatId, monthBounds.startISO, monthBounds.endISO),
-      getRecentExpenseLogs(chatId, 15),
+      getRecentExpenseLogs(chatId, 30),
       getWeekExpenseLogs(chatId),
+      getFrequentExpenses(chatId, 30, 6),
     ]);
 
-    const transactionItemsHtml = transactions.map(transactionItemHtml).join("");
+    const transactionItemsHtml = transactionListHtml(transactions);
 
     const byDay = {};
     for (const row of weekLogs) {
@@ -449,9 +493,16 @@ router.get("/dashboard/spending", requireAuth, async (req, res) => {
       categories[row.category] = (categories[row.category] || 0) + (Number(row.amount) || 0);
       byDay[key] = categories;
     }
-    const weekChartData = Object.keys(byDay)
-      .sort()
-      .map((key) => ({ label: formatWibLabelFromKey(key), values: byDay[key] }));
+    // Senin minggu ini s/d hari ini - hari tanpa transaksi tetap muncul (bar kosong), biar polanya
+    // kebaca per hari, bukan cuma hari yang ada belanjaannya.
+    const todayKeyForChart = todayDateKeyWib();
+    const dow = new Date(`${todayKeyForChart}T00:00:00Z`).getUTCDay() || 7;
+    const weekChartData = [];
+    for (let i = dow - 1; i >= 0; i--) {
+      const key = new Date(Date.parse(`${todayKeyForChart}T00:00:00Z`) - i * 86400000).toISOString().slice(0, 10);
+      const weekday = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(`${key}T00:00:00Z`).getUTCDay()];
+      weekChartData.push({ label: `${weekday} ${formatWibLabelFromKey(key).split(" ")[0]}`, values: byDay[key] || {} });
+    }
 
     const flash = req.query.err
       ? { type: "error", text: req.query.err }
@@ -472,6 +523,8 @@ router.get("/dashboard/spending", requireAuth, async (req, res) => {
         month,
         weekChartData,
         transactionItemsHtml,
+        frequentExpenses,
+        balance,
         flash,
       })
     );
@@ -489,7 +542,7 @@ router.get("/dashboard/spending/search", requireAuth, async (req, res) => {
     const q = (req.query.q || "").trim();
     if (!q) return res.json({ html: "" });
     const results = await searchTransactions(chatId, q, 30, 50);
-    const html = results.map(transactionItemHtml).join("") || `<div class="empty-state">No transactions found.</div>`;
+    const html = transactionListHtml(results) || `<div class="empty-state">No transactions found.</div>`;
     res.json({ html });
   } catch (err) {
     console.error(err);

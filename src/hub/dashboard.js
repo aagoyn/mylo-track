@@ -80,9 +80,9 @@ function thisWeekStripHtml(thisWeek, todayKey) {
        ${upNextActionHtml(upNextPlan)}`
     : `<span class="week-strip-upnext-title" style="color:var(--text-dim); font-weight:500;">All caught up this week 🎉</span>`;
 
-  return `<div class="card glass-card hub-card week-strip" style="--fa:var(--c-grind); cursor:pointer;" onclick="location.href='/hub/grind'">
+  return `<div class="card glass-card hub-card week-strip" style="--fa:var(--accent); cursor:pointer;" onclick="location.href='/hub/grind'">
     <div class="week-strip-top">
-      <span class="week-strip-label">This week · ${escapeHtml(weekRangeLabel)}</span>
+      <span class="week-strip-label">${escapeHtml(weekRangeLabel)}</span>
     </div>
     <div class="week-day-dots">${weekDayDotsHtml(dayStates, todayKey)}</div>
     <div class="week-strip-metrics">
@@ -204,8 +204,8 @@ const HUB_PAGE_CSS = `
      (Grind naik ke atas Recent), terus jadi kolom beneran mulai 900px. */
   .hub-layout { display: flex; flex-direction: column; }
   .hub-col { display: contents; }
-  .hub-sec-today { order: 1; } .hub-sec-mood { order: 2; } .hub-sec-grind { order: 3; }
-  .hub-sec-recent { order: 4; } .hub-sec-apps { order: 5; }
+  .hub-sec-today { order: 1; } .hub-sec-week { order: 2; } .hub-sec-grind { order: 3; }
+  .hub-sec-recent { order: 4; } .hub-sec-mood { order: 5; } .hub-sec-apps { order: 6; }
   .hub-section h2 { margin-top: 26px; }
   .hub-sec-today h2 { margin-top: 0; }
   @media (min-width: 900px) {
@@ -273,7 +273,7 @@ const HUB_PAGE_CSS = `
   .glass-card .mood-quick form button.is-active { background: color-mix(in srgb, var(--fa) var(--hub-tint), transparent); border-color: var(--fa); }
 
   /* ---------- This Week (di bawah kartu Grind) ---------- */
-  .week-strip { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+  .week-strip { display: flex; flex-direction: column; gap: 12px; }
   .week-strip-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .week-strip-label { font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); }
   .week-day-dots { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
@@ -699,11 +699,6 @@ ${faviconLink("/icons/hub.png")}
           </div>
         </section>
 
-        <section class="hub-section hub-sec-mood">
-          <h2>Mood</h2>
-          ${moodQuickHtml(moodToday)}
-        </section>
-
         <section class="hub-section hub-sec-recent">
           <h2>Recent</h2>
           <div class="card glass-card hub-card tl-list" id="recent-activity-list">${recentRows}</div>
@@ -711,10 +706,19 @@ ${faviconLink("/icons/hub.png")}
       </div>
 
       <div class="hub-col hub-col-right">
+        <section class="hub-section hub-sec-week">
+          <h2>This Week</h2>
+          ${thisWeekStripHtml(thisWeek, todayKey)}
+        </section>
+
         <section class="hub-section hub-sec-grind">
           <h2>${svgIconLabel("activity", "Grind", { size: 14 })}</h2>
           <div class="card glass-card hub-card bento-card" onclick="location.href='/hub/grind'" style="--fa:var(--c-grind); cursor:pointer;">${grindCard}</div>
-          ${thisWeekStripHtml(thisWeek, todayKey)}
+        </section>
+
+        <section class="hub-section hub-sec-mood">
+          <h2>Mood</h2>
+          ${moodQuickHtml(moodToday)}
         </section>
 
         <section class="hub-section hub-sec-apps">

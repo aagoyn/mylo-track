@@ -5,6 +5,13 @@ import {
   markClockoutReminderSent,
   CLOCK_OUT_AFTER_MS,
 } from "../hub/clocked/supabase.js";
+import {
+  todayDateKeyWib as grindTodayDateKeyWib,
+  getPlanRange,
+  getSessionsByDate,
+  getGymScheduleOverrides,
+} from "../hub/grind/supabase.js";
+import { injectDefaultGymPlans, markCompletedGymPlans } from "../hub/grind/gym-program.js";
 
 const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
 const CLOCK_IN_REMINDER_HOUR = 9;
@@ -55,10 +62,73 @@ async function checkClockOutReminder() {
   }
 }
 
+// Pengingat Grind: plan hari ini (asli + virtual default) yang masih PENDING dikirimin push
+// GRIND_REMINDER_LEAD_MIN menit sebelum jam mulainya. Plan tanpa jam (plan asli lama) diingetin
+// sekali jam GRIND_NO_TIME_REMINDER_HOUR. REST dilewati. Dedupe in-memory per phone+tanggal+plan -
+// kalau server restart di dalam window, paling apes kekirim 2x, sama kayak clock-in reminder.
+const GRIND_REMINDER_LEAD_MIN = 30;
+const GRIND_NO_TIME_REMINDER_HOUR = 17;
+const grindReminderSent = new Set();
+let grindReminderDateKey = null;
+
+function hhmmToMinutes(value) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(value || ""));
+  return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : null;
+}
+
+function grindPlanLabel(plan) {
+  if (plan.title) return plan.title;
+  if (plan.session_type === "GYM" && plan.sub_type) return `Gym · ${plan.sub_type}`;
+  const type = String(plan.session_type || "").toLowerCase();
+  return type.charAt(0).toUpperCase() + type.slice(1);
+}
+
+async function checkGrindReminder() {
+  const wib = wibNow();
+  const dateKey = grindTodayDateKeyWib();
+  if (grindReminderDateKey !== dateKey) {
+    grindReminderDateKey = dateKey;
+    grindReminderSent.clear();
+  }
+  const nowMin = wib.getUTCHours() * 60 + wib.getUTCMinutes();
+
+  const phones = await getSubscribedPhones();
+  for (const phone of phones) {
+    const [rawPlans, sessions, overrides] = await Promise.all([
+      getPlanRange(phone, dateKey, dateKey),
+      getSessionsByDate(phone, dateKey),
+      getGymScheduleOverrides(phone, dateKey, dateKey),
+    ]);
+    const plans = markCompletedGymPlans(injectDefaultGymPlans(rawPlans, dateKey, dateKey, overrides), sessions);
+
+    for (const plan of plans) {
+      if (plan.status !== "PENDING" || plan.session_type === "REST") continue;
+      const key = `${phone}|${dateKey}|${plan.id || "v"}|${plan.session_type}`;
+      if (grindReminderSent.has(key)) continue;
+
+      const startMin = hhmmToMinutes(plan.start_time);
+      const due =
+        startMin != null
+          ? nowMin >= startMin - GRIND_REMINDER_LEAD_MIN && nowMin < startMin
+          : wib.getUTCHours() === GRIND_NO_TIME_REMINDER_HOUR;
+      if (!due) continue;
+
+      grindReminderSent.add(key);
+      const label = grindPlanLabel(plan);
+      await sendPushToPhone(phone, {
+        title: `${label} sebentar lagi 💪`,
+        body: plan.scheduled_time ? `Jadwal ${plan.scheduled_time}. Siap-siap ya!` : "Jangan lupa latihan hari ini.",
+        url: plan.session_type === "GYM" ? "/hub/grind/gym" : "/hub/grind",
+      });
+    }
+  }
+}
+
 export function startPushScheduler() {
   const tick = () => {
     checkClockInReminder().catch((err) => console.error("checkClockInReminder gagal:", err));
     checkClockOutReminder().catch((err) => console.error("checkClockOutReminder gagal:", err));
+    checkGrindReminder().catch((err) => console.error("checkGrindReminder gagal:", err));
   };
   tick();
   setInterval(tick, 60 * 1000);

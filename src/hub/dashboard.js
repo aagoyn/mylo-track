@@ -191,13 +191,6 @@ const HUB_PAGE_CSS = `
 
   /* ---------- Header ---------- */
   .hub-greeting { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: clamp(1.6rem, 6vw, 2.2rem); letter-spacing: -.01em; margin-top: 6px; }
-  .hub-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 22px; }
-  .hub-chip {
-    display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; font-size: 12.5px;
-    color: var(--text-muted); background: var(--glass-bg); border: 1px solid var(--glass-border); text-decoration: none;
-  }
-  .hub-chip b { color: var(--text); font-weight: 600; }
-  .hub-chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--fa); }
 
   /* ---------- Layout: 1 kolom di HP, 2 kolom di desktop ----------
      .hub-col pakai display:contents di HP biar urutan section bisa diatur pakai order
@@ -585,28 +578,6 @@ function clockedProgressHtml(clockedToday) {
     <div class="hub-bar-meta"><span>${pct}%</span><span>out at ${outAt}</span></div>`;
 }
 
-function headerChipsHtml({ thisWeek, spendingToday, clockedToday, vaultSummary }) {
-  const chips = [];
-  if (thisWeek?.sessionsLabel) {
-    chips.push(`<a class="hub-chip" href="/hub/grind" style="--fa:var(--c-grind)"><b>${escapeHtml(thisWeek.sessionsLabel.replace(/ Sessions$/, ""))}</b> sessions</a>`);
-  }
-  if (spendingToday) {
-    chips.push(`<a class="hub-chip" href="/dashboard/spending" style="--fa:var(--c-spend)"><b>${formatRupiah(spendingToday.total || 0)}</b> spent today</a>`);
-  }
-  if (clockedToday?.work_mode === "WFO" && clockedToday.clock_in_at && !clockedToday.clock_out_at) {
-    const leftMs = new Date(clockedToday.clock_in_at).getTime() + CLOCK_OUT_AFTER_MS - Date.now();
-    const text =
-      leftMs > 0
-        ? `<b>${Math.floor(leftMs / 3600000)}h ${Math.floor((leftMs % 3600000) / 60000)}m</b> to go home`
-        : `<b>Ready</b> to go home`;
-    chips.push(`<a class="hub-chip" href="/hub/clocked" style="--fa:var(--c-clock)">${text}</a>`);
-  }
-  if (vaultSummary?.unpaidBillsCount > 0) {
-    chips.push(`<a class="hub-chip" href="/hub/vault" style="--fa:var(--c-danger)"><b>${vaultSummary.unpaidBillsCount}</b> bill${vaultSummary.unpaidBillsCount === 1 ? "" : "s"} due</a>`);
-  }
-  return chips.length ? `<div class="hub-chips">${chips.join("")}</div>` : "";
-}
-
 function moodQuickHtml(moodToday) {
   const buttons = MOOD_QUICK.map(
     (m) => `<form method="POST" action="/hub/mood">
@@ -671,7 +642,6 @@ ${faviconLink("/icons/hub.png")}
       </div>
       <h1 class="hub-greeting">${greeting}</h1>
       <p class="hub-sub">Here's your day so far, ${escapeHtml(username)}.</p>
-      ${headerChipsHtml({ thisWeek, spendingToday, clockedToday, vaultSummary })}
     </header>
 
     <div class="hub-layout">

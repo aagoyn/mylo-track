@@ -37,6 +37,19 @@ Required env vars are documented in `.env.example`: Gemini, Supabase service key
 - Telegram bot replies are in Indonesian. Web dashboard UI text is in English. Code comments are mostly in Indonesian.
 - Every page has its own favicon PNG in `public/icons/`.
 
+## Token budget
+
+Keep sessions cheap. These rules apply to every task in this repo:
+
+- **Locate code with CodeGraph first** (`codegraph_explore`, or `codegraph explore "<query>"` in the shell). Don't start with grep + full-file reads, and don't spawn an Explore/general-purpose subagent for lookups CodeGraph can answer.
+- **Never Read these whole**: `src/hub/grind/dashboard.js` (~2.2k lines), `src/shared/dashboard-layout.js` (~1.4k), `src/hub/grind/gym-page.js` (~1.2k), `src/calorie/router.js`, `src/hub/grind/router.js`, `src/hub/grind/supabase.js`, `src/hub/dashboard.js`, `src/spending/router.js`. Grep for the symbol/route/CSS class, then Read with `offset`/`limit` around it.
+- **Don't open** `package-lock.json`, `node_modules/`, `public/icons/*.png`, or `supabase/schema.sql` in full (grep the table name instead).
+- **Reuse before reading**: for UI work, grep `dashboard-layout.js` for the helper/class you need rather than reading the whole file to "learn the style".
+- **Verify narrowly**: `node --check <file>` for each edited file. Only start the server / open a browser when a UI change genuinely needs visual confirmation, and only check the page that changed.
+- **No subagents or Workflows** unless the task truly spans many unrelated files or the user asks. Never `fork` for simple lookups.
+- **Short answers**: no file dumps, no recap of unchanged code, no option surveys. Summarize what changed in a few lines.
+- Suggest `/compact` after a long implementation phase and `/clear` when switching to an unrelated feature.
+
 ## Conventions
 
 - Never add a `Co-Authored-By` trailer to commits.

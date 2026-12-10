@@ -12,7 +12,9 @@
       "mcp__codegraph__codegraph_explore"
     ],
     "deny": [
-      "Read(./.env)"
+      "Read(./.env)",
+      "Read(./package-lock.json)",
+      "Read(./node_modules/**)"
     ]
   }
 }

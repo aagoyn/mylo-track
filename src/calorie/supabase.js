@@ -13,8 +13,11 @@ export async function uploadFoodImage(phone, imageBuffer, mimeType) {
   return data.publicUrl;
 }
 
-export async function saveFoodLog({ phone, analysis, imageUrl }) {
+// createdAt opsional (ISO) - dipakai web dashboard buat nyatet ke tanggal lampau (lupa log
+// kemarin); kosong = default DB (sekarang)
+export async function saveFoodLog({ phone, analysis, imageUrl, createdAt }) {
   const { error } = await supabase.from("food_logs").insert({
+    ...(createdAt ? { created_at: createdAt } : {}),
     phone,
     food_name: analysis.food_name,
     calories: analysis.calories,
@@ -113,6 +116,73 @@ export async function getWeekFoodLogs(phone) {
     .gte("created_at", weekStartUtcISO());
   if (error) throw error;
   return data;
+}
+
+// ---------- Web dashboard: query per tanggal (WIB) ----------
+// dateKey "YYYY-MM-DD" (WIB) -> awal hari itu dalam UTC ISO
+export function wibDayStartISO(dateKey) {
+  return new Date(`${dateKey}T00:00:00+07:00`).toISOString();
+}
+
+function addDaysToKey(dateKey, days) {
+  const d = new Date(`${dateKey}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+export async function getDayFoodLogs(phone, dateKey) {
+  const { data, error } = await supabase
+    .from("food_logs")
+    .select("id, food_name, calories, protein_g, carbs_g, fat_g, sugar_g, items, created_at")
+    .eq("phone", phone)
+    .gte("created_at", wibDayStartISO(dateKey))
+    .lt("created_at", wibDayStartISO(addDaysToKey(dateKey, 1)))
+    .order("created_at", { ascending: true });
+  if (error) throw error;
+  return data;
+}
+
+// 7 hari yang berakhir di dateKey (inklusif)
+export async function getSevenDayFoodLogs(phone, endDateKey) {
+  const { data, error } = await supabase
+    .from("food_logs")
+    .select("calories, protein_g, carbs_g, fat_g, created_at")
+    .eq("phone", phone)
+    .gte("created_at", wibDayStartISO(addDaysToKey(endDateKey, -6)))
+    .lt("created_at", wibDayStartISO(addDaysToKey(endDateKey, 1)));
+  if (error) throw error;
+  return data;
+}
+
+// bahan chip "Quick re-log" - log terbaru, dikelompokkan per nama di router
+export async function getRecentFoodLogs(phone, limit = 80) {
+  const { data, error } = await supabase
+    .from("food_logs")
+    .select("id, food_name, calories, created_at")
+    .eq("phone", phone)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return data;
+}
+
+// salin log persis (kalori, makro, item, foto) - tanpa AI, jadi angkanya nggak berubah-ubah
+export async function copyFoodLog(source, createdAt) {
+  const { error } = await supabase.from("food_logs").insert({
+    ...(createdAt ? { created_at: createdAt } : {}),
+    phone: source.phone,
+    food_name: source.food_name,
+    calories: source.calories,
+    protein_g: source.protein_g,
+    carbs_g: source.carbs_g,
+    fat_g: source.fat_g,
+    sugar_g: source.sugar_g,
+    notes: source.notes,
+    items: source.items,
+    image_url: source.image_url,
+    raw_response: source.raw_response,
+  });
+  if (error) throw error;
 }
 
 export async function getDailyTarget(phone) {

@@ -1,79 +1,228 @@
 import { DASHBOARD_CSS, escapeHtml, navHeader, stackedBarChartSvg, chartLegendHtml, faviconLink, svgIcon, svgIconLabel, progressFormScript, bottomNavHtml } from "../shared/dashboard-layout.js";
 
-// Palet warm muted Mylo Track (ganti dari oranye/kuning/ungu neon default) - konsisten sama
-// nuansa taupe/terracotta tema Warm Graphite di seluruh app.
+// Palet warm muted Mylo Track. Hex-nya dipakai stackedBarChartSvg (atribut fill SVG nggak bisa
+// var()), terus di CSS di-override ke var(--m-*) biar di dark mode ikut versi yang lebih terang.
 const MACRO_SERIES = [
   { key: "protein", name: "Protein", color: "#C97368" },
   { key: "carbs", name: "Carbs", color: "#D49B6A" },
   { key: "fat", name: "Fat", color: "#8B82B8" },
 ];
 
+// Revamp ngikut pola /dashboard/spending & /hub/grind: hero .hub-card beraksen (--fa), layout
+// 2 kolom di desktop, list log harian jadi 1 kartu grup. Warna makro per tema lewat --m-*.
 const CALORIE_PAGE_CSS = `
-  /* Header "Calorie Tracker" pakai badge SVG custom (lihat navHeader iconHtml di
-     renderCalorieDashboard) - bukan <img class="header-icon"> PNG default, biar seragam sama
-     treatment icon-badge di tempat lain (36x36, warm taupe, bukan 40x40 default .icon-badge). */
-
-  /* Jarak lega & konsisten antar-kartu di bagian atas (Calories Today -> macro grid -> Log Food) -
-     sebelumnya cuma margin-top 12px dari .macro-cards, nempel ke Log Food di bawahnya. */
-  .calorie-top-stack { display: flex; flex-direction: column; gap: 14px; }
-  .calorie-top-stack .macro-cards { margin: 0; }
-
-  /* Tombol "Edit Targets" - pill yang jelas keklikan (icon+label), ganti dari .icon-btn bulat
-     polos sebelumnya yang nyaris nggak kebaca sebagai tombol. */
-  .target-edit-btn {
-    margin-left: auto; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
-    padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 500; font-family: inherit;
-    background: var(--accent-deep); color: var(--accent-light); border: 1px solid var(--border); cursor: pointer;
+  :root { --m-protein: #C0645A; --m-carbs: #C98A52; --m-fat: #7E74B0; --m-sugar: #5F927F; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --m-protein: #E0968C; --m-carbs: #E3B386; --m-fat: #A9A1D2; --m-sugar: #8DBBA9; }
   }
-  .target-edit-btn:hover { background: var(--surface-hover); }
-  .target-edit-btn .svg-icon { margin: 0; }
-  .card-header-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-  .log-food-tabs .tab-panel[hidden] { display: none; }
-  /* Tab Manual: input kalori + makro diisi sendiri (tanpa AI), grid 2 kolom biar ringkas */
+  :root[data-theme="dark"] { --m-protein: #E0968C; --m-carbs: #E3B386; --m-fat: #A9A1D2; --m-sugar: #8DBBA9; }
+
+  .container { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+  @media (min-width: 920px) {
+    .container { max-width: 1080px; }
+    .cal-layout { display: grid; grid-template-columns: 1.1fr 1fr; gap: 0 22px; align-items: start; }
+  }
+  .cal-col > h2:first-child { margin-top: 8px; }
+  .tnum { font-variant-numeric: tabular-nums; }
+
+  /* ---------- Hero ---------- */
+  .cal-hero-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .cal-hero-label { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+  .cal-hero-value { font-size: 30px; font-weight: 700; line-height: 1.1; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .cal-hero-value small { font-size: 14px; font-weight: 500; color: var(--text-dim); }
+  .cal-hero-sub { font-size: 12.5px; color: var(--text-dim); margin-top: 2px; }
+  .cal-left { text-align: right; }
+  .cal-left-label { display: flex; align-items: center; justify-content: flex-end; gap: 6px; font-size: 11.5px; color: var(--text-dim); }
+  .cal-left-value { font-size: 18px; font-weight: 700; color: var(--fa); margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .cal-left-value.is-over { color: var(--c-danger); }
+  .cal-left-value small { font-size: 12px; font-weight: 500; color: var(--text-dim); }
+  .cal-hero .icon-btn { width: 26px; height: 26px; }
+
+  .cal-macros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin-top: 16px; }
+  .cal-macro-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 12.5px; }
+  .cal-macro-name { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; }
+  .cal-macro-name::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--m); }
+  .cal-macro-val { color: var(--text-dim); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .cal-macro-val b { color: var(--text); font-weight: 600; }
+  .cal-macro .hub-bar { margin: 6px 0 0; height: 6px; }
+  .cal-macro .hub-bar > span { background: var(--m); }
+  .cal-macro .hub-bar.is-over > span { background: var(--c-danger); }
+
+  .cal-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+  .cal-stat { background: color-mix(in srgb, var(--fa) 7%, transparent); border-radius: 12px; padding: 8px 10px; min-width: 0; }
+  .cal-stat b { display: block; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cal-stat span { font-size: 11px; color: var(--text-dim); }
+
+  /* ---------- Log food ---------- */
+  .log-food-tabs .tab-panel[hidden], .tab-panel[hidden] { display: none; }
+  .cal-log-row { display: flex; gap: 8px; align-items: stretch; }
+  .cal-log-row input[type="text"] { flex: 1; margin-bottom: 0 !important; }
+  .glass-card form .cal-log-row button { width: auto; padding: 0 18px; flex-shrink: 0; }
+  /* textarea (bukan input) biar paste tabel multi-baris nggak digabung jadi 1 baris */
+  .cal-food-textarea {
+    display: block; width: 100%; margin-bottom: 8px; box-sizing: border-box; resize: vertical; overflow-y: auto; max-height: 320px;
+    min-height: 76px; white-space: pre; tab-size: 4;
+    padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text);
+    font-size: 14px; font-family: inherit; line-height: 1.4;
+  }
+  .cal-food-textarea::placeholder { color: var(--text-dim); }
   .manual-food-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
-
-  /* Dialog Edit Targets: input/select/button DEFAULT nggak ke-cover shared CSS (rule-nya di-scope
-     ke .form-card/.glass-card, dialog ini bukan keduanya) - sebelumnya jatuh ke style putih/abu
-     bawaan browser, nggak ngikut tema sama sekali. */
-  #calorie-targets-dialog form { display: flex; flex-direction: column; gap: 10px; }
-  #calorie-targets-dialog input[type="number"] {
-    width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px;
-    border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 14px; margin-bottom: 0;
+  .freq-chip-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .freq-chip {
+    border: 1px solid var(--border); background: transparent; color: var(--text-muted); border-radius: 999px;
+    padding: 5px 11px; font-size: 12px; font-family: inherit; cursor: pointer; max-width: 100%;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  #calorie-targets-dialog .macro-target-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  #calorie-targets-dialog button[type="submit"] {
-    width: 100%; border: none; border-radius: 10px; padding: 11px 16px; margin-top: 10px;
-    background: var(--fab-gradient); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit;
+  .freq-chip:hover { background: var(--surface-hover); color: var(--text); }
+  .relog-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .relog-row form { display: contents; }
+  .glass-card form button.freq-chip {
+    width: auto; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--border); background: transparent;
+    color: var(--text-muted); font-size: 12px; font-weight: 500; display: inline-flex; align-items: center; gap: 5px;
   }
-  #calorie-targets-dialog button[type="submit"]:hover { filter: brightness(1.08); }
+  .glass-card form button.freq-chip:hover { background: var(--surface-hover); color: var(--text); filter: none; }
+  .freq-chip b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .freq-chip .svg-icon { margin: 0; color: var(--c-cal); }
+  .relog-label { font-size: 11.5px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; }
 
-  /* Form Log Weight: 1 baris input+suffix "kg" di dalam kotak + tombol Save setinggi input,
-     dibungkus .glass-card tersendiri (bukan nempel di .section-header kayak sebelumnya). Tombol
-     Save di-!important karena ".glass-card form button" (shared CSS) spesifisitasnya lebih
-     tinggi dari ".weight-save-btn" doang (2 element selector form+button ngalahin 1 class) -
-     tanpa !important, Save ikut kepaksa width:100% dari rule itu dan meluber selebar kartu. */
-  .weight-input-row { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; }
+  /* ---------- Navigasi tanggal ---------- */
+  .cal-datebar { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; }
+  .cal-date-btn {
+    width: 34px; height: 34px; border-radius: 10px; display: inline-grid; place-items: center; flex-shrink: 0;
+    border: 1px solid var(--border); background: var(--surface); color: var(--text); text-decoration: none;
+  }
+  .cal-date-btn:hover { background: var(--surface-hover); }
+  .cal-date-btn.is-disabled { opacity: .35; pointer-events: none; }
+  .cal-date-btn .svg-icon { margin: 0; }
+  .cal-date-flip { transform: scaleX(-1); display: inline-flex; }
+  .cal-date-main { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .cal-date-title { font-size: 15px; font-weight: 600; white-space: nowrap; }
+  .cal-date-input {
+    border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px;
+    padding: 5px 10px; font-size: 12.5px; font-family: inherit; cursor: pointer; margin-left: auto; color-scheme: light dark;
+  }
+  .cal-today-link {
+    font-size: 12px; font-weight: 600; padding: 5px 11px; border-radius: 999px; text-decoration: none; white-space: nowrap;
+    color: var(--c-cal); background: color-mix(in srgb, var(--c-cal) var(--hub-tint), transparent);
+  }
+  .cal-past-note {
+    font-size: 12px; color: var(--text-muted); margin: -6px 0 14px; padding: 8px 12px; border-radius: 10px;
+    background: color-mix(in srgb, var(--c-cal) 8%, transparent); border: 1px dashed color-mix(in srgb, var(--c-cal) 35%, transparent);
+  }
+  .cal-hint { font-size: 12px; color: var(--text-dim); margin: 8px 0 0; }
+
+  /* ---------- Today's log: 1 kartu grup ---------- */
+  .cal-group-head {
+    display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 700; letter-spacing: .04em;
+    text-transform: uppercase; color: var(--text-dim); margin: 0 4px 6px;
+  }
+  .cal-group-head span:last-child { font-variant-numeric: tabular-nums; text-transform: none; letter-spacing: 0; }
+  .cal-group-card { background: var(--glass-list-bg); border: 1px solid var(--glass-list-border); border-radius: 14px; overflow: hidden; }
+  .cal-log + .cal-log { border-top: 1px solid var(--glass-list-border); }
+  .cal-log > summary {
+    display: grid; grid-template-columns: 42px minmax(0, 1fr) auto 12px; gap: 10px; align-items: center;
+    padding: 11px 14px; cursor: pointer; list-style: none;
+  }
+  .cal-log > summary::-webkit-details-marker { display: none; }
+  .cal-log-time { font-size: 12px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+  .cal-log-name { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cal-mini { display: flex; height: 4px; width: min(120px, 100%); border-radius: 99px; overflow: hidden; margin-top: 6px; background: var(--hub-track); }
+  .cal-mini span { display: block; height: 100%; }
+  .cal-log-kcal { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cal-log-kcal small { font-size: 11px; font-weight: 400; color: var(--text-dim); }
+  .cal-chev { color: var(--text-dim); transition: transform .15s ease; display: inline-flex; }
+  .cal-log[open] .cal-chev { transform: rotate(90deg); }
+  .cal-log-body { padding: 2px 14px 14px; border-top: 1px dashed var(--glass-list-border); }
+  .cal-log-body .log-item-row { border-bottom-color: var(--glass-list-border); }
+  .cal-log-body .item-edit-row input[type="number"] { background: var(--bg); color: var(--text); border: 1px solid var(--border); }
+  .cal-subhead { font-size: 11.5px; font-weight: 600; color: var(--text-muted); margin: 12px 0 6px; display: flex; align-items: center; gap: 6px; }
+  .cal-reanalyze .cal-log-row input[type="text"] {
+    padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text);
+    font-size: 13px; min-width: 0; font-family: inherit;
+  }
+  .cal-btn {
+    padding: 0 14px; border-radius: 8px; border: none; background: var(--fab-gradient); color: #fff;
+    font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; min-height: 36px;
+  }
+  .cal-btn:hover { filter: brightness(1.08); }
+  .cal-entry-actions { margin-top: 12px; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+  .cal-again-btn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; font-family: inherit;
+    font-size: 12px; font-weight: 500; cursor: pointer; background: transparent; color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .cal-again-btn:hover { background: var(--surface-hover); }
+  .cal-again-btn .svg-icon { margin: 0; }
+  .cal-delete-btn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; font-family: inherit;
+    font-size: 12px; font-weight: 500; cursor: pointer; background: transparent; color: var(--c-danger);
+    border: 1px solid color-mix(in srgb, var(--c-danger) 40%, transparent);
+  }
+  .cal-delete-btn:hover { background: color-mix(in srgb, var(--c-danger) 10%, transparent); }
+  .cal-delete-btn .svg-icon { margin: 0; }
+
+  /* ---------- 7-day chart ---------- */
+  .cal-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+  .cal-card-head b { font-size: 18px; font-variant-numeric: tabular-nums; }
+  .cal-card-head b small { font-size: 12px; font-weight: 500; color: var(--text-dim); }
+  .cal-card-head span { font-size: 12px; color: var(--text-dim); text-align: right; }
+  .cal-chart rect[fill="#C97368"] { fill: var(--m-protein); }
+  .cal-chart rect[fill="#D49B6A"] { fill: var(--m-carbs); }
+  .cal-chart rect[fill="#8B82B8"] { fill: var(--m-fat); }
+  .cal-chart .chart-legend-dot[style*="#C97368"] { background: var(--m-protein) !important; }
+  .cal-chart .chart-legend-dot[style*="#D49B6A"] { background: var(--m-carbs) !important; }
+  .cal-chart .chart-legend-dot[style*="#8B82B8"] { background: var(--m-fat) !important; }
+
+  /* ---------- Weight ---------- */
+  .wt-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .wt-now { font-size: 26px; font-weight: 700; line-height: 1.1; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .wt-now small { font-size: 13px; font-weight: 500; color: var(--text-dim); }
+  .wt-delta {
+    display: inline-block; font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap;
+    color: var(--fa); background: color-mix(in srgb, var(--fa) var(--hub-tint), transparent); font-variant-numeric: tabular-nums;
+  }
+  .wt-spark { display: block; width: 100%; height: 64px; margin-top: 10px; }
+  .wt-spark-meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+  .weight-input-row { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 14px; }
   .weight-input-wrap { flex: 1 1 auto; min-width: 0; position: relative; display: flex; align-items: center; }
   .weight-input-wrap input {
     width: 100%; height: 42px !important; padding: 0 36px 0 12px !important; margin-bottom: 0 !important;
     font-size: 16px; font-weight: 600;
   }
-  .weight-input-suffix {
-    position: absolute; right: 12px; color: var(--text-dim); font-size: 13px; font-variant-numeric: tabular-nums;
-    pointer-events: none;
+  .weight-input-suffix { position: absolute; right: 12px; color: var(--text-dim); font-size: 13px; pointer-events: none; }
+  .glass-card form button.weight-save-btn { flex: 0 0 auto; width: auto; height: 42px; padding: 0 20px; }
+  .wt-history { margin-top: 12px; }
+  .wt-history-row { display: flex; justify-content: space-between; font-size: 13px; padding: 7px 2px; border-top: 1px solid var(--glass-list-border); }
+  .wt-history-row span:last-child { font-variant-numeric: tabular-nums; color: var(--text-muted); }
+
+  /* Dialog Edit Targets */
+  #calorie-targets-dialog .macro-target-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+  #calorie-targets-dialog form + form { margin-top: 14px; }
+
+  @media (max-width: 520px) {
+    .cal-hero-value { font-size: 26px; }
+    .cal-macros { gap: 10px 12px; }
   }
-  .weight-save-btn {
-    flex: 0 0 auto; width: auto !important; height: 42px; padding: 0 20px; border: none; border-radius: 8px;
-    background: var(--fab-gradient); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit;
-  }
-  .weight-save-btn:hover { filter: brightness(1.08); }
 `;
+
+function addDaysKey(dateKey, days) {
+  const d = new Date(`${dateKey}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+// hidden input "date" buat semua form log - kosong kalau lagi lihat hari ini
+const dateHiddenHtml = (dateKey, isToday) => (isToday ? "" : `<input type="hidden" name="date" value="${dateKey}">`);
+
+const fmt = (n) => Math.round(Number(n) || 0).toLocaleString("en-US");
+const pct = (cur, tgt) => (tgt ? Math.min(100, Math.max(0, (cur / tgt) * 100)) : 0);
 
 // isi salah satu field (weight ATAU calories), yang lain ikut ke-scale proporsional di server -
 // makanya placeholder nampilin nilai sekarang, bukan value= (biar field kosong = "nggak diubah")
-function itemEditFormHtml(logId, idx, item) {
+function itemEditFormHtml(logId, idx, item, dateHidden) {
   const uid = `${logId}-${idx}`;
   return `<form class="item-edit-form" method="POST" action="/dashboard/calorie/item-edit">
+    ${dateHidden}
     <input type="hidden" name="id" value="${logId}">
     <input type="hidden" name="item_index" value="${idx}">
     <div class="item-edit-row">
@@ -90,66 +239,144 @@ function itemEditFormHtml(logId, idx, item) {
   </form>`;
 }
 
-function itemRowHtml(logId, idx, item) {
+function itemRowHtml(logId, idx, item, dateHidden) {
   return `<div class="log-item-row">
     <div class="log-item-info">
       <strong>${escapeHtml(item.name)}</strong>
-      <span class="card-sub">${item.weight_g ?? "?"}g · ${item.calories} kcal</span>
+      <span class="card-sub tnum">${item.weight_g ?? "?"}g · ${item.calories} kcal</span>
     </div>
-    ${itemEditFormHtml(logId, idx, item)}
+    ${itemEditFormHtml(logId, idx, item, dateHidden)}
   </div>`;
 }
 
-function logActionsHtml(entry) {
-  return `<div class="form-card" style="margin-top:8px;">
-    <h3>${svgIconLabel("refresh", "Re-analyze with AI", { size: 14 })}</h3>
-    <p class="card-sub" style="margin:-4px 0 8px;">Don't know the calories? Describe the food (correct
-    portion/weight included) and let Gemini re-estimate everything.</p>
-    <form method="POST" action="/dashboard/calorie/food-reanalyze" id="food-reanalyze-form-${entry.id}">
-      <input type="hidden" name="id" value="${entry.id}">
-      <input type="text" name="description" placeholder="e.g. 150g rice, 2 fried eggs" value="${escapeHtml(entry.foodName)}" required>
-      <button type="submit" id="food-reanalyze-submit-${entry.id}">Re-analyze</button>
-      <div class="upload-progress" id="food-reanalyze-progress-${entry.id}" hidden>
-        <div class="upload-progress-bar"></div>
-      </div>
-    </form>
-  </div>
-  <div class="danger-zone">
-    <form class="delete-form" method="POST" action="/dashboard/calorie/food-delete">
-      <input type="hidden" name="id" value="${entry.id}">
-      <button type="submit">${svgIconLabel("trash", "Delete this log", { size: 13 })}</button>
-    </form>
-  </div>`;
+// Proporsi kalori dari makro (protein/karbo 4 kcal/g, lemak 9 kcal/g) buat mini-bar per log
+function macroMiniBarHtml(entry) {
+  const p = (entry.protein || 0) * 4;
+  const c = (entry.carbs || 0) * 4;
+  const f = (entry.fat || 0) * 9;
+  const sum = p + c + f;
+  if (!sum) return "";
+  const seg = (v, color) => (v ? `<span style="width:${((v / sum) * 100).toFixed(1)}%;background:var(${color})"></span>` : "");
+  return `<div class="cal-mini">${seg(p, "--m-protein")}${seg(c, "--m-carbs")}${seg(f, "--m-fat")}</div>`;
 }
 
-function logEntryHtml(entry, expandedId) {
+function logEntryHtml(entry, expandedId, dateHidden) {
   const itemsHtml = entry.items.length
-    ? entry.items.map((item, idx) => itemRowHtml(entry.id, idx, item)).join("")
+    ? entry.items.map((item, idx) => itemRowHtml(entry.id, idx, item, dateHidden)).join("")
     : `<div class="empty-state">No item breakdown available for this log.</div>`;
 
-  return `<details class="log-item" ${entry.id === expandedId ? "open" : ""}>
+  return `<details class="cal-log" ${String(entry.id) === String(expandedId) ? "open" : ""}>
     <summary>
-      <span class="log-time">${entry.time}</span>
-      <span class="log-name">${escapeHtml(entry.foodName)}</span>
-      <span class="log-calories tabular-nums">${entry.calories} kcal</span>
+      <span class="cal-log-time">${entry.time}</span>
+      <div style="min-width:0">
+        <div class="cal-log-name">${escapeHtml(entry.foodName)}</div>
+        ${macroMiniBarHtml(entry)}
+      </div>
+      <span class="cal-log-kcal">${fmt(entry.calories)} <small>kcal</small></span>
+      <span class="cal-chev">${svgIcon("arrowRight", { size: 13 })}</span>
     </summary>
-    <div class="log-detail-body">
+    <div class="cal-log-body">
       ${itemsHtml}
-      ${logActionsHtml(entry)}
+      <div class="cal-subhead">${svgIconLabel("refresh", "Re-analyze with AI", { size: 13 })}</div>
+      <form class="cal-reanalyze" method="POST" action="/dashboard/calorie/food-reanalyze" id="food-reanalyze-form-${entry.id}">
+        <input type="hidden" name="id" value="${entry.id}">
+        ${dateHidden}
+        <div class="cal-log-row">
+          <input type="text" name="description" placeholder="e.g. 150g rice, 2 fried eggs" value="${escapeHtml(entry.foodName)}" required>
+          <button type="submit" class="cal-btn" id="food-reanalyze-submit-${entry.id}">Re-analyze</button>
+        </div>
+        <div class="upload-progress" id="food-reanalyze-progress-${entry.id}" hidden>
+          <div class="upload-progress-bar"></div>
+        </div>
+      </form>
+      <div class="cal-entry-actions">
+        <form method="POST" action="/dashboard/calorie/relog">
+          <input type="hidden" name="id" value="${entry.id}">
+          ${dateHidden}
+          <button type="submit" class="cal-again-btn">${svgIconLabel("plus", "Log again", { size: 13 })}</button>
+        </form>
+        <form class="delete-form" method="POST" action="/dashboard/calorie/food-delete">
+          <input type="hidden" name="id" value="${entry.id}">
+          ${dateHidden}
+          <button type="submit" class="cal-delete-btn">${svgIconLabel("trash", "Delete log", { size: 13 })}</button>
+        </form>
+      </div>
     </div>
   </details>`;
 }
 
-function macroCardHtml(icon, text, current, targetVal, unit) {
-  return `<div class="card glass-card">
-    <div class="card-label">${svgIconLabel(icon, text, { size: 16 })}</div>
-    <div class="card-value tabular-nums">${current}${targetVal ? ` / ${targetVal}` : ""}${unit}</div>
+function macroRowHtml(name, color, current, target) {
+  const cur = Math.round((Number(current) || 0) * 10) / 10;
+  const over = target && cur > target;
+  return `<div class="cal-macro" style="--m:var(${color})">
+    <div class="cal-macro-head">
+      <span class="cal-macro-name">${name}</span>
+      <span class="cal-macro-val"><b>${cur}</b>${target ? ` / ${target}` : ""} g</span>
+    </div>
+    <div class="hub-bar ${over ? "is-over" : ""}"><span style="width:${target ? pct(cur, target).toFixed(1) : 0}%"></span></div>
   </div>`;
 }
 
-function logFoodTabsHtml() {
+function heroCardHtml({ target, total, macroTargets, todayMacros, mealCount, weekAvg, latestWeight, isToday, dateLabel }) {
+  const remaining = target != null ? target - total : null;
+  const over = remaining != null && remaining < 0;
+  const leftHtml =
+    remaining != null
+      ? `<div class="cal-left-value ${over ? "is-over" : ""}">${fmt(Math.abs(remaining))}<small> kcal ${over ? "over" : ""}</small></div>`
+      : `<div class="cal-left-value" style="font-size:13px;">No target</div>`;
+  const barBlock =
+    target != null
+      ? `<div class="hub-bar ${over ? "is-over" : ""}"><span style="width:${pct(total, target).toFixed(1)}%"></span></div>
+         <div class="hub-bar-meta">
+           <span>${Math.round(pct(total, target))}% of daily target</span>
+           <span class="tnum">${fmt(total)} / ${fmt(target)} kcal</span>
+         </div>`
+      : `<div class="hub-bar-meta" style="margin-top:10px;"><span>Set a daily target to see what's left.</span></div>`;
+
+  return `<div class="card glass-card hub-card cal-hero" style="--fa:var(--c-cal)">
+    <div class="cal-hero-top">
+      <div>
+        <div class="cal-hero-label"><span class="hub-ico">${svgIcon("flame", { size: 15 })}</span>${isToday ? "Eaten today" : `Eaten · ${escapeHtml(dateLabel)}`}</div>
+        <div class="cal-hero-value">${fmt(total)}<small> kcal</small></div>
+        <div class="cal-hero-sub">${mealCount} meal${mealCount === 1 ? "" : "s"} logged</div>
+      </div>
+      <div class="cal-left">
+        <div class="cal-left-label">${over ? "Over target" : isToday ? "Left today" : "Left"}
+          <button type="button" class="icon-btn" id="open-targets-dialog" aria-label="Edit targets">${svgIcon("edit", { size: 13 })}</button>
+        </div>
+        ${leftHtml}
+      </div>
+    </div>
+    ${barBlock}
+    <div class="cal-macros">
+      ${macroRowHtml("Protein", "--m-protein", todayMacros.protein_g, macroTargets.protein_target_g)}
+      ${macroRowHtml("Carbs", "--m-carbs", todayMacros.carbs_g, macroTargets.carbs_target_g)}
+      ${macroRowHtml("Fat", "--m-fat", todayMacros.fat_g, macroTargets.fat_target_g)}
+      ${macroRowHtml("Sugar", "--m-sugar", todayMacros.sugar_g, macroTargets.sugar_target_g)}
+    </div>
+    <div class="cal-stats">
+      <div class="cal-stat"><b>${weekAvg != null ? fmt(weekAvg) : "–"}</b><span>7-day avg kcal</span></div>
+      <div class="cal-stat"><b>${target != null ? fmt(target) : "–"}</b><span>daily target</span></div>
+      <div class="cal-stat"><b>${latestWeight != null ? `${latestWeight} kg` : "–"}</b><span>weight</span></div>
+    </div>
+  </div>`;
+}
+
+function logFoodCardHtml(recentFoods, dateHidden) {
+  const relog = recentFoods?.length
+    ? `<div class="relog-label">Quick re-log · same calories & macros, no AI</div>
+       <div class="relog-row">${recentFoods
+        .map(
+          (f) => `<form method="POST" action="/dashboard/calorie/relog">
+            <input type="hidden" name="id" value="${f.id}">${dateHidden}
+            <button type="submit" class="freq-chip" title="Log ${escapeHtml(f.name)} again">${svgIcon("plus", { size: 12 })}${escapeHtml(f.name)} · <b>${fmt(f.calories)}</b></button>
+          </form>`
+        )
+        .join("")}</div>`
+    : "";
+
   return `<div class="card glass-card">
-    <div class="card-label">${svgIconLabel("flame", "Log Food", { size: 16 })}</div>
+    ${relog}
     <div class="segmented-tabs log-food-tabs">
       <button type="button" class="segmented-tab active" data-tab-target="manual">Manual</button>
       <button type="button" class="segmented-tab" data-tab-target="text">AI</button>
@@ -158,18 +385,23 @@ function logFoodTabsHtml() {
 
     <div class="tab-panel" data-tab-panel="text" hidden>
       <form method="POST" action="/dashboard/calorie/food-text" id="food-text-form">
-        <input type="text" name="description" placeholder="e.g. fried rice 1 serving" required>
-        <button type="submit" id="food-text-submit">Save</button>
+        ${dateHidden}
+        <div class="cal-log-row">
+          <input type="text" name="description" placeholder="e.g. fried rice 1 serving + iced tea" required>
+          <button type="submit" id="food-text-submit">Log</button>
+        </div>
         <div class="upload-progress" id="food-text-progress" hidden>
           <div class="upload-progress-bar"></div>
         </div>
       </form>
+      <p class="cal-hint">Describe what you ate and Gemini estimates calories & macros.</p>
     </div>
 
     <div class="tab-panel" data-tab-panel="photo" hidden>
       <form method="POST" action="/dashboard/calorie/food-photo" enctype="multipart/form-data" id="food-photo-form">
+        ${dateHidden}
         <input type="file" name="photo" accept="image/*" required>
-        <button type="submit" id="food-photo-submit">Save</button>
+        <button type="submit" id="food-photo-submit">${svgIconLabel("camera", "Analyze photo", { size: 14 })}</button>
         <div class="upload-progress" id="food-photo-progress" hidden>
           <div class="upload-progress-bar"></div>
         </div>
@@ -177,7 +409,17 @@ function logFoodTabsHtml() {
     </div>
 
     <div class="tab-panel" data-tab-panel="manual">
-      <form method="POST" action="/dashboard/calorie/food-manual">
+      <form method="POST" action="/dashboard/calorie/food-paste">
+        ${dateHidden}
+        <textarea name="table" rows="3" class="cal-food-textarea" required
+          placeholder="Paste your food table here&#10;Makanan    Kalori    Protein&#10;Nasi putih 135 g    176 kcal    3,6 g"></textarea>
+        <button type="submit">${svgIconLabel("clipboard", "Save pasted table", { size: 14 })}</button>
+      </form>
+      <p class="cal-hint" style="margin-bottom:12px;">Numbers are saved exactly as written (no AI). The Total row is skipped and columns are read from the header.</p>
+      <details class="inline-toggle cal-manual-toggle">
+        <summary>${svgIconLabel("edit", "Or fill in a single item", { size: 13 })}</summary>
+      <form method="POST" action="/dashboard/calorie/food-manual" style="margin-top:10px;">
+        ${dateHidden}
         <input type="text" name="food_name" placeholder="Food name" required>
         <div class="manual-food-grid">
           <input type="number" min="0" step="1" inputmode="numeric" name="calories" placeholder="Calories (kcal)" required>
@@ -189,37 +431,116 @@ function logFoodTabsHtml() {
         </div>
         <button type="submit">Save</button>
       </form>
+      </details>
     </div>
   </div>`;
 }
 
+function weekCardHtml(weekChartData, weekTotals, target) {
+  if (!weekChartData?.length) {
+    return `<div class="card glass-card"><div class="empty-state">No logs in the last 7 days yet.</div></div>`;
+  }
+  const avg = Math.round(weekTotals.reduce((a, b) => a + b, 0) / weekTotals.length);
+  const onTarget = target != null ? weekTotals.filter((t) => t <= target).length : null;
+  return `<div class="card glass-card hub-card cal-chart" style="--fa:var(--c-cal)">
+    <div class="cal-card-head">
+      <b>${fmt(avg)}<small> kcal/day avg</small></b>
+      <span>${onTarget != null ? `${onTarget}/${weekTotals.length} days within target` : `${weekTotals.length} days logged`}</span>
+    </div>
+    ${stackedBarChartSvg(weekChartData, MACRO_SERIES, { formatValue: fmt })}
+    ${chartLegendHtml(MACRO_SERIES, { center: true })}
+  </div>`;
+}
+
+// Sparkline berat badan - points terbaru duluan, digambar kiri (lama) ke kanan (baru)
+function weightSparkSvg(points) {
+  const series = [...points].reverse();
+  if (series.length < 2) return "";
+  const w = 300, h = 64, pad = 6;
+  const vals = series.map((p) => p.kg);
+  const min = Math.min(...vals), max = Math.max(...vals);
+  const range = max - min || 1;
+  const xy = series.map((p, i) => [
+    (i / (series.length - 1)) * w,
+    pad + (1 - (p.kg - min) / range) * (h - pad * 2),
+  ]);
+  const line = xy.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+  const [lx, ly] = xy[xy.length - 1];
+  return `<svg class="wt-spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-label="Weight trend">
+    <defs><linearGradient id="wt-fill" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" style="stop-color:var(--fa);stop-opacity:.28"/><stop offset="1" style="stop-color:var(--fa);stop-opacity:0"/>
+    </linearGradient></defs>
+    <path d="${line} L${w},${h} L0,${h} Z" style="fill:url(#wt-fill)"/>
+    <path d="${line}" style="fill:none;stroke:var(--fa);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke"/>
+    <circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="3.5" style="fill:var(--fa)"/>
+  </svg>
+  <div class="wt-spark-meta"><span>${escapeHtml(series[0].label)}</span><span>${escapeHtml(series[series.length - 1].label)}</span></div>`;
+}
+
+function weightCardHtml(points) {
+  const latest = points[0];
+  const oldest = points[points.length - 1];
+  const delta = latest && oldest && points.length > 1 ? Math.round((latest.kg - oldest.kg) * 10) / 10 : null;
+  const deltaHtml =
+    delta != null
+      ? `<span class="wt-delta">${delta > 0 ? "▲" : delta < 0 ? "▼" : "•"} ${Math.abs(delta)} kg</span>`
+      : "";
+  const history = points.length
+    ? `<details class="inline-toggle wt-history">
+        <summary>${svgIconLabel("calendar", "History", { size: 13 })}</summary>
+        <div>${points
+          .map((p) => `<div class="wt-history-row"><span>${escapeHtml(p.label)}</span><span>${p.kg} kg</span></div>`)
+          .join("")}</div>
+      </details>`
+    : "";
+
+  return `<div class="card glass-card hub-card" style="--fa:var(--c-grind)">
+    <div class="wt-top">
+      <div>
+        <div class="cal-hero-label"><span class="hub-ico">${svgIcon("scale", { size: 15 })}</span>${latest ? `Latest · ${escapeHtml(latest.label)}` : "No weight logged yet"}</div>
+        ${latest ? `<div class="wt-now">${latest.kg}<small> kg</small></div>` : ""}
+      </div>
+      ${deltaHtml}
+    </div>
+    ${weightSparkSvg(points)}
+    <form method="POST" action="/dashboard/calorie/weight" class="weight-input-row">
+      <div class="weight-input-wrap">
+        <input type="number" step="0.1" inputmode="decimal" name="weight" placeholder="${latest ? latest.kg : "60.0"}" required>
+        <span class="weight-input-suffix">kg</span>
+      </div>
+      <button type="submit" class="weight-save-btn">Save</button>
+    </form>
+    ${history}
+  </div>`;
+}
+
 function targetsDialogHtml(target, macroTargets) {
-  return `<dialog id="calorie-targets-dialog" class="modal-dialog">
+  return `<dialog id="calorie-targets-dialog" class="modal-dialog glass-card">
     <div class="modal-dialog-body">
       <div class="modal-dialog-header">
         <h3>${svgIconLabel("target", "Edit Targets", { size: 17 })}</h3>
-        <button type="button" class="modal-close-btn" onclick="document.getElementById('calorie-targets-dialog').close()">&times;</button>
+        <button type="button" class="modal-close-btn" aria-label="Close" onclick="document.getElementById('calorie-targets-dialog').close()">${svgIcon("close", { size: 16 })}</button>
       </div>
       <form method="POST" action="/dashboard/calorie/target">
-        <label for="daily-target-input">Daily Calorie Target</label>
+        <label for="daily-target-input">Daily calorie target (kcal)</label>
         <input type="number" id="daily-target-input" name="target" placeholder="e.g. 2000" value="${target ?? ""}" required>
-        <button type="submit">Save Calorie Target</button>
+        <button type="submit">Save calorie target</button>
       </form>
-      <form method="POST" action="/dashboard/calorie/target-macro" style="margin-top:14px;">
-        <label>Macro Targets (g)</label>
+      <form method="POST" action="/dashboard/calorie/target-macro">
+        <label>Macro targets (g)</label>
         <div class="macro-target-grid">
           <input type="number" step="0.1" name="protein" placeholder="Protein" value="${macroTargets.protein_target_g ?? ""}" required>
           <input type="number" step="0.1" name="carbs" placeholder="Carbs" value="${macroTargets.carbs_target_g ?? ""}" required>
           <input type="number" step="0.1" name="fat" placeholder="Fat" value="${macroTargets.fat_target_g ?? ""}" required>
           <input type="number" step="0.1" name="sugar" placeholder="Sugar (optional)" value="${macroTargets.sugar_target_g ?? ""}">
         </div>
-        <button type="submit">Save Macro Targets</button>
+        <button type="submit">Save macro targets</button>
       </form>
     </div>
   </dialog>`;
 }
 
-function logFoodTabsScript() {
+function pageScript() {
   return `<script>
     (function () {
       var tabs = document.querySelectorAll(".log-food-tabs .segmented-tab[data-tab-target]");
@@ -233,9 +554,17 @@ function logFoodTabsScript() {
         });
       });
 
+      // textarea paste tabel (tab Manual): tinggi ikut isi
+      var ta = document.querySelector(".cal-food-textarea");
+      if (ta) {
+        var grow = function () { ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight + 2, 320) + "px"; };
+        ta.addEventListener("input", grow);
+      }
+
       var openBtn = document.getElementById("open-targets-dialog");
       var dialog = document.getElementById("calorie-targets-dialog");
       if (openBtn && dialog) openBtn.addEventListener("click", function () { dialog.showModal(); });
+      if (dialog) dialog.addEventListener("click", function (e) { if (e.target === dialog) dialog.close(); });
     })();
   </script>`;
 }
@@ -247,21 +576,35 @@ export function renderCalorieDashboard({
   todayMacros,
   todayLogEntries,
   expandedId,
-  weekRows,
+  weekTotals = [],
   weekChartData,
-  weightRows,
+  recentFoods = [],
+  weightPoints = [],
+  dateKey,
+  todayKey,
+  dateLabel = "",
   flash,
 }) {
-  const remaining = target != null ? target - total : null;
+  const isToday = !dateKey || dateKey === todayKey;
+  const dateHidden = dateHiddenHtml(dateKey, isToday);
+  const prevKey = dateKey ? addDaysKey(dateKey, -1) : null;
+  const nextKey = dateKey && !isToday ? addDaysKey(dateKey, 1) : null;
+  const dayUrl = (k) => (k === todayKey ? "/dashboard/calorie" : `/dashboard/calorie?date=${k}`);
+  const dateBar = dateKey
+    ? `<div class="cal-datebar">
+        <a class="cal-date-btn" href="${dayUrl(prevKey)}" aria-label="Previous day"><span class="cal-date-flip">${svgIcon("arrowRight", { size: 15 })}</span></a>
+        <div class="cal-date-main">
+          <span class="cal-date-title">${isToday ? "Today" : escapeHtml(dateLabel)}</span>
+          ${isToday ? "" : `<a class="cal-today-link" href="/dashboard/calorie">Back to today</a>`}
+          <input type="date" class="cal-date-input" value="${dateKey}" max="${todayKey}" aria-label="Pick a date"
+            onchange="if (this.value) location.href = this.value === '${todayKey}' ? '/dashboard/calorie' : '/dashboard/calorie?date=' + this.value">
+        </div>
+        <a class="cal-date-btn ${nextKey ? "" : "is-disabled"}" href="${nextKey ? dayUrl(nextKey) : "#"}" aria-label="Next day">${svgIcon("arrowRight", { size: 15 })}</a>
+      </div>
+      ${isToday ? "" : `<div class="cal-past-note">You're viewing ${escapeHtml(dateLabel)}. Anything you log here is saved to that day.</div>`}`
+    : "";
 
-  const macroCards = [
-    ["dumbbell", "Protein", todayMacros.protein_g, macroTargets.protein_target_g, "g"],
-    ["wheat", "Carbs", todayMacros.carbs_g, macroTargets.carbs_target_g, "g"],
-    ["droplet", "Fat", todayMacros.fat_g, macroTargets.fat_target_g, "g"],
-    ["cube", "Sugar", todayMacros.sugar_g, macroTargets.sugar_target_g, "g"],
-  ]
-    .map(([icon, text, current, targetVal, unit]) => macroCardHtml(icon, text, current, targetVal, unit))
-    .join("");
+  const weekAvg = weekTotals.length ? Math.round(weekTotals.reduce((a, b) => a + b, 0) / weekTotals.length) : null;
 
   return `<!doctype html>
 <html lang="en">
@@ -277,70 +620,46 @@ ${faviconLink("calorie")}
   <div class="container">
     ${navHeader({
       iconHtml: `<span class="icon-badge header-icon-badge">${svgIcon("flame", { size: 20 })}</span>`,
-      title: "Calorie Tracker",
+      title: "Calorie",
     })}
 
     ${flash ? `<div class="flash flash-${flash.type}">${escapeHtml(flash.text)}</div>` : ""}
 
-    <div class="calorie-top-stack">
-      <div class="card glass-card">
-        <div class="card-header-row">
-          <div class="card-label">${svgIconLabel("flame", "Calories Today", { size: 16 })}</div>
-          <button type="button" class="target-edit-btn" id="open-targets-dialog" aria-label="Edit Targets">${svgIcon("edit", { size: 13 })}Edit</button>
-        </div>
-        <div class="card-value tabular-nums">${total}${target != null ? ` / ${target}` : ""} kcal</div>
+    ${dateBar}
+
+    <div class="cal-layout">
+      <div class="cal-col">
+        ${heroCardHtml({
+          target,
+          total,
+          macroTargets,
+          todayMacros,
+          mealCount: todayLogEntries.length,
+          weekAvg,
+          latestWeight: weightPoints[0]?.kg ?? null,
+          isToday,
+          dateLabel,
+        })}
+
+        <h2>${svgIconLabel("plus", "Log Food")}</h2>
+        ${logFoodCardHtml(recentFoods, dateHidden)}
+
+        <h2>${svgIconLabel("receipt", isToday ? "Today's Log" : `Log · ${escapeHtml(dateLabel)}`)}</h2>
         ${
-          remaining != null
-            ? `<div class="card-sub tabular-nums">${remaining >= 0 ? `${remaining} left` : `${Math.abs(remaining)} over`} kcal</div>`
-            : ""
+          todayLogEntries.length
+            ? `<div class="cal-group-head"><span>${todayLogEntries.length} meal${todayLogEntries.length === 1 ? "" : "s"}</span><span>${fmt(total)} kcal</span></div>
+               <div class="cal-group-card">${todayLogEntries.map((entry) => logEntryHtml(entry, expandedId, dateHidden)).join("")}</div>`
+            : `<div class="card glass-card"><div class="empty-state">${isToday ? "No logs yet today." : "Nothing logged on this day."}</div></div>`
         }
       </div>
-      <section class="cards macro-cards">
-        ${macroCards}
-      </section>
 
-      ${logFoodTabsHtml()}
-    </div>
+      <div class="cal-col">
+        <h2>${svgIconLabel("barChart", isToday ? "Last 7 Days" : `7 Days to ${escapeHtml(dateLabel)}`)}</h2>
+        ${weekCardHtml(weekChartData, weekTotals, target)}
 
-    <h2>${svgIconLabel("receipt", "Today's Log", { size: 14 })}</h2>
-    <p class="card-sub" style="margin:-4px 0 8px;">Click a log to see its item breakdown, re-analyze
-    with AI, or delete it.</p>
-    <div>
-      ${
-        todayLogEntries.length
-          ? todayLogEntries.map((entry) => logEntryHtml(entry, expandedId)).join("")
-          : `<div class="empty-state">No logs yet.</div>`
-      }
-    </div>
-
-    <h2>${svgIconLabel("barChart", "7-Day Recap (calories from Protein/Carbs/Fat)", { size: 14 })}</h2>
-    ${
-      weekChartData?.length
-        ? `<div class="chart-card glass-card">${stackedBarChartSvg(weekChartData, MACRO_SERIES)}${chartLegendHtml(MACRO_SERIES, { center: true })}</div>`
-        : ""
-    }
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>${svgIconLabel("calendar", "Day", { size: 13 })}</th><th>${svgIconLabel("flame", "Calories", { size: 13 })}</th></tr></thead>
-        <tbody>${weekRows || `<tr><td colspan="2">No data yet.</td></tr>`}</tbody>
-      </table>
-    </div>
-
-    <h2>${svgIconLabel("scale", "Weight", { size: 14 })}</h2>
-    <div class="card glass-card" style="margin-bottom: 16px;">
-      <form method="POST" action="/dashboard/calorie/weight" class="weight-input-row">
-        <div class="weight-input-wrap">
-          <input type="number" step="0.1" inputmode="decimal" name="weight" placeholder="60.0" required>
-          <span class="weight-input-suffix">kg</span>
-        </div>
-        <button type="submit" class="weight-save-btn">Save</button>
-      </form>
-    </div>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>${svgIconLabel("calendar", "Date", { size: 13 })}</th><th>${svgIconLabel("scale", "Weight", { size: 13 })}</th></tr></thead>
-        <tbody>${weightRows || `<tr><td colspan="2">No data yet.</td></tr>`}</tbody>
-      </table>
+        <h2>${svgIconLabel("scale", "Weight")}</h2>
+        ${weightCardHtml(weightPoints)}
+      </div>
     </div>
   </div>
   ${bottomNavHtml("/dashboard/calorie")}
@@ -355,7 +674,7 @@ ${faviconLink("calorie")}
       loadingLabel: "Re-analyzing...",
     })),
   ])}
-  ${logFoodTabsScript()}
+  ${pageScript()}
 </body>
 </html>`;
 }

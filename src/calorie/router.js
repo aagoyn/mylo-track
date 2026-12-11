@@ -5,6 +5,7 @@ import { analyzeFoodImage, analyzeFoodText } from "./gemini.js";
 import { requireAuth } from "../shared/auth.js";
 import { getAllowedChatIds } from "../shared/users.js";
 import { renderCalorieDashboard } from "./dashboard.js";
+import { parseFoodTable } from "./food-table-parser.js";
 import {
   uploadFoodImage,
   saveFoodLog,
@@ -24,6 +25,10 @@ import {
   getLastWeight,
   getWeightHistory,
   searchFoodLogs,
+  getDayFoodLogs,
+  getSevenDayFoodLogs,
+  getRecentFoodLogs,
+  copyFoodLog,
 } from "./supabase.js";
 
 const { sendText, downloadPhoto, setMyCommands } = new TelegramClient(
@@ -239,7 +244,39 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 
 // pakai encodeURIComponent biar pesan error yang dinamis (isinya bisa ada ":", tanda kutip, dll)
 // nggak bikin query string-nya rusak
 function redirectWithError(res, path, message) {
-  res.redirect(`${path}?err=${encodeURIComponent(message)}`);
+  res.redirect(`${path}${path.includes("?") ? "&" : "?"}err=${encodeURIComponent(message)}`);
+}
+
+// ---------- Tanggal yang lagi dilihat di web dashboard (?date=YYYY-MM-DD, WIB) ----------
+function todayWibDateKey() {
+  return toWibDateKey(new Date().toISOString());
+}
+
+// tanggal valid & bukan masa depan; hari ini / invalid -> null (= mode "hari ini")
+function viewedDateKey(req) {
+  const raw = String(req.body?.date || req.query?.date || "").trim();
+  if (!/^d{4}-d{2}-d{2}$/.test(raw) || isNaN(Date.parse(`${raw}T00:00:00Z`))) return null;
+  return raw < todayWibDateKey() ? raw : null;
+}
+
+// URL dashboard yang tetap di tanggal yang sama setelah submit form
+function calUrl(req, params = {}) {
+  const q = new URLSearchParams();
+  const d = viewedDateKey(req);
+  if (d) q.set("date", d);
+  for (const [k, v] of Object.entries(params)) if (v != null) q.set(k, String(v));
+  const qs = q.toString();
+  return `/dashboard/calorie${qs ? `?${qs}` : ""}`;
+}
+
+// Log ke tanggal lampau: pakai jam WIB saat ini di tanggal itu (urutan log tetap masuk akal).
+// Hari ini -> undefined (default DB = sekarang).
+function createdAtForReq(req) {
+  const d = viewedDateKey(req);
+  if (!d) return undefined;
+  const nowWib = new Date(Date.now() + 7 * 60 * 60 * 1000);
+  const msIntoDay = nowWib.getTime() % (24 * 60 * 60 * 1000);
+  return new Date(Date.parse(`${d}T00:00:00+07:00`) + msIntoDay).toISOString();
 }
 
 export const router = express.Router();
@@ -247,16 +284,26 @@ export const router = express.Router();
 router.get("/dashboard/calorie", requireAuth, async (req, res) => {
   try {
     const chatId = req.user.phone;
-    const [target, total, macroTargets, todayMacros, todayLogs, weekLogs, weightHistory] =
+    const todayKey = todayWibDateKey();
+    const dateKey = viewedDateKey(req) || todayKey;
+    const [target, macroTargets, todayLogs, weekLogs, weightHistory, recentLogs] =
       await Promise.all([
         getDailyTarget(chatId),
-        getTodayCalories(chatId),
         getMacroTargets(chatId),
-        getTodayMacros(chatId),
-        getTodayFoodLogs(chatId),
-        getWeekFoodLogs(chatId),
+        getDayFoodLogs(chatId, dateKey),
+        getSevenDayFoodLogs(chatId, dateKey),
         getWeightHistory(chatId, 10),
+        getRecentFoodLogs(chatId),
       ]);
+
+    const total = todayLogs.reduce((sum, r) => sum + (r.calories || 0), 0);
+    const round1 = (n) => Math.round(n * 10) / 10;
+    const todayMacros = {
+      protein_g: round1(todayLogs.reduce((s, r) => s + (r.protein_g || 0), 0)),
+      carbs_g: round1(todayLogs.reduce((s, r) => s + (r.carbs_g || 0), 0)),
+      fat_g: round1(todayLogs.reduce((s, r) => s + (r.fat_g || 0), 0)),
+      sugar_g: round1(todayLogs.reduce((s, r) => s + (r.sugar_g || 0), 0)),
+    };
 
     const expandedId = req.query.expanded || null;
 
@@ -268,6 +315,9 @@ router.get("/dashboard/calorie", requireAuth, async (req, res) => {
         time: toWibTime(r.created_at),
         foodName: r.food_name,
         calories: r.calories,
+        protein: r.protein_g,
+        carbs: r.carbs_g,
+        fat: r.fat_g,
         items: r.items || [],
       }))
       .reverse();
@@ -285,9 +335,20 @@ router.get("/dashboard/calorie", requireAuth, async (req, res) => {
       byDayMacroKcal[key] = macros;
     }
     const sortedDayKeys = Object.keys(byDay).sort();
-    const weekRows = sortedDayKeys
-      .map((key) => `<tr><td>${formatWibLabel(key)}</td><td>${byDay[key]} kcal</td></tr>`)
-      .join("");
+    const weekTotals = sortedDayKeys.map((key) => byDay[key]);
+
+    // Chip "Quick re-log": makanan paling sering dicatat (dari ~80 log terakhir), tiap nama
+    // diwakili log TERBARU-nya (recentLogs udah urut desc) - disalin persis tanpa AI
+    const byName = new Map();
+    for (const row of recentLogs) {
+      const key = (row.food_name || "").trim().toLowerCase();
+      if (!key) continue;
+      const g = byName.get(key);
+      if (g) g.count++;
+      else byName.set(key, { id: row.id, name: row.food_name.trim(), calories: row.calories, count: 1 });
+    }
+    const recentFoods = [...byName.values()].sort((a, b) => b.count - a.count).slice(0, 6);
+
     const weekChartData = sortedDayKeys.map((key) => ({
       label: formatWibLabel(key),
       displayTotal: byDay[key],
@@ -298,12 +359,11 @@ router.get("/dashboard/calorie", requireAuth, async (req, res) => {
       },
     }));
 
-    const weightRows = weightHistory
-      .map(
-        (r) =>
-          `<tr><td>${formatWibLabel(toWibDateKey(r.created_at))}</td><td>${r.weight_kg} kg</td></tr>`
-      )
-      .join("");
+    // terbaru duluan (query-nya descending)
+    const weightPoints = weightHistory.map((r) => ({
+      label: formatWibLabel(toWibDateKey(r.created_at)),
+      kg: Number(r.weight_kg),
+    }));
 
     const flash = req.query.err
       ? { type: "error", text: req.query.err }
@@ -319,9 +379,13 @@ router.get("/dashboard/calorie", requireAuth, async (req, res) => {
         todayMacros,
         todayLogEntries,
         expandedId,
-        weekRows,
+        weekTotals,
         weekChartData,
-        weightRows,
+        recentFoods,
+        weightPoints,
+        dateKey,
+        todayKey,
+        dateLabel: formatWibLabel(dateKey),
         flash,
       })
     );
@@ -333,15 +397,39 @@ router.get("/dashboard/calorie", requireAuth, async (req, res) => {
 
 router.post("/dashboard/calorie/food-text", requireAuth, async (req, res) => {
   const description = (req.body.description || "").trim();
-  if (!description) return res.redirect("/dashboard/calorie?err=Deskripsi kosong.");
+  if (!description) return redirectWithError(res, calUrl(req), "Deskripsi kosong.");
 
   try {
     const analysis = await analyzeFoodText(description);
-    await saveFoodLog({ phone: req.user.phone, analysis, imageUrl: null });
-    res.redirect("/dashboard/calorie?ok=1");
+    await saveFoodLog({ phone: req.user.phone, analysis, imageUrl: null, createdAt: createdAtForReq(req) });
+    res.redirect(calUrl(req, { ok: 1 }));
   } catch (err) {
     console.error(err);
-    redirectWithError(res, "/dashboard/calorie", `Gagal menganalisis makanan: ${err.message}`);
+    redirectWithError(res, calUrl(req), `Gagal menganalisis makanan: ${err.message}`);
+  }
+});
+
+// Manual - paste tabel (copas dari ChatGPT: Makanan | Kalori | Protein ...). Murni parser, TANPA
+// AI: angka disimpan persis; kalau ada baris yang nggak kebaca -> error, bukan ditebak.
+router.post("/dashboard/calorie/food-paste", requireAuth, async (req, res) => {
+  const text = (req.body.table || "").trim();
+  if (!text) return redirectWithError(res, calUrl(req), "Paste a table first.");
+
+  const analysis = parseFoodTable(text);
+  if (!analysis) {
+    return redirectWithError(
+      res,
+      calUrl(req),
+      "Couldn't read the table. Every row needs a name and calories (e.g. \"Nasi putih 135 g    176 kcal    3,6 g\")."
+    );
+  }
+
+  try {
+    await saveFoodLog({ phone: req.user.phone, analysis, imageUrl: null, createdAt: createdAtForReq(req) });
+    res.redirect(calUrl(req, { ok: 1 }));
+  } catch (err) {
+    console.error(err);
+    redirectWithError(res, calUrl(req), `Failed to save log: ${err.message}`);
   }
 });
 
@@ -350,13 +438,13 @@ router.post("/dashboard/calorie/food-text", requireAuth, async (req, res) => {
 router.post("/dashboard/calorie/food-manual", requireAuth, async (req, res) => {
   const foodName = (req.body.food_name || "").trim();
   const calories = parseInt(req.body.calories, 10);
-  if (!foodName) return redirectWithError(res, "/dashboard/calorie", "Food name is required.");
+  if (!foodName) return redirectWithError(res, calUrl(req), "Food name is required.");
   if (isNaN(calories) || calories < 0) {
-    return redirectWithError(res, "/dashboard/calorie", "Invalid calories.");
+    return redirectWithError(res, calUrl(req), "Invalid calories.");
   }
   const proteinRaw = parseFloat(req.body.protein);
   if (isNaN(proteinRaw) || proteinRaw < 0) {
-    return redirectWithError(res, "/dashboard/calorie", "Invalid protein.");
+    return redirectWithError(res, calUrl(req), "Invalid protein.");
   }
 
   const num = (v) => {
@@ -384,11 +472,11 @@ router.post("/dashboard/calorie/food-manual", requireAuth, async (req, res) => {
   };
 
   try {
-    await saveFoodLog({ phone: req.user.phone, analysis, imageUrl: null });
-    res.redirect("/dashboard/calorie?ok=1");
+    await saveFoodLog({ phone: req.user.phone, analysis, imageUrl: null, createdAt: createdAtForReq(req) });
+    res.redirect(calUrl(req, { ok: 1 }));
   } catch (err) {
     console.error(err);
-    redirectWithError(res, "/dashboard/calorie", `Failed to save log: ${err.message}`);
+    redirectWithError(res, calUrl(req), `Failed to save log: ${err.message}`);
   }
 });
 
@@ -397,16 +485,16 @@ router.post(
   requireAuth,
   upload.single("photo"),
   async (req, res) => {
-    if (!req.file) return res.redirect("/dashboard/calorie?err=Foto belum dipilih.");
+    if (!req.file) return redirectWithError(res, calUrl(req), "Foto belum dipilih.");
 
     try {
       const analysis = await analyzeFoodImage(req.file.buffer, req.file.mimetype);
       const imageUrl = await uploadFoodImage(req.user.phone, req.file.buffer, req.file.mimetype);
-      await saveFoodLog({ phone: req.user.phone, analysis, imageUrl });
-      res.redirect("/dashboard/calorie?ok=1");
+      await saveFoodLog({ phone: req.user.phone, analysis, imageUrl, createdAt: createdAtForReq(req) });
+      res.redirect(calUrl(req, { ok: 1 }));
     } catch (err) {
       console.error(err);
-      redirectWithError(res, "/dashboard/calorie", `Gagal menganalisis foto: ${err.message}`);
+      redirectWithError(res, calUrl(req), `Gagal menganalisis foto: ${err.message}`);
     }
   }
 );
@@ -422,22 +510,22 @@ router.post("/dashboard/calorie/item-edit", requireAuth, async (req, res) => {
 
   if (!weightRaw && !caloriesRaw) {
     return res.redirect(
-      `/dashboard/calorie?expanded=${id}&err=${encodeURIComponent("Fill in either weight or calories.")}`
+      calUrl(req, { expanded: id, err: "Fill in either weight or calories." })
     );
   }
 
   try {
     const existing = await getFoodLogById(req.user.phone, id);
-    if (!existing) return redirectWithError(res, "/dashboard/calorie", "Log not found.");
+    if (!existing) return redirectWithError(res, calUrl(req), "Log not found.");
 
     const items = existing.items || [];
     const item = items[itemIndex];
-    if (!item) return redirectWithError(res, "/dashboard/calorie", "Item not found.");
+    if (!item) return redirectWithError(res, calUrl(req), "Item not found.");
 
     if (weightRaw) {
       const newWeight = parseFloat(weightRaw);
       if (isNaN(newWeight) || newWeight <= 0) {
-        return res.redirect(`/dashboard/calorie?expanded=${id}&err=${encodeURIComponent("Invalid weight.")}`);
+        return res.redirect(calUrl(req, { expanded: id, err: "Invalid weight." }));
       }
       const ratio = item.weight_g ? newWeight / item.weight_g : 1;
       items[itemIndex] = {
@@ -452,7 +540,7 @@ router.post("/dashboard/calorie/item-edit", requireAuth, async (req, res) => {
     } else {
       const newCalories = parseInt(caloriesRaw, 10);
       if (isNaN(newCalories) || newCalories < 0) {
-        return res.redirect(`/dashboard/calorie?expanded=${id}&err=${encodeURIComponent("Invalid calories.")}`);
+        return res.redirect(calUrl(req, { expanded: id, err: "Invalid calories." }));
       }
       const ratio = item.calories ? newCalories / item.calories : 1;
       items[itemIndex] = {
@@ -467,11 +555,11 @@ router.post("/dashboard/calorie/item-edit", requireAuth, async (req, res) => {
 
     const totals = sumItems(items);
     await updateFoodLog(id, { items, ...totals });
-    res.redirect(`/dashboard/calorie?expanded=${id}&ok=1`);
+    res.redirect(calUrl(req, { expanded: id, ok: 1 }));
   } catch (err) {
     console.error(err);
     res.redirect(
-      `/dashboard/calorie?expanded=${id}&err=${encodeURIComponent(`Gagal update item: ${err.message}`)}`
+      calUrl(req, { expanded: id, err: `Gagal update item: ${err.message}` })
     );
   }
 });
@@ -481,13 +569,13 @@ router.post("/dashboard/calorie/food-reanalyze", requireAuth, async (req, res) =
   const description = (req.body.description || "").trim();
   if (!description) {
     return res.redirect(
-      `/dashboard/calorie?expanded=${id}&err=${encodeURIComponent("Description can't be empty.")}`
+      calUrl(req, { expanded: id, err: "Description can't be empty." })
     );
   }
 
   try {
     const existing = await getFoodLogById(req.user.phone, id);
-    if (!existing) return redirectWithError(res, "/dashboard/calorie", "Log not found.");
+    if (!existing) return redirectWithError(res, calUrl(req), "Log not found.");
 
     const analysis = await analyzeFoodText(description);
     await updateFoodLog(id, {
@@ -500,12 +588,26 @@ router.post("/dashboard/calorie/food-reanalyze", requireAuth, async (req, res) =
       items: analysis.items,
       notes: analysis.notes,
     });
-    res.redirect(`/dashboard/calorie?expanded=${id}&ok=1`);
+    res.redirect(calUrl(req, { expanded: id, ok: 1 }));
   } catch (err) {
     console.error(err);
     res.redirect(
-      `/dashboard/calorie?expanded=${id}&err=${encodeURIComponent(`Gagal re-analyze: ${err.message}`)}`
+      calUrl(req, { expanded: id, err: `Gagal re-analyze: ${err.message}` })
     );
+  }
+});
+
+// Quick re-log: salin log lama persis (kalori/makro/item sama, tanpa AI) ke tanggal yang lagi
+// dilihat. Ownership dicek lewat getFoodLogById (id-nya dari form).
+router.post("/dashboard/calorie/relog", requireAuth, async (req, res) => {
+  try {
+    const source = await getFoodLogById(req.user.phone, req.body.id);
+    if (!source) return redirectWithError(res, calUrl(req), "Log not found.");
+    await copyFoodLog(source, createdAtForReq(req));
+    res.redirect(calUrl(req, { ok: 1 }));
+  } catch (err) {
+    console.error(err);
+    redirectWithError(res, calUrl(req), `Failed to re-log: ${err.message}`);
   }
 });
 
@@ -514,39 +616,39 @@ router.post("/dashboard/calorie/food-delete", requireAuth, async (req, res) => {
 
   try {
     const existing = await getFoodLogById(req.user.phone, id);
-    if (!existing) return redirectWithError(res, "/dashboard/calorie", "Log not found.");
+    if (!existing) return redirectWithError(res, calUrl(req), "Log not found.");
 
     await deleteFoodLog(id);
-    res.redirect("/dashboard/calorie?ok=1");
+    res.redirect(calUrl(req, { ok: 1 }));
   } catch (err) {
     console.error(err);
-    redirectWithError(res, "/dashboard/calorie", `Gagal hapus log: ${err.message}`);
+    redirectWithError(res, calUrl(req), `Gagal hapus log: ${err.message}`);
   }
 });
 
 router.post("/dashboard/calorie/weight", requireAuth, async (req, res) => {
   const weight = parseFloat(String(req.body.weight || "").replace(",", "."));
-  if (isNaN(weight) || weight <= 0) return res.redirect("/dashboard/calorie?err=Berat tidak valid.");
+  if (isNaN(weight) || weight <= 0) return redirectWithError(res, calUrl(req), "Berat tidak valid.");
 
   try {
     await addWeightLog(req.user.phone, weight);
-    res.redirect("/dashboard/calorie?ok=1");
+    res.redirect(calUrl(req, { ok: 1 }));
   } catch (err) {
     console.error(err);
-    redirectWithError(res, "/dashboard/calorie", `Gagal menyimpan berat badan: ${err.message}`);
+    redirectWithError(res, calUrl(req), `Gagal menyimpan berat badan: ${err.message}`);
   }
 });
 
 router.post("/dashboard/calorie/target", requireAuth, async (req, res) => {
   const target = parseInt(req.body.target, 10);
-  if (isNaN(target) || target <= 0) return res.redirect("/dashboard/calorie?err=Target tidak valid.");
+  if (isNaN(target) || target <= 0) return redirectWithError(res, calUrl(req), "Target tidak valid.");
 
   try {
     await setDailyTarget(req.user.phone, target);
-    res.redirect("/dashboard/calorie?ok=1");
+    res.redirect(calUrl(req, { ok: 1 }));
   } catch (err) {
     console.error(err);
-    redirectWithError(res, "/dashboard/calorie", `Gagal set target kalori: ${err.message}`);
+    redirectWithError(res, calUrl(req), `Gagal set target kalori: ${err.message}`);
   }
 });
 
@@ -555,24 +657,24 @@ router.post("/dashboard/calorie/target-macro", requireAuth, async (req, res) => 
   const carbs = parseFloat(req.body.carbs);
   const fat = parseFloat(req.body.fat);
   if ([protein, carbs, fat].some((v) => isNaN(v) || v < 0)) {
-    return res.redirect("/dashboard/calorie?err=Target makro tidak valid.");
+    return redirectWithError(res, calUrl(req), "Target makro tidak valid.");
   }
 
   // gula opsional - form-nya nggak wajib diisi
   const sugarRaw = (req.body.sugar || "").trim();
   const sugar = sugarRaw ? parseFloat(sugarRaw) : null;
   if (sugar != null && (isNaN(sugar) || sugar < 0)) {
-    return res.redirect("/dashboard/calorie?err=Target gula tidak valid.");
+    return redirectWithError(res, calUrl(req), "Target gula tidak valid.");
   }
 
   try {
     const macros = { protein_target_g: protein, carbs_target_g: carbs, fat_target_g: fat };
     if (sugar != null) macros.sugar_target_g = sugar;
     await setMacroTargets(req.user.phone, macros);
-    res.redirect("/dashboard/calorie?ok=1");
+    res.redirect(calUrl(req, { ok: 1 }));
   } catch (err) {
     console.error(err);
-    redirectWithError(res, "/dashboard/calorie", `Gagal set target makro: ${err.message}`);
+    redirectWithError(res, calUrl(req), `Gagal set target makro: ${err.message}`);
   }
 });
 

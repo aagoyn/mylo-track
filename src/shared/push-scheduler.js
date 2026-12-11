@@ -23,7 +23,7 @@ function wibNow() {
   return new Date(Date.now() + WIB_OFFSET_MS);
 }
 
-async function checkClockInReminder() {
+async function checkClockInReminder(phones) {
   const wib = wibNow();
   const dateKey = wib.toISOString().slice(0, 10);
   if (wib.getUTCHours() !== CLOCK_IN_REMINDER_HOUR || wib.getUTCMinutes() !== 0) return;
@@ -31,7 +31,6 @@ async function checkClockInReminder() {
   if (clockInReminderSentDateKey === dateKey) return;
   clockInReminderSentDateKey = dateKey;
 
-  const phones = await getSubscribedPhones();
   for (const phone of phones) {
     const log = await getTodayClockLog(phone);
     if (log) continue;
@@ -43,8 +42,7 @@ async function checkClockInReminder() {
   }
 }
 
-async function checkClockOutReminder() {
-  const phones = await getSubscribedPhones();
+async function checkClockOutReminder(phones) {
   for (const phone of phones) {
     const log = await getTodayClockLog(phone);
     if (!log || log.work_mode !== "WFO" || !log.clock_in_at || log.clock_out_at) continue;
@@ -71,6 +69,24 @@ const GRIND_NO_TIME_REMINDER_HOUR = 17;
 const grindReminderSent = new Set();
 let grindReminderDateKey = null;
 
+// Cache plan Grind hari ini per phone biar ga query 3 tabel tiap menit. TTL 10 menit masih
+// aman karena window pengingatnya 30 menit sebelum jam mulai; cache direset tiap ganti hari.
+const GRIND_PLAN_CACHE_TTL_MS = 10 * 60 * 1000;
+const grindPlanCache = new Map(); // phone -> { fetchedAt, plans }
+
+async function getTodayGrindPlans(phone, dateKey) {
+  const cached = grindPlanCache.get(phone);
+  if (cached && Date.now() - cached.fetchedAt < GRIND_PLAN_CACHE_TTL_MS) return cached.plans;
+  const [rawPlans, sessions, overrides] = await Promise.all([
+    getPlanRange(phone, dateKey, dateKey),
+    getSessionsByDate(phone, dateKey),
+    getGymScheduleOverrides(phone, dateKey, dateKey),
+  ]);
+  const plans = markCompletedGymPlans(injectDefaultGymPlans(rawPlans, dateKey, dateKey, overrides), sessions);
+  grindPlanCache.set(phone, { fetchedAt: Date.now(), plans });
+  return plans;
+}
+
 function hhmmToMinutes(value) {
   const m = /^(\d{1,2}):(\d{2})/.exec(String(value || ""));
   return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : null;
@@ -83,23 +99,18 @@ function grindPlanLabel(plan) {
   return type.charAt(0).toUpperCase() + type.slice(1);
 }
 
-async function checkGrindReminder() {
+async function checkGrindReminder(phones) {
   const wib = wibNow();
   const dateKey = grindTodayDateKeyWib();
   if (grindReminderDateKey !== dateKey) {
     grindReminderDateKey = dateKey;
     grindReminderSent.clear();
+    grindPlanCache.clear();
   }
   const nowMin = wib.getUTCHours() * 60 + wib.getUTCMinutes();
 
-  const phones = await getSubscribedPhones();
   for (const phone of phones) {
-    const [rawPlans, sessions, overrides] = await Promise.all([
-      getPlanRange(phone, dateKey, dateKey),
-      getSessionsByDate(phone, dateKey),
-      getGymScheduleOverrides(phone, dateKey, dateKey),
-    ]);
-    const plans = markCompletedGymPlans(injectDefaultGymPlans(rawPlans, dateKey, dateKey, overrides), sessions);
+    const plans = await getTodayGrindPlans(phone, dateKey);
 
     for (const plan of plans) {
       if (plan.status !== "PENDING" || plan.session_type === "REST") continue;
@@ -125,10 +136,19 @@ async function checkGrindReminder() {
 }
 
 export function startPushScheduler() {
-  const tick = () => {
-    checkClockInReminder().catch((err) => console.error("checkClockInReminder gagal:", err));
-    checkClockOutReminder().catch((err) => console.error("checkClockOutReminder gagal:", err));
-    checkGrindReminder().catch((err) => console.error("checkGrindReminder gagal:", err));
+  // Daftar subscriber diambil sekali per tick, dipakai bareng sama semua pengecekan.
+  const tick = async () => {
+    let phones;
+    try {
+      phones = await getSubscribedPhones();
+    } catch (err) {
+      console.error("getSubscribedPhones gagal:", err);
+      return;
+    }
+    if (!phones.length) return;
+    checkClockInReminder(phones).catch((err) => console.error("checkClockInReminder gagal:", err));
+    checkClockOutReminder(phones).catch((err) => console.error("checkClockOutReminder gagal:", err));
+    checkGrindReminder(phones).catch((err) => console.error("checkGrindReminder gagal:", err));
   };
   tick();
   setInterval(tick, 60 * 1000);

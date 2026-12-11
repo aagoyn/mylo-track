@@ -188,8 +188,11 @@ function timeToMinutes(hhmm) {
 
 // Validasi override jam latihan sebelum disimpan (lihat router.js POST /hub/grind/gym-schedule/
 // override) - aturan dasar DEFAULT_GYM_SCHEDULE harus tetap kejaga: format HH:MM yang valid, jam
-// selesai > jam mulai, dan nggak boleh bentrok sama jam kerja Senin-Jumat (09:00-18:00). Return
-// null kalau valid, atau pesan error (string) kalau nggak.
+// selesai > jam mulai, dan nggak boleh bentrok sama jam kerja (09:00-18:00) di hari kerja kantor
+// (Senin, Selasa, Kamis). Rabu & Jumat WFH, jadi boleh gym di jam kerja. Return null kalau valid,
+// atau pesan error (string) kalau nggak.
+const WFH_DAYS = new Set([3, 5]); // Rabu, Jumat
+
 export function validateGymScheduleOverride(dateKey, startTime, endTime) {
   const startMin = timeToMinutes(startTime);
   const endMin = timeToMinutes(endTime);
@@ -197,12 +200,12 @@ export function validateGymScheduleOverride(dateKey, startTime, endTime) {
   if (endMin <= startMin) return "Jam selesai harus setelah jam mulai.";
 
   const dow = dayOfWeekForDateKey(dateKey);
-  const isWeekday = dow >= 1 && dow <= 5;
-  if (isWeekday) {
+  const isOfficeDay = dow >= 1 && dow <= 5 && !WFH_DAYS.has(dow);
+  if (isOfficeDay) {
     const workStart = 9 * 60;
     const workEnd = 18 * 60;
     if (startMin < workEnd && endMin > workStart) {
-      return "Jam latihan nggak boleh bentrok sama jam kerja (09:00–18:00) di hari kerja.";
+      return "Jam latihan nggak boleh bentrok sama jam kerja (09:00–18:00) di hari kerja kantor (Senin, Selasa, Kamis).";
     }
   }
   return null;

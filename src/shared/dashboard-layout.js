@@ -1053,6 +1053,10 @@ const SVG_ICON_PATHS = {
   helpCircle: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.8 1c0 1.5-2.3 1.8-2.3 3.5"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
   play: '<polygon points="6 3 20 12 6 21 6 3" fill="currentColor" stroke="none"/>',
   pause: '<rect x="6" y="4" width="4" height="16" fill="currentColor" stroke="none"/><rect x="14" y="4" width="4" height="16" fill="currentColor" stroke="none"/>',
+  arrowDownLeft: '<line x1="17" y1="7" x2="7" y2="17"/><polyline points="17 17 7 17 7 7"/>',
+  arrowUpRight: '<line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/>',
+  piggyBank: '<path d="M19 9.5c1.1.6 2 1.7 2 3.5h-1.5c-.4 1.3-1.2 2.4-2.5 3.2V19a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-1h-3v1a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-2.6A6.5 6.5 0 0 1 4 11.5C4 7.9 7.4 5 11.5 5c1.3 0 2.5.3 3.6.8L18 4v3.8c.4.5.8 1.1 1 1.7Z"/><line x1="15.5" y1="10" x2="15.51" y2="10"/>',
+  banknote: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><line x1="6" y1="12" x2="6.01" y2="12"/><line x1="18" y1="12" x2="18.01" y2="12"/>',
   trophy: '<path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 4H4a1 1 0 0 0-1 1v1a4 4 0 0 0 4 4h1"/><path d="M17 4h3a1 1 0 0 1 1 1v1a4 4 0 0 1-4 4h-1"/>',
 };
 

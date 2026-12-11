@@ -133,19 +133,67 @@ const CALORIE_PAGE_CSS = `
   .cal-chev { color: var(--text-dim); transition: transform .15s ease; display: inline-flex; }
   .cal-log[open] .cal-chev { transform: rotate(90deg); }
   .cal-log-body { padding: 2px 14px 14px; border-top: 1px dashed var(--glass-list-border); }
-  .cal-log-body .log-item-row { border-bottom-color: var(--glass-list-border); }
-  .cal-log-body .item-edit-row input[type="number"] { background: var(--bg); color: var(--text); border: 1px solid var(--border); }
   .cal-subhead { font-size: 11.5px; font-weight: 600; color: var(--text-muted); margin: 12px 0 6px; display: flex; align-items: center; gap: 6px; }
-  .cal-reanalyze .cal-log-row input[type="text"] {
-    padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text);
-    font-size: 13px; min-width: 0; font-family: inherit;
-  }
   .cal-btn {
-    padding: 0 14px; border-radius: 8px; border: none; background: var(--fab-gradient); color: #fff;
+    padding: 0 14px; border-radius: 10px; border: none; background: var(--fab-gradient); color: #fff;
     font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; min-height: 36px;
   }
   .cal-btn:hover { filter: brightness(1.08); }
   .cal-entry-actions { margin-top: 12px; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+  .cal-time-form { display: flex; align-items: center; gap: 6px; margin-right: auto; }
+  .cal-time-save { display: none; }
+  .cal-time-form.is-dirty .cal-time-save { display: inline-flex; align-items: center; }
+
+  /* Field input bergaya kartu: ikon/suffix di dalam kotak, focus ring warna Calorie */
+  .cal-field {
+    display: inline-flex; align-items: center; gap: 6px; min-width: 0; height: 38px; padding: 0 11px; margin: 0;
+    border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    transition: border-color .15s, box-shadow .15s; cursor: text; box-sizing: border-box;
+  }
+  .cal-field:focus-within {
+    border-color: color-mix(in srgb, var(--c-cal) 60%, var(--border));
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-cal) 16%, transparent);
+  }
+  .cal-field input {
+    flex: 1; min-width: 0; width: 100%; border: 0 !important; outline: 0; background: transparent !important; padding: 0 !important;
+    margin: 0 !important; color: var(--text); font-size: 14px; font-family: inherit; font-variant-numeric: tabular-nums;
+    box-shadow: none !important; height: 100%; color-scheme: light dark;
+  }
+  .cal-field input::placeholder { color: var(--text-dim); }
+  .cal-field input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+  .cal-field input::-webkit-outer-spin-button, .cal-field input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .cal-field input[type="time"]::-webkit-calendar-picker-indicator { display: none; }
+  .cal-field-ico { color: var(--text-dim); display: inline-flex; flex-shrink: 0; }
+  .cal-field-ico .svg-icon { margin: 0; }
+  .cal-field:focus-within .cal-field-ico { color: var(--c-cal); }
+  .cal-field-suffix { font-size: 12px; color: var(--text-dim); flex-shrink: 0; }
+  .cal-field-grow { flex: 1; }
+  .cal-field-time { width: 104px; }
+  .cal-log-row > .cal-btn { height: 38px; }
+
+  /* Item breakdown: 1 baris per item, klik buat buka form edit */
+  .cal-items { margin-top: 8px; }
+  .cal-item { border-radius: 10px; }
+  .cal-item + .cal-item { border-top: 1px solid var(--glass-list-border); }
+  .cal-item > summary {
+    display: flex; align-items: center; gap: 10px; padding: 9px 2px; cursor: pointer; list-style: none; font-size: 13px;
+  }
+  .cal-item > summary::-webkit-details-marker { display: none; }
+  .cal-item-name { flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cal-item-meta { color: var(--text-muted); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .cal-item-edit {
+    width: 24px; height: 24px; border-radius: 7px; display: inline-grid; place-items: center; flex-shrink: 0;
+    color: var(--text-dim); border: 1px solid transparent;
+  }
+  .cal-item-edit .svg-icon { margin: 0; }
+  .cal-item > summary:hover .cal-item-edit, .cal-item[open] .cal-item-edit {
+    color: var(--c-cal); background: color-mix(in srgb, var(--c-cal) var(--hub-tint), transparent);
+  }
+  .cal-item-form { display: flex; align-items: center; gap: 8px; padding: 2px 2px 4px; }
+  .cal-item-form .cal-field { flex: 1; }
+  .cal-item-form .cal-btn { height: 38px; flex-shrink: 0; }
+  .cal-item-or { font-size: 11px; color: var(--text-dim); }
+  .cal-item-hint { font-size: 11.5px; color: var(--text-dim); margin: 2px 2px 10px; }
   .cal-again-btn {
     display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; font-family: inherit;
     font-size: 12px; font-weight: 500; cursor: pointer; background: transparent; color: var(--text);
@@ -219,34 +267,31 @@ const pct = (cur, tgt) => (tgt ? Math.min(100, Math.max(0, (cur / tgt) * 100)) :
 
 // isi salah satu field (weight ATAU calories), yang lain ikut ke-scale proporsional di server -
 // makanya placeholder nampilin nilai sekarang, bukan value= (biar field kosong = "nggak diubah")
-function itemEditFormHtml(logId, idx, item, dateHidden) {
-  const uid = `${logId}-${idx}`;
-  return `<form class="item-edit-form" method="POST" action="/dashboard/calorie/item-edit">
-    ${dateHidden}
-    <input type="hidden" name="id" value="${logId}">
-    <input type="hidden" name="item_index" value="${idx}">
-    <div class="item-edit-row">
-      <div>
-        <label for="weight-${uid}">New weight (g)</label>
-        <input type="number" step="1" id="weight-${uid}" name="weight" placeholder="current: ${item.weight_g ?? "?"}">
-      </div>
-      <div>
-        <label for="calories-${uid}">New calories (kcal)</label>
-        <input type="number" step="1" id="calories-${uid}" name="calories" placeholder="current: ${item.calories ?? "?"}">
-      </div>
-      <button type="submit">Save</button>
-    </div>
-  </form>`;
-}
-
 function itemRowHtml(logId, idx, item, dateHidden) {
-  return `<div class="log-item-row">
-    <div class="log-item-info">
-      <strong>${escapeHtml(item.name)}</strong>
-      <span class="card-sub tnum">${item.weight_g ?? "?"}g · ${item.calories} kcal</span>
-    </div>
-    ${itemEditFormHtml(logId, idx, item, dateHidden)}
-  </div>`;
+  const uid = `${logId}-${idx}`;
+  return `<details class="cal-item">
+    <summary>
+      <span class="cal-item-name">${escapeHtml(item.name)}</span>
+      <span class="cal-item-meta">${item.weight_g != null ? `${item.weight_g} g · ` : ""}${fmt(item.calories)} kcal</span>
+      <span class="cal-item-edit" aria-hidden="true">${svgIcon("edit", { size: 12 })}</span>
+    </summary>
+    <form class="cal-item-form" method="POST" action="/dashboard/calorie/item-edit">
+      ${dateHidden}
+      <input type="hidden" name="id" value="${logId}">
+      <input type="hidden" name="item_index" value="${idx}">
+      <label class="cal-field" for="weight-${uid}">
+        <input type="number" step="1" min="0" inputmode="numeric" id="weight-${uid}" name="weight" placeholder="${item.weight_g ?? "Weight"}">
+        <span class="cal-field-suffix">g</span>
+      </label>
+      <span class="cal-item-or">or</span>
+      <label class="cal-field" for="calories-${uid}">
+        <input type="number" step="1" min="0" inputmode="numeric" id="calories-${uid}" name="calories" placeholder="${item.calories ?? "Calories"}">
+        <span class="cal-field-suffix">kcal</span>
+      </label>
+      <button type="submit" class="cal-btn">Save</button>
+    </form>
+    <p class="cal-item-hint">Change one; the other values scale proportionally.</p>
+  </details>`;
 }
 
 // Proporsi kalori dari makro (protein/karbo 4 kcal/g, lemak 9 kcal/g) buat mini-bar per log
@@ -276,13 +321,16 @@ function logEntryHtml(entry, expandedId, dateHidden) {
       <span class="cal-chev">${svgIcon("arrowRight", { size: 13 })}</span>
     </summary>
     <div class="cal-log-body">
-      ${itemsHtml}
+      <div class="cal-items">${itemsHtml}</div>
       <div class="cal-subhead">${svgIconLabel("refresh", "Re-analyze with AI", { size: 13 })}</div>
       <form class="cal-reanalyze" method="POST" action="/dashboard/calorie/food-reanalyze" id="food-reanalyze-form-${entry.id}">
         <input type="hidden" name="id" value="${entry.id}">
         ${dateHidden}
         <div class="cal-log-row">
-          <input type="text" name="description" placeholder="e.g. 150g rice, 2 fried eggs" value="${escapeHtml(entry.foodName)}" required>
+          <label class="cal-field cal-field-grow">
+            <span class="cal-field-ico">${svgIcon("sparkle", { size: 14 })}</span>
+            <input type="text" name="description" placeholder="e.g. 150g rice, 2 fried eggs" value="${escapeHtml(entry.foodName)}" required>
+          </label>
           <button type="submit" class="cal-btn" id="food-reanalyze-submit-${entry.id}">Re-analyze</button>
         </div>
         <div class="upload-progress" id="food-reanalyze-progress-${entry.id}" hidden>
@@ -290,6 +338,15 @@ function logEntryHtml(entry, expandedId, dateHidden) {
         </div>
       </form>
       <div class="cal-entry-actions">
+        <form class="cal-time-form" method="POST" action="/dashboard/calorie/log-time">
+          <input type="hidden" name="id" value="${entry.id}">
+          ${dateHidden}
+          <label class="cal-field cal-field-time">
+            <span class="cal-field-ico">${svgIcon("clock", { size: 14 })}</span>
+            <input type="time" name="time" value="${entry.time}" data-orig="${entry.time}" required aria-label="Log time">
+          </label>
+          <button type="submit" class="cal-btn cal-time-save">Save</button>
+        </form>
         <form method="POST" action="/dashboard/calorie/relog">
           <input type="hidden" name="id" value="${entry.id}">
           ${dateHidden}
@@ -560,6 +617,14 @@ function pageScript() {
         var grow = function () { ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight + 2, 320) + "px"; };
         ta.addEventListener("input", grow);
       }
+
+      // tombol Save jam baru muncul kalau jamnya diubah
+      document.querySelectorAll(".cal-time-form").forEach(function (form) {
+        var input = form.querySelector("input[type=time]");
+        var sync = function () { form.classList.toggle("is-dirty", input.value && input.value !== input.dataset.orig); };
+        input.addEventListener("input", sync);
+        input.addEventListener("change", sync);
+      });
 
       var openBtn = document.getElementById("open-targets-dialog");
       var dialog = document.getElementById("calorie-targets-dialog");

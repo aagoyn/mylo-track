@@ -611,6 +611,29 @@ router.post("/dashboard/calorie/relog", requireAuth, async (req, res) => {
   }
 });
 
+// Ubah jam log (WIB). Tanggalnya tetap tanggal log itu sendiri - cuma jam:menit yang diganti.
+router.post("/dashboard/calorie/log-time", requireAuth, async (req, res) => {
+  const id = req.body.id;
+  const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(req.body.time || "").trim());
+  if (!m) return res.redirect(calUrl(req, { expanded: id, err: "Invalid time." }));
+
+  try {
+    const existing = await getFoodLogById(req.user.phone, id);
+    if (!existing) return redirectWithError(res, calUrl(req), "Log not found.");
+
+    const dateKey = toWibDateKey(existing.created_at);
+    const createdAt = new Date(`${dateKey}T${m[1]}:${m[2]}:00+07:00`);
+    if (createdAt.getTime() > Date.now()) {
+      return res.redirect(calUrl(req, { expanded: id, err: "Time can't be in the future." }));
+    }
+    await updateFoodLog(id, { created_at: createdAt.toISOString() });
+    res.redirect(calUrl(req, { expanded: id, ok: 1 }));
+  } catch (err) {
+    console.error(err);
+    res.redirect(calUrl(req, { expanded: id, err: `Failed to update time: ${err.message}` }));
+  }
+});
+
 router.post("/dashboard/calorie/food-delete", requireAuth, async (req, res) => {
   const id = req.body.id;
 

@@ -154,18 +154,6 @@ export async function getSevenDayFoodLogs(phone, endDateKey) {
   return data;
 }
 
-// bahan chip "Quick re-log" - log terbaru, dikelompokkan per nama di router
-export async function getRecentFoodLogs(phone, limit = 80) {
-  const { data, error } = await supabase
-    .from("food_logs")
-    .select("id, food_name, calories, created_at")
-    .eq("phone", phone)
-    .order("created_at", { ascending: false })
-    .limit(limit);
-  if (error) throw error;
-  return data;
-}
-
 // salin log persis (kalori, makro, item, foto) - tanpa AI, jadi angkanya nggak berubah-ubah
 export async function copyFoodLog(source, createdAt) {
   const { error } = await supabase.from("food_logs").insert({

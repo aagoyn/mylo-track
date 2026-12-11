@@ -27,7 +27,6 @@ import {
   searchFoodLogs,
   getDayFoodLogs,
   getSevenDayFoodLogs,
-  getRecentFoodLogs,
   copyFoodLog,
 } from "./supabase.js";
 
@@ -286,14 +285,13 @@ router.get("/dashboard/calorie", requireAuth, async (req, res) => {
     const chatId = req.user.phone;
     const todayKey = todayWibDateKey();
     const dateKey = viewedDateKey(req) || todayKey;
-    const [target, macroTargets, todayLogs, weekLogs, weightHistory, recentLogs] =
+    const [target, macroTargets, todayLogs, weekLogs, weightHistory] =
       await Promise.all([
         getDailyTarget(chatId),
         getMacroTargets(chatId),
         getDayFoodLogs(chatId, dateKey),
         getSevenDayFoodLogs(chatId, dateKey),
         getWeightHistory(chatId, 10),
-        getRecentFoodLogs(chatId),
       ]);
 
     const total = todayLogs.reduce((sum, r) => sum + (r.calories || 0), 0);
@@ -337,18 +335,6 @@ router.get("/dashboard/calorie", requireAuth, async (req, res) => {
     const sortedDayKeys = Object.keys(byDay).sort();
     const weekTotals = sortedDayKeys.map((key) => byDay[key]);
 
-    // Chip "Quick re-log": makanan paling sering dicatat (dari ~80 log terakhir), tiap nama
-    // diwakili log TERBARU-nya (recentLogs udah urut desc) - disalin persis tanpa AI
-    const byName = new Map();
-    for (const row of recentLogs) {
-      const key = (row.food_name || "").trim().toLowerCase();
-      if (!key) continue;
-      const g = byName.get(key);
-      if (g) g.count++;
-      else byName.set(key, { id: row.id, name: row.food_name.trim(), calories: row.calories, count: 1 });
-    }
-    const recentFoods = [...byName.values()].sort((a, b) => b.count - a.count).slice(0, 6);
-
     const weekChartData = sortedDayKeys.map((key) => ({
       label: formatWibLabel(key),
       displayTotal: byDay[key],
@@ -381,7 +367,6 @@ router.get("/dashboard/calorie", requireAuth, async (req, res) => {
         expandedId,
         weekTotals,
         weekChartData,
-        recentFoods,
         weightPoints,
         dateKey,
         todayKey,

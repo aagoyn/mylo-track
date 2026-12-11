@@ -74,16 +74,6 @@ const CALORIE_PAGE_CSS = `
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .freq-chip:hover { background: var(--surface-hover); color: var(--text); }
-  .relog-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
-  .relog-row form { display: contents; }
-  .glass-card form button.freq-chip {
-    width: auto; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--border); background: transparent;
-    color: var(--text-muted); font-size: 12px; font-weight: 500; display: inline-flex; align-items: center; gap: 5px;
-  }
-  .glass-card form button.freq-chip:hover { background: var(--surface-hover); color: var(--text); filter: none; }
-  .freq-chip b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
-  .freq-chip .svg-icon { margin: 0; color: var(--c-cal); }
-  .relog-label { font-size: 11.5px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; }
 
   /* ---------- Navigasi tanggal ---------- */
   .cal-datebar { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; }
@@ -419,21 +409,8 @@ function heroCardHtml({ target, total, macroTargets, todayMacros, mealCount, wee
   </div>`;
 }
 
-function logFoodCardHtml(recentFoods, dateHidden) {
-  const relog = recentFoods?.length
-    ? `<div class="relog-label">Quick re-log · same calories & macros, no AI</div>
-       <div class="relog-row">${recentFoods
-        .map(
-          (f) => `<form method="POST" action="/dashboard/calorie/relog">
-            <input type="hidden" name="id" value="${f.id}">${dateHidden}
-            <button type="submit" class="freq-chip" title="Log ${escapeHtml(f.name)} again">${svgIcon("plus", { size: 12 })}${escapeHtml(f.name)} · <b>${fmt(f.calories)}</b></button>
-          </form>`
-        )
-        .join("")}</div>`
-    : "";
-
+function logFoodCardHtml(dateHidden) {
   return `<div class="card glass-card">
-    ${relog}
     <div class="segmented-tabs log-food-tabs">
       <button type="button" class="segmented-tab active" data-tab-target="manual">Manual</button>
       <button type="button" class="segmented-tab" data-tab-target="text">AI</button>
@@ -643,7 +620,6 @@ export function renderCalorieDashboard({
   expandedId,
   weekTotals = [],
   weekChartData,
-  recentFoods = [],
   weightPoints = [],
   dateKey,
   todayKey,
@@ -707,7 +683,7 @@ ${faviconLink("calorie")}
         })}
 
         <h2>${svgIconLabel("plus", "Log Food")}</h2>
-        ${logFoodCardHtml(recentFoods, dateHidden)}
+        ${logFoodCardHtml(dateHidden)}
 
         <h2>${svgIconLabel("receipt", isToday ? "Today's Log" : `Log · ${escapeHtml(dateLabel)}`)}</h2>
         ${

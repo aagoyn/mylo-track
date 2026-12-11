@@ -254,7 +254,7 @@ function todayWibDateKey() {
 // tanggal valid & bukan masa depan; hari ini / invalid -> null (= mode "hari ini")
 function viewedDateKey(req) {
   const raw = String(req.body?.date || req.query?.date || "").trim();
-  if (!/^d{4}-d{2}-d{2}$/.test(raw) || isNaN(Date.parse(`${raw}T00:00:00Z`))) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw) || isNaN(Date.parse(`${raw}T00:00:00Z`))) return null;
   return raw < todayWibDateKey() ? raw : null;
 }
 

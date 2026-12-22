@@ -98,17 +98,17 @@ const CLOCKED_RACING_CSS = `
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
-      --rc-bg: #0a0c11; --rc-panel: #131720; --rc-panel-2: #1a1f2b;
-      --rc-ink: #f1f3f8; --rc-dim: #8b93a7; --rc-line: #262c3a; --rc-track: #212734;
+      --rc-bg: #171b24; --rc-panel: #222834; --rc-panel-2: #2a3140;
+      --rc-ink: #f3f5fa; --rc-dim: #a3abbf; --rc-line: #363e50; --rc-track: #313848;
       --rc-red: #ff2d3a; --rc-yellow: #ffd21f; --rc-green: #2bff88; --rc-cyan: #39b6ff;
-      --rc-score: #ffd21f; --rc-carbon: rgba(255, 255, 255, 0.025);
+      --rc-score: #ffd21f; --rc-carbon: rgba(255, 255, 255, 0.035);
     }
   }
   :root[data-theme="dark"] {
-    --rc-bg: #0a0c11; --rc-panel: #131720; --rc-panel-2: #1a1f2b;
-    --rc-ink: #f1f3f8; --rc-dim: #8b93a7; --rc-line: #262c3a; --rc-track: #212734;
+    --rc-bg: #171b24; --rc-panel: #222834; --rc-panel-2: #2a3140;
+    --rc-ink: #f3f5fa; --rc-dim: #a3abbf; --rc-line: #363e50; --rc-track: #313848;
     --rc-red: #ff2d3a; --rc-yellow: #ffd21f; --rc-green: #2bff88; --rc-cyan: #39b6ff;
-    --rc-score: #ffd21f; --rc-carbon: rgba(255, 255, 255, 0.025);
+    --rc-score: #ffd21f; --rc-carbon: rgba(255, 255, 255, 0.035);
   }
   /* Di-scope ke body biar menang dari blok dark DASHBOARD_CSS (sama kayak tema arcade Spending) */
   body {
@@ -153,7 +153,7 @@ const CLOCKED_RACING_CSS = `
 
   /* Toggle tema = saklar kokpit: kotak miring, knob merah, label DAY / NIGHT */
   .theme-toggle-track {
-    width: 64px; height: 26px; border-radius: 0; background: var(--rc-panel); box-sizing: border-box;
+    width: 78px; height: 26px; border-radius: 0; background: var(--rc-panel); box-sizing: border-box; flex-shrink: 0;
     border: 1.5px solid var(--rc-line); clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
   }
   .theme-toggle-track::before {
@@ -166,8 +166,8 @@ const CLOCKED_RACING_CSS = `
     clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
   }
   :root[data-theme="dark"] .theme-toggle-track { background: var(--rc-panel); }
-  :root[data-theme="dark"] .theme-toggle-track::before { content: "NIGHT"; left: 9px; right: auto; color: var(--rc-yellow); }
-  :root[data-theme="dark"] .theme-toggle-thumb { transform: translateX(29px); background: var(--rc-yellow); }
+  :root[data-theme="dark"] .theme-toggle-track::before { content: "NIGHT"; left: 8px; right: auto; white-space: nowrap; color: var(--rc-yellow); }
+  :root[data-theme="dark"] .theme-toggle-thumb { transform: translateX(46px); background: var(--rc-yellow); }
   @media (prefers-reduced-motion: reduce) { .theme-toggle-thumb { transition: none; } }
 
   /* Panel HUD: sudut kanan-atas & kiri-bawah dipotong, tanpa kaca/blur */

@@ -95,6 +95,10 @@ const SPENDING_PAGE_CSS = `
     .spend-layout { display: grid; grid-template-columns: 1.1fr 1fr; gap: 0 22px; align-items: start; }
   }
   .spend-col > h2:first-child { margin-top: 8px; }
+  /* Mobile: kolom ditumpuk - kasih jarak antara Recent Transactions & Category Breakdown */
+  @media (max-width: 919px) {
+    .spend-col + .spend-col { margin-top: 36px; }
+  }
   .month-input {
     border: 1px solid var(--border); background: var(--surface); color: var(--text);
     border-radius: 999px; padding: 6px 12px; font-size: 13px; font-family: inherit; cursor: pointer;

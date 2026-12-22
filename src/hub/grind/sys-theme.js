@@ -149,6 +149,9 @@ export const GRIND_SYS_CSS = `
 
   /* ---- Bottom nav & dialog ---- */
   body.sys-theme .bottom-nav { border-radius: 6px; border: 1px solid var(--sys-line) !important; box-shadow: 0 0 20px rgba(94,231,255,.15); }
+  /* Tab di navbar ikut kotak (bukan pil oval) - tab aktif = panel cyan bergaris */
+  body.sys-theme .bottom-nav a { border-radius: 3px; }
+  body.sys-theme .bottom-nav a.active { border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(94,231,255,.45), 0 0 10px rgba(94,231,255,.18); }
   body.sys-theme dialog.modal-dialog { box-shadow: 0 0 30px rgba(94,231,255,.25); }
   body.sys-theme dialog.modal-dialog h3 { font-family: var(--sys-mono); letter-spacing: .1em; text-transform: uppercase; }
   body.sys-theme input, body.sys-theme select, body.sys-theme textarea { border-radius: 3px !important; }

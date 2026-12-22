@@ -68,6 +68,32 @@ export const GRIND_SYS_CSS = `
   body.sys-theme .card, body.sys-theme .hub-card, body.sys-theme dialog.modal-dialog { border-radius: 4px !important; }
   body.sys-theme .glass-card { backdrop-filter: none; -webkit-backdrop-filter: none; }
   body.sys-theme .hub-card::before { height: 2px; background: linear-gradient(90deg, var(--fa, var(--sys-cyan)), transparent 70%); box-shadow: 0 0 8px var(--fa, var(--sys-cyan)); }
+  /* Semua kartu disamain sama kartu Level (status window): panel navy + scanline + glow cyan +
+     4 siku pojok. Siku digambar pakai background di ::after (nimpa blob glow .hub-card::after),
+     soalnya .hub-card overflow:hidden jadi elemen pojok terpisah bakal kepotong. */
+  body.sys-theme .card:not(.lv-card) {
+    position: relative;
+    background:
+      repeating-linear-gradient(0deg, rgba(255,255,255,.018) 0 1px, transparent 1px 3px),
+      radial-gradient(120% 70% at 50% 0%, rgba(94,231,255,.09), transparent 60%),
+      linear-gradient(180deg, #111c33, #0a1120) !important;
+    border: 1px solid rgba(94, 231, 255, .3) !important;
+    box-shadow: 0 0 0 1px rgba(0,0,0,.4), 0 0 18px rgba(94,231,255,.12), inset 0 0 26px rgba(94,231,255,.05);
+  }
+  body.sys-theme .card:not(.lv-card)::after {
+    content: ""; position: absolute; inset: 0; width: auto; height: auto; border-radius: 0;
+    opacity: 1; filter: drop-shadow(0 0 3px var(--sys-cyan)); pointer-events: none;
+    --k: var(--sys-cyan);
+    background:
+      linear-gradient(var(--k), var(--k)) left top / 12px 2px no-repeat,
+      linear-gradient(var(--k), var(--k)) left top / 2px 12px no-repeat,
+      linear-gradient(var(--k), var(--k)) right top / 12px 2px no-repeat,
+      linear-gradient(var(--k), var(--k)) right top / 2px 12px no-repeat,
+      linear-gradient(var(--k), var(--k)) left bottom / 12px 2px no-repeat,
+      linear-gradient(var(--k), var(--k)) left bottom / 2px 12px no-repeat,
+      linear-gradient(var(--k), var(--k)) right bottom / 12px 2px no-repeat,
+      linear-gradient(var(--k), var(--k)) right bottom / 2px 12px no-repeat;
+  }
   body.sys-theme .card-label, body.sys-theme .hm-stats span, body.sys-theme .card-sub { font-family: var(--sys-mono); letter-spacing: .04em; }
   body.sys-theme .card-label { text-transform: uppercase; font-size: 11px; }
   body.sys-theme .card-value, body.sys-theme .today-fact b, body.sys-theme .hm-stats b, body.sys-theme .race-hero-count b {

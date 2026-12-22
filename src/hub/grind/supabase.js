@@ -155,6 +155,48 @@ export async function createPlan(phone, { planDate, sessionType, subType, target
   return data.id;
 }
 
+// Race "Quest" (dialog Register Race di /hub/grind) - tetap 1 baris grind_plans session_type
+// RACE DAY biar race hero / countdown /hub / Schedule langsung kebaca. Update & delete di-scope
+// ke RACE DAY biar nggak bisa nyentuh plan jenis lain lewat route race.
+export async function createRace(phone, { planDate, raceName, targetDistanceKm, instructions }) {
+  const { error } = await supabase.from("grind_plans").insert({
+    phone,
+    plan_date: planDate,
+    session_type: "RACE DAY",
+    sub_type: "Race",
+    race_name: raceName,
+    target_distance_km: targetDistanceKm ?? null,
+    instructions: instructions || null,
+    status: "PENDING",
+  });
+  if (error) throw error;
+}
+
+export async function updateRace(phone, id, { planDate, raceName, targetDistanceKm, instructions }) {
+  const { error } = await supabase
+    .from("grind_plans")
+    .update({
+      plan_date: planDate,
+      race_name: raceName,
+      target_distance_km: targetDistanceKm ?? null,
+      instructions: instructions || null,
+    })
+    .eq("phone", phone)
+    .eq("id", id)
+    .eq("session_type", "RACE DAY");
+  if (error) throw error;
+}
+
+export async function deleteRace(phone, id) {
+  const { error } = await supabase
+    .from("grind_plans")
+    .delete()
+    .eq("phone", phone)
+    .eq("id", id)
+    .eq("session_type", "RACE DAY");
+  if (error) throw error;
+}
+
 const DEFAULT_WEEKLY_RUN_TARGET_KM = 21;
 
 export async function getWeeklyRunTargetKm(phone) {

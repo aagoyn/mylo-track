@@ -14,6 +14,9 @@ import {
   markPlanStatus,
   updatePlan,
   createPlan,
+  createRace,
+  updateRace,
+  deleteRace,
   movePlanToDate,
   getSessionsByDate,
   getSessionsInRange,
@@ -480,6 +483,57 @@ router.post("/hub/grind/plan/add", requireAuth, async (req, res) => {
     }
     console.error(err);
     redirectWithError(res, `Failed to add plan: ${err.message}`);
+  }
+});
+
+// Register / edit / hapus race (dialog Race di dashboard). Tanggal nggak boleh lewat.
+function parseRaceBody(body) {
+  const planDate = (body.plan_date || "").trim();
+  const raceName = (body.race_name || "").trim().slice(0, 120);
+  const kmRaw = (body.target_distance_km || "").trim();
+  const km = kmRaw ? parseFloat(kmRaw) : null;
+  if (!raceName) return { error: "Race name is required." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(planDate)) return { error: "Invalid date." };
+  if (planDate < todayDateKeyWib()) return { error: "Race date can't be in the past." };
+  if (km != null && (isNaN(km) || km <= 0 || km > 500)) return { error: "Invalid distance." };
+  return { race: { planDate, raceName, targetDistanceKm: km, instructions: (body.instructions || "").trim() } };
+}
+
+function raceSaveError(res, err) {
+  if (err.code === "23505") return redirectWithError(res, "That date already has a race.");
+  console.error(err);
+  redirectWithError(res, `Failed to save race: ${err.message}`);
+}
+
+router.post("/hub/grind/race", requireAuth, async (req, res) => {
+  const { race, error } = parseRaceBody(req.body);
+  if (error) return redirectWithError(res, error);
+  try {
+    await createRace(req.user.phone, race);
+    res.redirect("/hub/grind?ok=1");
+  } catch (err) {
+    raceSaveError(res, err);
+  }
+});
+
+router.post("/hub/grind/race/:id/update", requireAuth, async (req, res) => {
+  const { race, error } = parseRaceBody(req.body);
+  if (error) return redirectWithError(res, error);
+  try {
+    await updateRace(req.user.phone, req.params.id, race);
+    res.redirect("/hub/grind?ok=1");
+  } catch (err) {
+    raceSaveError(res, err);
+  }
+});
+
+router.post("/hub/grind/race/:id/delete", requireAuth, async (req, res) => {
+  try {
+    await deleteRace(req.user.phone, req.params.id);
+    res.redirect("/hub/grind?ok=1");
+  } catch (err) {
+    console.error(err);
+    redirectWithError(res, `Failed to delete race: ${err.message}`);
   }
 });
 

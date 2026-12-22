@@ -236,10 +236,16 @@ function raceRibbonHtml(upcomingRace) {
 
 // Hero race di paling atas /hub/grind - countdown besar + judul race (catatan race sengaja nggak ditampilin; dulu kalimat sesudah judul di
 // race_name). Ganti ribbon kecil yang dulu nempel di kartu Today halaman ini.
+// Belum ada race ke depan -> 1 baris tipis "No active quest" + tombol Register Race (buka
+// raceModalHtml). Ada race -> race hero + tombol edit kecil.
 function raceHeroHtml(upcomingRace) {
-  if (!upcomingRace) return "";
-  const diff = daysUntil(upcomingRace.plan_date);
-  if (diff < 0) return "";
+  const diff = upcomingRace ? daysUntil(upcomingRace.plan_date) : -1;
+  if (diff < 0) {
+    return `<div class="race-quest-empty">
+      <span class="race-quest-empty-label">[ No active quest ]</span>
+      <button type="button" class="race-quest-btn" data-race-open="new">${svgIconLabel("plus", "Register Race", { size: 13 })}</button>
+    </div>`;
+  }
   const title = raceShortTitle(upcomingRace.race_name);
   const phase = upcomingRace.phase ? ` · Week ${upcomingRace.week_num || "?"} ${upcomingRace.phase}` : "";
   const count =
@@ -251,7 +257,82 @@ function raceHeroHtml(upcomingRace) {
       <div class="race-hero-title">${escapeHtml(title)}</div>
     </div>
     <div class="race-hero-count">${count}</div>
+    <button type="button" class="race-hero-edit" data-race-open="edit" aria-label="Edit race">${svgIcon("edit", { size: 14 })}</button>
   </div>`;
+}
+
+const RACE_DISTANCE_CHIPS = [
+  { label: "5K", km: 5 },
+  { label: "10K", km: 10 },
+  { label: "21K", km: 21.1 },
+  { label: "42K", km: 42.2 },
+];
+
+// Satu dialog buat register (new) & edit race - mode diset raceModalScript dari tombol
+// [data-race-open]. Data race yang lagi aktif ditaruh di data-* buat prefill mode edit.
+function raceModalHtml(upcomingRace, todayKey) {
+  const r = upcomingRace && daysUntil(upcomingRace.plan_date) >= 0 ? upcomingRace : null;
+  const data = r
+    ? ` data-id="${escapeHtml(String(r.id))}" data-name="${escapeHtml(r.race_name || "")}" data-date="${escapeHtml(r.plan_date)}" data-km="${escapeHtml(r.target_distance_km != null ? String(r.target_distance_km) : "")}" data-notes="${escapeHtml(r.instructions || "")}"`
+    : "";
+  const chips = RACE_DISTANCE_CHIPS.map(
+    (c) => `<button type="button" class="btn-secondary btn-sm" data-race-km="${c.km}">${c.label}</button>`
+  ).join("");
+  return `<dialog class="modal-dialog glass-card" id="race-modal"${data}>
+    <div class="modal-dialog-body">
+      <div class="modal-dialog-header">
+        <h3>${svgIcon("trophy", { size: 16 })}<span id="race-modal-title">Register Race</span></h3>
+        <button type="button" class="modal-close-btn" data-close-dialog aria-label="Close">${svgIcon("close", { size: 16 })}</button>
+      </div>
+      <form method="POST" action="/hub/grind/race" id="race-form">
+        <label>Race name</label>
+        <input type="text" name="race_name" id="race-name" maxlength="120" placeholder="e.g. Jakarta Marathon 2027" required>
+        <label>Date</label>
+        <input type="date" name="plan_date" id="race-date" min="${todayKey}" required>
+        <label>Distance (km)</label>
+        <div class="button-row" style="margin-bottom:8px;">${chips}</div>
+        <input type="number" step="0.01" min="0" name="target_distance_km" id="race-km" placeholder="or enter manually">
+        <label>Target / notes (optional)</label>
+        <textarea name="instructions" id="race-notes" rows="2" placeholder="e.g. sub 2:00, start 05:00"></textarea>
+        <button type="submit" id="race-submit">Register</button>
+      </form>
+      <form method="POST" action="" id="race-delete-form" hidden onsubmit="return confirm('Delete this race?')">
+        <button type="submit" class="link-btn race-delete-btn">${svgIconLabel("trash", "Delete race", { size: 13 })}</button>
+      </form>
+    </div>
+  </dialog>`;
+}
+
+function raceModalScript() {
+  return `<script>
+    (function () {
+      var modal = document.getElementById("race-modal");
+      if (!modal) return;
+      var f = document.getElementById("race-form");
+      var del = document.getElementById("race-delete-form");
+      function set(id, v) { document.getElementById(id).value = v || ""; }
+      document.querySelectorAll("[data-race-open]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var edit = btn.getAttribute("data-race-open") === "edit" && modal.dataset.id;
+          document.getElementById("race-modal-title").textContent = edit ? "Edit Race" : "Register Race";
+          document.getElementById("race-submit").textContent = edit ? "Save" : "Register";
+          f.action = edit ? "/hub/grind/race/" + modal.dataset.id + "/update" : "/hub/grind/race";
+          set("race-name", edit ? modal.dataset.name : "");
+          set("race-date", edit ? modal.dataset.date : "");
+          set("race-km", edit ? modal.dataset.km : "");
+          set("race-notes", edit ? modal.dataset.notes : "");
+          del.hidden = !edit;
+          if (edit) del.action = "/hub/grind/race/" + modal.dataset.id + "/delete";
+          modal.showModal();
+        });
+      });
+      modal.querySelectorAll("[data-race-km]").forEach(function (c) {
+        c.addEventListener("click", function () { set("race-km", c.getAttribute("data-race-km")); });
+      });
+      modal.querySelector("[data-close-dialog]").addEventListener("click", function () { modal.close(); });
+      modal.addEventListener("click", function (e) { if (e.target === modal) modal.close(); });
+    })();
+  </script>`;
 }
 
 // Info ringkas race buat banner countdown di /hub (lihat hub/dashboard.js raceBannerHtml) -
@@ -558,6 +639,27 @@ const GRIND_PAGE_CSS = `
   .race-hero-count { text-align: right; }
   .race-hero-count b { display: block; font-size: 38px; line-height: 1; color: var(--fa); font-variant-numeric: tabular-nums; }
   .race-hero-count span { font-size: 11.5px; color: var(--text-dim); }
+  .race-hero-edit {
+    position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; padding: 0; display: grid; place-items: center;
+    background: transparent; border: 1px solid var(--border); border-radius: 3px; color: var(--text-dim); cursor: pointer; z-index: 1;
+  }
+  .race-hero-edit:hover { color: var(--fa); border-color: var(--fa); }
+  .race-hero-edit .svg-icon { margin: 0; }
+  .race-hero .race-hero-count { padding-right: 26px; }
+  .race-quest-empty {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; margin-bottom: 4px;
+    border: 1px dashed color-mix(in srgb, var(--c-race) 45%, transparent); border-radius: 4px;
+    background: color-mix(in srgb, var(--c-race) 5%, transparent);
+  }
+  .race-quest-empty-label { font-family: var(--sys-mono, monospace); font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--text-dim); }
+  .race-quest-btn {
+    width: auto; margin: 0; padding: 5px 10px; font-size: 11.5px; font-weight: 700; cursor: pointer; border-radius: 3px;
+    background: color-mix(in srgb, var(--c-race) 12%, transparent); color: var(--c-race);
+    border: 1px solid color-mix(in srgb, var(--c-race) 55%, transparent);
+    font-family: var(--sys-mono, inherit); letter-spacing: .06em; text-transform: uppercase;
+  }
+  .race-quest-btn:hover { background: color-mix(in srgb, var(--c-race) 22%, transparent); box-shadow: 0 0 10px color-mix(in srgb, var(--c-race) 40%, transparent); }
+  .race-delete-btn { display: block; width: auto !important; margin: 12px auto 0 !important; padding: 4px !important; background: none !important; border: 0 !important; box-shadow: none !important; color: var(--danger) !important; }
   @media (max-width: 520px) {
     .race-hero { grid-template-columns: auto 1fr; }
     .race-hero-count { grid-column: 2; text-align: left; display: flex; align-items: baseline; gap: 6px; }
@@ -614,8 +716,6 @@ const GRIND_PAGE_CSS = `
   .quick-log-label { white-space: nowrap; }
   /* Form log sport cuma muncul kalau dibuka dari tile (atau ?form=/?complete=) - nggak ada lagi
      4 kartu "Log Run/Badminton/..." yang selalu nongol di bawah tile. */
-  .forms > details.form-card:not([open]) { display: none; }
-  .forms { margin-top: 10px !important; }
 
   /* This Week */
   .week-top { display: flex; align-items: center; gap: 16px; }
@@ -725,9 +825,17 @@ function sessionDateFieldHtml(prefill, todayKey) {
       <input type="date" name="session_date" value="${escapeHtml(prefill?.sessionDate || todayKey)}" max="${todayKey}" required>`;
 }
 
-function sportFormSummaryHtml(iconSvg, label) {
-  return `<summary class="sport-form-summary"><span class="sport-form-summary-icon">${svgIcon(iconSvg, { size: 18 })}</span>Log ${label}</summary>`;
+// Form log sport = <dialog> (bukan <details> yang nge-expand ke bawah). data-autoopen kalau
+// dibuka dari ?form= / ?complete= - dibuka showModal() di quickAddScript.
+function sportDialogOpenHtml(key, iconSvg, label, open) {
+  return `<dialog class="modal-dialog glass-card sport-log-modal" id="form-${key}"${open ? ` data-autoopen="1"` : ""}>
+    <div class="modal-dialog-body">
+      <div class="modal-dialog-header">
+        <h3>${svgIcon(iconSvg, { size: 16 })}<span>Log ${label}</span></h3>
+        <button type="button" class="modal-close-btn" data-close-dialog aria-label="Close">${svgIcon("close", { size: 16 })}</button>
+      </div>`;
 }
+const SPORT_DIALOG_CLOSE = `</div></dialog>`;
 
 // Dipakai Run & Swim - sama-sama jarak + durasi + pace (hybrid auto-calc/manual, lihat
 // pacecalcScript). key = prefix id DOM ("run"/"swim"), dipakai jamak biar skrip bisa wire
@@ -742,8 +850,7 @@ function distanceSportFormHtml({ key, iconSvg, label, action, subtypes, open, pr
       : ""
     : (prefill?.distanceKm ?? "");
 
-  return `<details class="form-card" id="form-${key}" ${open ? "open" : ""}>
-    ${sportFormSummaryHtml(iconSvg, label)}
+  return `${sportDialogOpenHtml(key, iconSvg, label, open)}
     <form method="POST" action="${action}">
       ${hiddenPlanId(prefill)}
       ${sessionDateFieldHtml(prefill, todayKey)}
@@ -761,7 +868,7 @@ function distanceSportFormHtml({ key, iconSvg, label, action, subtypes, open, pr
       <textarea name="notes" rows="2"></textarea>
       <button type="submit">Save</button>
     </form>
-  </details>`;
+  ${SPORT_DIALOG_CLOSE}`;
 }
 
 function runFormHtml({ open, prefill, defaultTime, todayKey }) {
@@ -780,8 +887,7 @@ function swimFormHtml({ open, prefill, defaultTime, todayKey }) {
 
 // Dipakai Badminton & Tennis - sama-sama durasi + quick-chips 60/90/120 menit.
 function durationSportFormHtml({ key, iconSvg, label, action, subtypes, open, prefill, defaultTime, todayKey }) {
-  return `<details class="form-card" id="form-${key}" ${open ? "open" : ""}>
-    ${sportFormSummaryHtml(iconSvg, label)}
+  return `${sportDialogOpenHtml(key, iconSvg, label, open)}
     <form method="POST" action="${action}">
       ${hiddenPlanId(prefill)}
       ${sessionDateFieldHtml(prefill, todayKey)}
@@ -801,7 +907,7 @@ function durationSportFormHtml({ key, iconSvg, label, action, subtypes, open, pr
       <textarea name="notes" rows="2"></textarea>
       <button type="submit">Save</button>
     </form>
-  </details>`;
+  ${SPORT_DIALOG_CLOSE}`;
 }
 
 function badmintonFormHtml({ open, prefill, defaultTime, todayKey }) {
@@ -877,7 +983,7 @@ function todayPlanAndLoggerHtml({ todayPlan, otherTodayPlans = [], todaySessions
         </div>`;
       } else if (todayPlan.virtual && todayPlan.session_type === "BADMINTON") {
         body += `<div class="button-row" style="margin-top:10px;">
-          <a class="btn-primary btn-sm flex-3" href="#form-badminton" onclick="document.getElementById('form-badminton').open=true;event.preventDefault();document.getElementById('form-badminton').scrollIntoView({behavior:'smooth'});">${svgIconLabel("racket", "Log Badminton", { size: 14 })}</a>
+          <a class="btn-primary btn-sm flex-3" href="#form-badminton" onclick="event.preventDefault();document.getElementById('form-badminton').showModal();">${svgIconLabel("racket", "Log Badminton", { size: 14 })}</a>
         </div>
         <div class="button-row" style="margin-top:6px;">
           <form method="POST" action="/hub/grind/plan/badminton/move-to-tomorrow" class="flex-3" style="margin:0;">
@@ -918,7 +1024,7 @@ function todayPlanAndLoggerHtml({ todayPlan, otherTodayPlans = [], todaySessions
     : "";
 
   const prefillFor = (key) => (openForm === key ? prefill : null);
-  const formsHtml = `<div class="forms" style="margin-top:12px;">
+  const formsHtml = `<div class="sport-log-dialogs">
     ${runFormHtml({ open: openForm === "run", prefill: prefillFor("run"), defaultTime, todayKey })}
     ${badmintonFormHtml({ open: openForm === "badminton", prefill: prefillFor("badminton"), defaultTime, todayKey })}
     ${swimFormHtml({ open: openForm === "swim", prefill: prefillFor("swim"), defaultTime, todayKey })}
@@ -931,21 +1037,20 @@ function todayPlanAndLoggerHtml({ todayPlan, otherTodayPlans = [], todaySessions
   ${quickAddTilesGrindPage()}${formsHtml}`;
 }
 
-// Klik tile Run/Badminton/Gym -> buka <details class="form-card"> yang sesuai persis di bawah
-// tile-nya (nggak navigate/reload) & tutup form lain yang lagi kebuka, biar cuma 1 form aktif
-// dalam satu waktu kayak accordion.
+// Klik tile Run/Swim/Badminton/Tennis -> buka <dialog> form-nya (showModal, nggak navigate/reload).
+// Dialog dengan data-autoopen (?form= / ?complete=) langsung kebuka pas load.
 function quickAddScript() {
   return `<script>
     document.querySelectorAll('.quick-log-tile[data-target]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        document.querySelectorAll('.form-card[id^="form-"]').forEach(function (d) {
-          if (d.id !== btn.dataset.target) d.open = false;
-        });
         var target = document.getElementById(btn.dataset.target);
-        if (!target) return;
-        target.open = true;
-        target.scrollIntoView({ behavior: "smooth", block: "start" });
+        if (target && !target.open) target.showModal();
       });
+    });
+    document.querySelectorAll('dialog.sport-log-modal').forEach(function (d) {
+      d.querySelector('[data-close-dialog]').addEventListener('click', function () { d.close(); });
+      d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
+      if (d.dataset.autoopen) d.showModal();
     });
   </script>`;
 }
@@ -1494,7 +1599,7 @@ function scheduleViewerHtml({ weekPlans, nextWeekPlans, weekStart, weekEnd, next
   const nextWeek = scheduleWeekCardsHtml(nextWeekPlans, nextWeekStart, nextWeekEnd, todayKey);
 
   // Plan datang dari jadwal default (gym-program.js) - nggak ada tombol Add Plan lagi.
-  return `<h2>Schedule</h2>
+  return `<div class="section-header"><h2>Schedule</h2><button type="button" class="race-quest-btn" data-race-open="new">${svgIconLabel("plus", "Race", { size: 13 })}</button></div>
   <div class="card glass-card schedule-list">${thisWeek}</div>
   <details class="schedule-next-week">
     <summary>Next Week (${nextWeekPlans.length})</summary>
@@ -2032,10 +2137,11 @@ ${faviconLink("grind")}
 
     ${raceHeroHtml(upcomingRace)}
 
+    ${grindLevelCardHtml(leveling)}
+
     <div class="grind-layout">
       <div class="grind-col">
         ${todayPlanAndLoggerHtml({ todayPlan, otherTodayPlans, todaySessions, upNextPlan: findUpNextPlan(weekPlans, todayPlan, otherTodayPlans, todayKey), openForm, prefill, defaultTime, todayKey })}
-        ${grindLevelCardHtml(leveling)}
         ${weeklyProgressHtml({ weekPlans, weekSessions, weekTargetKm, weekStart, weekEnd, todayKey })}
         ${scheduleViewerHtml({ weekPlans, nextWeekPlans, weekStart, weekEnd, nextWeekStart, nextWeekEnd, todayKey })}
       </div>
@@ -2056,6 +2162,8 @@ ${faviconLink("grind")}
   </div>
   ${bottomNavHtml("/hub/grind")}
   ${gymDoneModalHtml(todayKey)}
+  ${raceModalHtml(upcomingRace, todayKey)}
+  ${raceModalScript()}
   ${pacecalcScript()}
   ${quickAddScript()}
   ${gymDoneModalScript()}

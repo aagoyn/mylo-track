@@ -247,267 +247,278 @@ const CALORIE_PAGE_CSS = `
   }
 `;
 
-// Tema "Trading Card Game" - cuma kulit, skeleton tetap. Tiap panel = kartu dengan frame ganda,
-// kartu hero = kartu holo (border foil), stat = kotak ATK/DEF, macro = elemen bergem warna.
-// Light = kartu krem di atas meja linen. Dark = kartu foil plum di atas karpet card-back.
-// Di-load cuma di /dashboard/calorie.
-const CALORIE_TCG_CSS = `
+// Tema "Monster Tamer" - cuma kulit, skeleton tetap. Kartu hero = kandang pet yang perutnya
+// terisi sesuai kalori & ekspresinya ikut mood. Macro = stat monster (ATK/SPD/DEF/SWT).
+// Gaya stiker kartun: outline tebal + bayangan keras. Light = kamar pastel berpolkadot,
+// dark = kamar malam berbintang. Di-load cuma di /dashboard/calorie.
+const CALORIE_PET_CSS = `
   :root {
-    --tc-bg: #ebe2cf; --tc-card: #fbf6ea; --tc-card-2: #f3ead7;
-    --tc-ink: #2b2130; --tc-dim: #76695e; --tc-line: #dccdb0; --tc-track: #e7dbc3;
-    --tc-frame: #7a2e3a; --tc-gold: #b0802a; --tc-gold-2: #d4a443; --tc-on: #fff8ea;
-    --tc-green: #3f7d4e; --tc-red: #b3352f; --tc-pat: rgba(122, 46, 58, .06);
-    --tc-shadow: 0 2px 0 rgba(122, 46, 58, .10), 0 10px 22px rgba(70, 45, 30, .12);
-    --tc-holo: linear-gradient(135deg, #d4a443, #e98a9a 25%, #8fb8e8 50%, #9ed6a8 75%, #d4a443);
-    --fx-serif: "Alegreya", Georgia, serif;
-    --fx-sc: "Alegreya SC", "Alegreya", Georgia, serif;
-    --fx-body: "Alegreya Sans", system-ui, sans-serif;
+    --pt-bg: #fff1e3; --pt-card: #ffffff; --pt-card-2: #fff6ec;
+    --pt-ink: #3a2d4d; --pt-dim: #7e6f8f; --pt-line: #3a2d4d; --pt-soft: #eadfd3; --pt-track: #f1e6da;
+    --pt-pink: #ff7fa8; --pt-pink-2: #ff5c91; --pt-lime: #7fd650; --pt-sky: #5fb8ff; --pt-sun: #ffc93d; --pt-lilac: #b28cff;
+    --pt-red: #f0524f; --pt-on: #ffffff; --pt-dot: rgba(255, 127, 168, .16);
+    --pt-pop: 0 4px 0 var(--pt-line);
+    --pt-body: #ffb3cd; --pt-body-2: #ff8fb6;
+    --fx-round: "Fredoka", "Nunito", system-ui, sans-serif;
+    --fx-body: "Nunito", system-ui, sans-serif;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
-      --tc-bg: #17131f; --tc-card: #221c2d; --tc-card-2: #2b2438;
-      --tc-ink: #efe6f5; --tc-dim: #a89cb6; --tc-line: #3b3149; --tc-track: #342b43;
-      --tc-frame: #c25a6d; --tc-gold: #e2b65a; --tc-gold-2: #f3cd78; --tc-on: #1b1524;
-      --tc-green: #74c98b; --tc-red: #ef6b5e; --tc-pat: rgba(226, 182, 90, .045);
-      --tc-shadow: 0 2px 0 rgba(0, 0, 0, .25), 0 12px 26px rgba(0, 0, 0, .35);
-      --tc-holo: linear-gradient(135deg, #e2b65a, #f08aa6 25%, #7fb2f0 50%, #8fe0b0 75%, #e2b65a);
+      --pt-bg: #211a33; --pt-card: #2e2645; --pt-card-2: #382f52;
+      --pt-ink: #f6efff; --pt-dim: #b5a9cc; --pt-line: #0f0a1c; --pt-soft: #463c63; --pt-track: #1d1730;
+      --pt-pink: #ff8fb6; --pt-pink-2: #ff6fa0; --pt-lime: #94e66a; --pt-sky: #73c3ff; --pt-sun: #ffd25e; --pt-lilac: #c3a2ff;
+      --pt-red: #ff6a64; --pt-on: #1a1329; --pt-dot: rgba(255, 240, 200, .5);
+      --pt-body: #ff9fc2; --pt-body-2: #f57aa8;
     }
   }
   :root[data-theme="dark"] {
-    --tc-bg: #17131f; --tc-card: #221c2d; --tc-card-2: #2b2438;
-    --tc-ink: #efe6f5; --tc-dim: #a89cb6; --tc-line: #3b3149; --tc-track: #342b43;
-    --tc-frame: #c25a6d; --tc-gold: #e2b65a; --tc-gold-2: #f3cd78; --tc-on: #1b1524;
-    --tc-green: #74c98b; --tc-red: #ef6b5e; --tc-pat: rgba(226, 182, 90, .045);
-    --tc-shadow: 0 2px 0 rgba(0, 0, 0, .25), 0 12px 26px rgba(0, 0, 0, .35);
-    --tc-holo: linear-gradient(135deg, #e2b65a, #f08aa6 25%, #7fb2f0 50%, #8fe0b0 75%, #e2b65a);
+    --pt-bg: #211a33; --pt-card: #2e2645; --pt-card-2: #382f52;
+    --pt-ink: #f6efff; --pt-dim: #b5a9cc; --pt-line: #0f0a1c; --pt-soft: #463c63; --pt-track: #1d1730;
+    --pt-pink: #ff8fb6; --pt-pink-2: #ff6fa0; --pt-lime: #94e66a; --pt-sky: #73c3ff; --pt-sun: #ffd25e; --pt-lilac: #c3a2ff;
+    --pt-red: #ff6a64; --pt-on: #1a1329; --pt-dot: rgba(255, 240, 200, .5);
+    --pt-body: #ff9fc2; --pt-body-2: #f57aa8;
   }
   /* Di-scope ke body biar menang dari blok dark DASHBOARD_CSS */
   body {
-    --bg: var(--tc-bg); --surface: var(--tc-card); --surface-hover: var(--tc-card-2);
-    --text: var(--tc-ink); --text-muted: var(--tc-dim); --text-dim: var(--tc-dim);
-    --border: var(--tc-line); --border-hover: var(--tc-gold);
-    --accent: var(--tc-frame); --accent-hover: var(--tc-gold); --c-cal: var(--tc-frame);
-    --success: var(--tc-green); --warning: var(--tc-gold); --danger: var(--tc-red);
-    --hub-track: var(--tc-track); --hub-tint: 14%; --hub-glow: 0;
-    --glass-bg: var(--tc-card); --glass-border: var(--tc-line);
-    --glass-list-bg: var(--tc-card); --glass-list-border: var(--tc-line);
-    --glass-shadow: var(--tc-shadow);
-    --fab-gradient: var(--tc-frame);
-    /* motif belakang kartu: anyaman diamond tipis */
+    --bg: var(--pt-bg); --surface: var(--pt-card); --surface-hover: var(--pt-card-2);
+    --text: var(--pt-ink); --text-muted: var(--pt-dim); --text-dim: var(--pt-dim);
+    --border: var(--pt-soft); --border-hover: var(--pt-pink);
+    --accent: var(--pt-pink-2); --accent-hover: var(--pt-pink); --c-cal: var(--pt-pink-2);
+    --success: var(--pt-lime); --warning: var(--pt-sun); --danger: var(--pt-red);
+    --m-protein: var(--pt-red); --m-carbs: var(--pt-sky); --m-fat: var(--pt-sun); --m-sugar: var(--pt-lilac);
+    --hub-track: var(--pt-track); --hub-tint: 18%; --hub-glow: 0;
+    --glass-bg: var(--pt-card); --glass-border: var(--pt-line);
+    --glass-list-bg: var(--pt-card); --glass-list-border: var(--pt-line);
+    --glass-shadow: var(--pt-pop);
+    --fab-gradient: var(--pt-pink-2);
+    /* polkadot (light) / bintang (dark) */
     --gradient-mesh:
-      repeating-linear-gradient(45deg, var(--tc-pat) 0 1px, transparent 1px 22px),
-      repeating-linear-gradient(-45deg, var(--tc-pat) 0 1px, transparent 1px 22px);
+      radial-gradient(var(--pt-dot) 2px, transparent 2.5px) 0 0 / 28px 28px,
+      radial-gradient(var(--pt-dot) 1.5px, transparent 2px) 14px 14px / 28px 28px;
     font-family: var(--fx-body);
+  }
+  :root[data-theme="dark"] body { --gradient-mesh: radial-gradient(var(--pt-dot) 1px, transparent 1.5px) 0 0 / 46px 46px, radial-gradient(rgba(255,255,255,.25) 1px, transparent 1.5px) 23px 31px / 61px 61px; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) body { --gradient-mesh: radial-gradient(var(--pt-dot) 1px, transparent 1.5px) 0 0 / 46px 46px, radial-gradient(rgba(255,255,255,.25) 1px, transparent 1.5px) 23px 31px / 61px 61px; }
   }
 
   /* Header */
-  header h1 { font-family: var(--fx-serif); font-weight: 800; font-size: 26px; letter-spacing: .01em; }
+  header h1 { font-family: var(--fx-round); font-weight: 700; font-size: 27px; letter-spacing: 0; }
   .header-icon-badge {
-    border-radius: 50% !important; background: var(--tc-frame); color: var(--tc-on);
-    box-shadow: 0 0 0 2px var(--tc-gold), 0 0 0 4px var(--tc-card);
+    border-radius: 14px !important; background: var(--pt-pink); color: #fff;
+    border: 2.5px solid var(--pt-line); box-shadow: 0 3px 0 var(--pt-line);
   }
-  h2 { font-family: var(--fx-sc); font-weight: 700; font-size: 17px; letter-spacing: .03em; text-transform: none; color: var(--tc-ink); }
-  h2 .svg-icon { color: var(--tc-gold); }
+  h2 {
+    display: inline-flex; align-items: center; gap: 7px; width: fit-content;
+    font-family: var(--fx-round); font-weight: 600; font-size: 16px; letter-spacing: 0; text-transform: none;
+    color: var(--pt-ink); background: var(--pt-card); padding: 5px 14px 5px 6px;
+    border: 2.5px solid var(--pt-line); border-radius: 999px; box-shadow: 0 3px 0 var(--pt-line);
+  }
+  h2 .svg-icon {
+    color: #fff !important; background: var(--pt-pink-2); border-radius: 50%;
+    padding: 4px; width: 24px !important; height: 24px !important; box-sizing: border-box;
+  }
 
-  /* Toggle tema = koin flip: SUN / MOON */
+  /* Toggle = pil Day / Night */
   .theme-toggle-track {
-    width: 76px; height: 30px; border-radius: 999px; box-sizing: border-box; flex-shrink: 0;
-    background: var(--tc-card); border: 2px solid var(--tc-gold);
+    width: 78px; height: 32px; border-radius: 999px; box-sizing: border-box; flex-shrink: 0;
+    background: #ffe7a3; border: 2.5px solid var(--pt-line); box-shadow: 0 3px 0 var(--pt-line);
   }
   .theme-toggle-track::before {
-    content: "Sun"; position: absolute; right: 11px; top: 50%; transform: translateY(-50%);
-    font: 700 12px/1 var(--fx-sc); letter-spacing: .04em; color: var(--tc-dim); white-space: nowrap;
+    content: "Day"; position: absolute; right: 11px; top: 50%; transform: translateY(-50%);
+    font: 700 12px/1 var(--fx-round); color: #7a5a10; white-space: nowrap;
   }
   .theme-toggle-thumb {
-    top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; font-size: 0;
-    background: radial-gradient(circle at 35% 35%, var(--tc-gold-2), var(--tc-gold));
-    box-shadow: 0 1px 2px rgba(0, 0, 0, .25);
+    top: 2px; left: 3px; width: 23px; height: 23px; border-radius: 50%; font-size: 0;
+    background: var(--pt-sun); border: 2px solid var(--pt-line); box-sizing: border-box;
   }
-  :root[data-theme="dark"] .theme-toggle-track { background: var(--tc-card); }
-  :root[data-theme="dark"] .theme-toggle-track::before { content: "Moon"; left: 9px; right: auto; color: var(--tc-gold); }
-  :root[data-theme="dark"] .theme-toggle-thumb { transform: translateX(46px); background: radial-gradient(circle at 35% 35%, #f3e9ff, #b9a6d6); }
+  :root[data-theme="dark"] .theme-toggle-track { background: #3d3363; }
+  :root[data-theme="dark"] .theme-toggle-track::before { content: "Night"; left: 9px; right: auto; color: #e3d8ff; }
+  :root[data-theme="dark"] .theme-toggle-thumb { transform: translateX(45px); background: #efe6ff; }
 
-  /* Kartu = frame ganda: garis frame luar + garis emas di dalam */
+  /* Kartu = stiker: outline tebal + bayangan keras */
   .glass-card, .card, .cal-group-card {
-    border-radius: 14px !important;
+    border-radius: 22px !important;
     backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
   }
-  .glass-card:not(.bottom-nav), .card:not(.bottom-nav) {
-    background: var(--tc-card) !important; border: 2px solid var(--tc-frame) !important;
-    box-shadow: inset 0 0 0 4px var(--tc-card), inset 0 0 0 5px var(--tc-gold), var(--tc-shadow);
-  }
-  /* Kartu hero = kartu holo: border foil pelangi */
-  .cal-hero.glass-card {
-    border: 3px solid transparent !important;
-    background: linear-gradient(var(--tc-card), var(--tc-card)) padding-box, var(--tc-holo) border-box !important;
-    box-shadow: inset 0 0 0 4px var(--tc-card), inset 0 0 0 5px color-mix(in srgb, var(--tc-gold) 70%, transparent), var(--tc-shadow);
+  .glass-card:not(.bottom-nav), .card:not(.bottom-nav), .cal-group-card {
+    background: var(--pt-card) !important; border: 2.5px solid var(--pt-line) !important;
+    box-shadow: 0 5px 0 var(--pt-line) !important;
   }
   .hub-card::before, .hub-card::after { display: none; }
 
-  /* Angka = angka stat kartu */
-  .cal-hero-value, .cal-left-value, .wt-now, .cal-card-head b, .cal-stat b {
-    font-family: var(--fx-serif); font-weight: 800; letter-spacing: 0;
+  /* Angka bulat */
+  .cal-hero-value, .cal-left-value, .wt-now, .cal-card-head b, .cal-stat b, .cal-date-title {
+    font-family: var(--fx-round); font-weight: 700; letter-spacing: 0;
   }
-  .cal-hero-label, .cal-left-label { font-family: var(--fx-sc); font-weight: 700; letter-spacing: .03em; }
-  .cal-hero-value { color: var(--tc-ink); }
-  .hub-ico { border-radius: 50%; background: var(--tc-frame) !important; color: var(--tc-on) !important; }
+  .cal-hero-label, .cal-left-label { font-family: var(--fx-round); font-weight: 600; }
+  .cal-hero-value { color: var(--pt-ink); }
+  .hub-ico { border-radius: 10px; background: var(--pt-pink) !important; color: #fff !important; border: 2px solid var(--pt-line); }
 
-  /* Bar = bar HP bulat dengan kilau */
-  .hub-bar { height: 12px; border-radius: 999px; background: var(--tc-track); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .15); }
+  /* Bar = bar HP tebal bergaris permen */
+  .hub-bar {
+    height: 16px; border-radius: 999px; background: var(--pt-track);
+    border: 2.5px solid var(--pt-line); box-sizing: content-box;
+  }
   .hub-bar > span {
     border-radius: 999px;
-    background: linear-gradient(180deg, rgba(255, 255, 255, .35), transparent 55%), var(--fa);
+    background:
+      repeating-linear-gradient(-45deg, rgba(255, 255, 255, .28) 0 6px, transparent 6px 12px),
+      linear-gradient(180deg, rgba(255, 255, 255, .35), transparent 50%), var(--pt-lime);
+    background-size: 17px 17px, auto, auto;
+    animation: pt-stripe 1.2s linear infinite;
   }
-  .cal-macro .hub-bar { height: 9px; }
-  .cal-macro .hub-bar > span { background: linear-gradient(180deg, rgba(255, 255, 255, .35), transparent 55%), var(--m); }
-  /* Macro = elemen: gem bulat warna di depan nama */
-  .cal-macro-name { font-family: var(--fx-sc); font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }
-  .cal-macro-name::before {
-    content: ""; width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
-    background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, .7), var(--m) 55%);
-    box-shadow: 0 0 0 1.5px var(--tc-gold);
+  .hub-bar.is-over > span { background-color: var(--pt-red); background-image: repeating-linear-gradient(-45deg, rgba(255, 255, 255, .28) 0 6px, transparent 6px 12px), linear-gradient(180deg, rgba(255, 255, 255, .35), transparent 50%); }
+  @keyframes pt-stripe { to { background-position: 17px 0, 0 0, 0 0; } }
+  .cal-macro .hub-bar { height: 10px; border-width: 2px; }
+  .cal-macro .hub-bar > span {
+    background: linear-gradient(180deg, rgba(255, 255, 255, .4), transparent 55%), var(--m); animation: none;
   }
-  /* Stat = kotak ATK / DEF */
-  .cal-stat {
-    background: var(--tc-card-2); border: 1.5px solid var(--tc-gold); border-radius: 10px; text-align: center;
-  }
-  .cal-stat span { font-family: var(--fx-sc); }
 
-  /* Tombol = tombol frame merah dengan list emas */
-  .glass-card form button:not(.btn-secondary):not(.freq-chip):not(.cal-again-btn):not(.cal-delete-btn), .cal-btn, .btn-primary {
-    background: var(--tc-frame) !important; color: var(--tc-on); border-radius: 10px !important; border: none;
-    font-family: var(--fx-sc); font-weight: 700; letter-spacing: .04em;
-    box-shadow: inset 0 0 0 2px var(--tc-frame), inset 0 0 0 3px var(--tc-gold-2), 0 2px 0 rgba(0, 0, 0, .2);
+  /* Macro = stat monster */
+  .cal-macro-name { font-family: var(--fx-round); font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+  .cal-macro-name::before {
+    width: auto; height: auto; font: 700 9.5px/1 var(--fx-round); letter-spacing: .04em; padding: 3px 5px; border-radius: 6px;
+    background: var(--m); color: #fff; border: 1.5px solid var(--pt-line);
   }
-  .glass-card form button:not(.btn-secondary):not(.freq-chip):not(.cal-again-btn):not(.cal-delete-btn):hover, .cal-btn:hover { filter: brightness(1.08); }
-  .glass-card form button:not(.btn-secondary):disabled, .cal-btn:disabled { background: var(--tc-track) !important; color: var(--tc-dim); box-shadow: none; }
-  .freq-chip, .cal-again-btn { background: var(--tc-card-2); border-color: var(--tc-line); border-radius: 999px; }
-  .freq-chip:hover, .cal-again-btn:hover { border-color: var(--tc-gold); color: var(--tc-ink); }
+  .cal-macro:nth-child(1) .cal-macro-name::before { content: "ATK"; }
+  .cal-macro:nth-child(2) .cal-macro-name::before { content: "SPD"; }
+  .cal-macro:nth-child(3) .cal-macro-name::before { content: "DEF"; }
+  .cal-macro:nth-child(4) .cal-macro-name::before { content: "SWT"; }
+
+  /* Stat = gelembung warna-warni */
+  .cal-stat { border: 2.5px solid var(--pt-line); border-radius: 16px; box-shadow: 0 3px 0 var(--pt-line); text-align: center; }
+  .cal-stat:nth-child(1) { background: color-mix(in srgb, var(--pt-sky) 22%, var(--pt-card)); }
+  .cal-stat:nth-child(2) { background: color-mix(in srgb, var(--pt-sun) 26%, var(--pt-card)); }
+  .cal-stat:nth-child(3) { background: color-mix(in srgb, var(--pt-lime) 24%, var(--pt-card)); }
+  .cal-stat span { font-family: var(--fx-round); font-weight: 500; }
+
+  /* Tombol = tombol permen yang bisa "ditekan" */
+  .glass-card form button:not(.btn-secondary):not(.freq-chip):not(.cal-again-btn):not(.cal-delete-btn), .cal-btn, .btn-primary {
+    background: var(--pt-pink-2) !important; color: #fff; border-radius: 999px !important;
+    border: 2.5px solid var(--pt-line) !important; box-shadow: 0 4px 0 var(--pt-line);
+    font-family: var(--fx-round); font-weight: 600; letter-spacing: .01em;
+    transition: transform .08s ease, box-shadow .08s ease;
+  }
+  .glass-card form button:not(.btn-secondary):not(.freq-chip):not(.cal-again-btn):not(.cal-delete-btn):active, .cal-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--pt-line); }
+  .glass-card form button:not(.btn-secondary):disabled, .cal-btn:disabled { background: var(--pt-track) !important; color: var(--pt-dim); box-shadow: none; }
+  .freq-chip, .cal-again-btn { background: var(--pt-card-2); border: 2px solid var(--pt-line); border-radius: 999px; }
+  .freq-chip:hover, .cal-again-btn:hover { background: color-mix(in srgb, var(--pt-pink) 20%, var(--pt-card)); color: var(--pt-ink); }
 
   /* Input */
   .glass-card form input[type="text"], .glass-card form input[type="number"], .glass-card form input[type="date"],
   .cal-food-textarea, .cal-field, .cal-date-input, .cal-date-btn {
-    background: var(--tc-card-2); border-color: var(--tc-line); border-radius: 10px;
+    background: var(--pt-card-2); border: 2px solid var(--pt-soft); border-radius: 14px;
   }
-  .cal-date-title { font-family: var(--fx-serif); font-weight: 800; font-size: 19px; }
+  .cal-food-textarea:focus, .cal-field:focus-within { border-color: var(--pt-pink-2); }
 
   /* Segmented tabs */
-  .segmented-tabs { background: var(--tc-card-2); border: 1.5px solid var(--tc-gold); border-radius: 999px; padding: 3px; }
-  .segmented-tab { border-radius: 999px; font-family: var(--fx-sc); font-weight: 700; letter-spacing: .03em; }
-  .segmented-tab.active { background: var(--tc-frame); color: var(--tc-on); }
+  .segmented-tabs { background: var(--pt-track); border: 2.5px solid var(--pt-line); border-radius: 999px; padding: 3px; }
+  .segmented-tab { border-radius: 999px; font-family: var(--fx-round); font-weight: 600; }
+  .segmented-tab.active { background: var(--pt-sun); color: #3a2d4d; box-shadow: inset 0 0 0 2px var(--pt-line); }
 
-  /* Log harian = kartu per meal, strip emas di atas */
-  .cal-group-head { font-family: var(--fx-sc); font-weight: 700; color: var(--tc-frame); letter-spacing: .04em; }
-  .cal-group-card {
-    background: var(--tc-card); border: 2px solid var(--tc-frame); border-top: 5px solid var(--tc-gold);
-    box-shadow: inset 0 0 0 3px var(--tc-card), inset 0 0 0 4px color-mix(in srgb, var(--tc-gold) 60%, transparent), var(--tc-shadow);
+  /* Log harian = mangkuk makanan, kcal jadi pelet */
+  .cal-group-head { font-family: var(--fx-round); font-weight: 600; color: var(--pt-pink-2); letter-spacing: 0; text-transform: none; }
+  .cal-log + .cal-log { border-top: 2px dashed var(--pt-soft); }
+  .cal-log-time {
+    font-family: var(--fx-round); font-weight: 600; color: var(--pt-ink);
+    background: var(--pt-card-2); border: 2px solid var(--pt-soft); border-radius: 10px; padding: 2px 6px;
   }
-  .cal-log + .cal-log { border-top: 1px solid var(--tc-line); }
-  .cal-log-time { font-family: var(--fx-sc); font-weight: 700; color: var(--tc-gold); }
-  .cal-log-kcal { font-family: var(--fx-serif); font-weight: 800; }
-  .cal-mini { height: 5px; border-radius: 999px; background: var(--tc-track); }
-  .cal-log-body { background: color-mix(in srgb, var(--tc-card-2) 70%, transparent); }
-  .cal-past-note { border-radius: 10px; }
-
-  .wt-delta { font-family: var(--fx-serif); font-weight: 700; }
-  .flash { border-radius: 10px; }
-
-  /* ===== Elemen khas TCG ===== */
-  /* Meja kartu: spotlight di tengah atas */
-  body {
-    --gradient-mesh:
-      radial-gradient(ellipse 80% 45% at 50% 0%, color-mix(in srgb, var(--tc-gold) 16%, transparent), transparent 70%),
-      repeating-linear-gradient(45deg, var(--tc-pat) 0 1px, transparent 1px 22px),
-      repeating-linear-gradient(-45deg, var(--tc-pat) 0 1px, transparent 1px 22px);
-  }
-  /* Judul section = pita banner nama kartu */
-  h2 {
-    display: inline-flex; align-items: center; gap: 6px; width: fit-content;
-    padding: 5px 20px 5px 16px; color: #fff8ea !important;
-    background: linear-gradient(180deg, color-mix(in srgb, var(--tc-frame) 82%, #fff), var(--tc-frame));
-    border-top: 1.5px solid var(--tc-gold-2); border-bottom: 1.5px solid var(--tc-gold-2);
-    clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 50%, 100% 100%, 0 100%, 8px 50%);
-    text-shadow: 0 1px 0 rgba(0, 0, 0, .3);
-  }
-  h2 .svg-icon { color: var(--tc-gold-2) !important; }
-
-  /* Name bar kartu hero + rarity */
-  .tc-namebar {
-    display: flex; justify-content: space-between; align-items: center; gap: 8px;
-    margin: -4px -4px 12px; padding: 6px 12px; border-radius: 8px;
-    background: linear-gradient(180deg, color-mix(in srgb, var(--tc-frame) 80%, #fff), var(--tc-frame));
-    border: 1.5px solid var(--tc-gold-2); color: #fff8ea; position: relative; z-index: 1;
-  }
-  .tc-namebar b { font: 800 16px/1.1 var(--fx-serif); letter-spacing: .01em; text-shadow: 0 1px 0 rgba(0, 0, 0, .3); }
-  .tc-rarity {
-    font: 700 11.5px/1 var(--fx-sc); letter-spacing: .04em; white-space: nowrap;
-    padding: 4px 9px; border-radius: 999px; background: rgba(0, 0, 0, .25); color: #f3cd78;
-  }
-  .tc-r-rare .tc-rarity { background: linear-gradient(90deg, #f3cd78, #fff1c2, #f3cd78); color: #4a2a10; box-shadow: 0 0 10px rgba(243, 205, 120, .6); }
-  .tc-r-cursed .tc-rarity { background: #2a0f14; color: #ff8a7a; box-shadow: 0 0 10px rgba(239, 107, 94, .5); }
-  .tc-r-blank .tc-rarity { color: rgba(255, 248, 234, .7); }
-  .tc-r-cursed.cal-hero.glass-card { background: linear-gradient(var(--tc-card), var(--tc-card)) padding-box, linear-gradient(135deg, #5b1520, #ef6b5e, #2a0f14, #ef6b5e) border-box !important; }
-
-  /* Type line + flavor text di kaki kartu */
-  .tc-typeline {
-    margin-top: 12px; padding-top: 9px; border-top: 1.5px solid color-mix(in srgb, var(--tc-gold) 55%, transparent);
-    display: flex; flex-direction: column; gap: 3px; position: relative; z-index: 1;
-  }
-  .tc-typeline span { font: 700 12px/1.2 var(--fx-sc); color: var(--tc-frame); letter-spacing: .04em; }
-  .tc-typeline i { font: italic 500 13px/1.35 var(--fx-serif); color: var(--tc-dim); }
-
-  /* Kilau holo bergerak di kartu hero */
-  .cal-hero { isolation: isolate; }
-  .cal-hero > * { position: relative; z-index: 1; }
-  .cal-hero.hub-card::after {
-    display: block; content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
-    background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, .22) 45%, rgba(180, 220, 255, .18) 50%, rgba(255, 190, 220, .16) 55%, transparent 65%);
-    background-size: 250% 100%; mix-blend-mode: soft-light;
-    animation: tc-holo 5s ease-in-out infinite;
-  }
-  .tc-r-rare.cal-hero.hub-card::after { mix-blend-mode: overlay; animation-duration: 3.2s; }
-  @keyframes tc-holo { 0% { background-position: 130% 0; } 60%, 100% { background-position: -30% 0; } }
-
-  /* Stat = kotak stat dengan gem ikon di atas */
-  .cal-stat { position: relative; padding-top: 16px; overflow: visible; }
-  .cal-stat::before {
-    position: absolute; top: -10px; left: 50%; transform: translateX(-50%);
-    width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
-    font: 700 11px/1 var(--fx-serif); color: #fff8ea;
-    background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--tc-frame) 55%, #fff), var(--tc-frame) 65%);
-    box-shadow: 0 0 0 1.5px var(--tc-gold-2), 0 2px 4px rgba(0, 0, 0, .25);
-  }
-  .cal-stats { margin-top: 18px; }
-  .cal-stat:nth-child(1)::before { content: "⚔"; }
-  .cal-stat:nth-child(2)::before { content: "◎"; }
-  .cal-stat:nth-child(3)::before { content: "♥"; }
-
-  /* Log = kartu mini: kcal jadi gem cost */
   .cal-log-kcal {
-    padding: 3px 9px; border-radius: 999px; color: #fff8ea !important; white-space: nowrap;
-    background: radial-gradient(circle at 35% 25%, color-mix(in srgb, var(--tc-frame) 60%, #fff), var(--tc-frame) 70%);
-    box-shadow: 0 0 0 1.5px var(--tc-gold-2);
+    font-family: var(--fx-round); font-weight: 700; white-space: nowrap; color: #2c4a14 !important;
+    background: var(--pt-lime); border: 2px solid var(--pt-line); border-radius: 999px; padding: 2px 9px;
   }
-  .cal-log-kcal small { color: inherit; opacity: .8; }
-  .cal-group-head span:first-child::before { content: "◆ "; color: var(--tc-gold); }
+  .cal-log-kcal small { color: inherit; opacity: .75; }
+  .cal-mini { height: 6px; border-radius: 999px; background: var(--pt-track); }
+  .cal-log-body { background: var(--pt-card-2); }
+  .cal-past-note, .flash { border-radius: 14px; }
+  .wt-delta { font-family: var(--fx-round); font-weight: 600; }
 
-  /* Kartu terangkat sedikit saat disentuh */
-  .glass-card:not(.bottom-nav) { transition: transform .18s ease, box-shadow .18s ease; }
-  @media (hover: hover) { .glass-card:not(.bottom-nav):hover { transform: translateY(-2px); } }
+  /* ===== Kandang pet ===== */
+  .pet-stage {
+    display: flex; align-items: center; gap: 14px; margin: -2px -2px 14px; padding: 12px 14px 10px;
+    border-radius: 18px; border: 2.5px solid var(--pt-line);
+    background:
+      linear-gradient(180deg, transparent 68%, color-mix(in srgb, var(--pt-lime) 45%, var(--pt-card)) 68%),
+      linear-gradient(180deg, color-mix(in srgb, var(--pt-sky) 28%, var(--pt-card)), color-mix(in srgb, var(--pt-sky) 10%, var(--pt-card)));
+  }
+  .pet-wrap { position: relative; width: 92px; height: 92px; flex-shrink: 0; }
+  .pet {
+    position: absolute; left: 50%; bottom: 8px; width: 74px; height: 72px; margin-left: -37px;
+    background: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, .55), transparent 40%), var(--pt-body);
+    border: 3px solid #3a2d4d; border-radius: 50% 50% 44% 44% / 58% 58% 42% 42%;
+    transform-origin: 50% 100%; animation: pt-breathe 2.6s ease-in-out infinite;
+    box-sizing: border-box;
+  }
+  .pet-shadow { position: absolute; left: 50%; bottom: 3px; width: 60px; height: 9px; margin-left: -30px; border-radius: 50%; background: rgba(40, 30, 60, .22); }
+  .pet-ear { position: absolute; top: -13px; width: 20px; height: 22px; background: var(--pt-body-2); border: 3px solid #3a2d4d; border-radius: 60% 60% 20% 20%; z-index: -1; }
+  .pet-ear.l { left: 6px; transform: rotate(-18deg); }
+  .pet-ear.r { right: 6px; transform: rotate(18deg); }
+  .pet-eye { position: absolute; top: 20px; width: 9px; height: 12px; background: #3a2d4d; border-radius: 50%; animation: pt-blink 4.2s infinite; }
+  .pet-eye::after { content: ""; position: absolute; top: 2px; left: 2px; width: 3px; height: 3px; border-radius: 50%; background: #fff; }
+  .pet-eye.l { left: 18px; } .pet-eye.r { right: 18px; }
+  .pet-cheek { position: absolute; top: 34px; width: 10px; height: 6px; border-radius: 50%; background: #ff5c91; opacity: .55; }
+  .pet-cheek.l { left: 9px; } .pet-cheek.r { right: 9px; }
+  .pet-mouth { position: absolute; top: 33px; left: 50%; width: 12px; height: 7px; margin-left: -6px; border: 2.5px solid #3a2d4d; border-top: none; border-radius: 0 0 12px 12px; box-sizing: border-box; }
+  /* Perut = indikator kalori, terisi dari bawah */
+  .pet-belly {
+    position: absolute; left: 50%; bottom: 4px; width: 32px; height: 18px; margin-left: -16px;
+    border-radius: 50%; background: #fff3f7; border: 2px solid #3a2d4d; overflow: hidden; box-sizing: border-box;
+  }
+  .pet-belly i { position: absolute; left: 0; right: 0; bottom: 0; height: var(--belly, 0%); background: #7fd650; }
+  .pet-zz, .pet-hearts { position: absolute; top: -4px; right: -2px; font: 700 14px/1 var(--fx-round); color: #3a2d4d; display: none; }
+  .pet-hearts { color: #ff5c91; }
+
+  .pet-info { min-width: 0; flex: 1; }
+  .pet-name { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .pet-name b { font: 700 19px/1.1 var(--fx-round); color: var(--pt-ink); }
+  .pet-lv { font: 700 11px/1 var(--fx-round); padding: 3px 7px; border-radius: 999px; background: var(--pt-sun); color: #3a2d4d; border: 2px solid #3a2d4d; }
+  .pet-mood { display: inline-block; margin-top: 5px; font: 600 11.5px/1 var(--fx-round); padding: 4px 8px; border-radius: 999px; background: #fff; color: #3a2d4d; border: 2px solid #3a2d4d; }
+  .pet-bubble {
+    position: relative; margin-top: 8px; padding: 6px 10px; border-radius: 14px; background: #fff; color: #3a2d4d;
+    border: 2px solid #3a2d4d; font: 600 12.5px/1.3 var(--fx-body);
+  }
+  .pet-bubble::before { content: ""; position: absolute; left: -7px; top: 10px; width: 10px; height: 10px; background: #fff; border-left: 2px solid #3a2d4d; border-bottom: 2px solid #3a2d4d; transform: rotate(45deg); }
+
+  /* Mood */
+  .pet-hungry .pet-mouth { width: 9px; height: 9px; margin-left: -4.5px; border: 2.5px solid #3a2d4d; border-radius: 50%; }
+  .pet-hungry .pet { animation: pt-wobble 1.8s ease-in-out infinite; }
+  .pet-asleep .pet-eye { height: 3px; top: 25px; border-radius: 3px; animation: none; }
+  .pet-asleep .pet-eye::after { display: none; }
+  .pet-asleep .pet-mouth { width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; border-top: 2.5px solid #3a2d4d; }
+  .pet-asleep .pet-zz { display: block; animation: pt-float 2.4s ease-in-out infinite; }
+  .pet-happy .pet { animation: pt-hop 1.6s ease-in-out infinite; }
+  .pet-full .pet-eye { height: 8px; width: 11px; top: 21px; background: none; border: 3px solid #3a2d4d; border-bottom: none; border-radius: 10px 10px 0 0; animation: none; box-sizing: border-box; }
+  .pet-full .pet-eye::after { display: none; }
+  .pet-full .pet-mouth { width: 16px; height: 9px; margin-left: -8px; }
+  .pet-full .pet-hearts { display: block; animation: pt-float 2s ease-in-out infinite; }
+  .pet-full .pet { animation: pt-hop 2.2s ease-in-out infinite; }
+  .pet-stuffed .pet { width: 86px; margin-left: -43px; animation: pt-breathe 3.4s ease-in-out infinite; }
+  .pet-stuffed .pet-belly { width: 44px; height: 24px; margin-left: -22px; }
+  .pet-stuffed .pet-belly i { background: #f0524f; }
+  .pet-stuffed .pet-eye { background: none; width: 11px; height: 11px; border: 2.5px dashed #3a2d4d; animation: pt-spin 2.5s linear infinite; box-sizing: border-box; }
+  .pet-stuffed .pet-eye::after { display: none; }
+  .pet-stuffed .pet-mouth { width: 14px; height: 3px; margin-left: -7px; border: none; border-radius: 3px; background: #3a2d4d; top: 36px; }
+
+  @keyframes pt-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.04, .95); } }
+  @keyframes pt-hop { 0%, 60%, 100% { transform: translateY(0) scale(1, 1); } 30% { transform: translateY(-8px) scale(.97, 1.03); } 45% { transform: translateY(0) scale(1.06, .92); } }
+  @keyframes pt-wobble { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+  @keyframes pt-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+  @keyframes pt-float { 0%, 100% { transform: translateY(0); opacity: .9; } 50% { transform: translateY(-5px); opacity: .5; } }
+  @keyframes pt-spin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) {
-    .cal-hero.hub-card::after { animation: none; }
-    .glass-card:not(.bottom-nav):hover { transform: none; }
+    .pet, .pet-eye, .pet-zz, .pet-hearts, .hub-bar > span { animation: none !important; }
   }
 
-  /* Bottom nav = binder gelap dengan list emas (kedua tema) */
+  /* Bottom nav = pil stiker tebal (kedua tema) */
   .bottom-nav, .bottom-nav.glass-card {
-    background: #241b2c !important; border: 1.5px solid #b0802a !important; border-radius: 16px !important;
-    box-shadow: 0 10px 24px rgba(0, 0, 0, .3) !important;
+    background: #3a2d4d !important; border: 2.5px solid #1c1428 !important; border-radius: 24px !important;
+    box-shadow: 0 5px 0 #1c1428 !important;
     backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
   }
-  .bottom-nav a { color: #c8bccf; font-family: var(--fx-sc); font-weight: 700; letter-spacing: .02em; }
+  .bottom-nav a { color: #d9cdea; font-family: var(--fx-round); font-weight: 600; }
   .bottom-nav a:hover { color: #fff; }
-  .bottom-nav a.active { background: #e2b65a; color: #241b2c; border-radius: 10px; }
+  .bottom-nav a.active { background: #ff7fa8; color: #fff; border-radius: 16px; box-shadow: inset 0 0 0 2px #1c1428; }
 `;
 
 function addDaysKey(dateKey, days) {
@@ -631,15 +642,37 @@ function macroRowHtml(name, color, current, target) {
   </div>`;
 }
 
-// Rarity kartu hero dari % target harian (flavor tema TCG)
-function heroRarity(total, target) {
-  if (!total) return { key: "blank", stars: "☆", label: "Blank", flavor: "An empty deck. Draw your first meal." };
-  if (target == null) return { key: "common", stars: "★", label: "Common", flavor: "Set a target to reveal its true rarity." };
+// Mood pet di kartu hero dari % target harian (tema Monster Tamer)
+function petMood(total, target, isToday) {
+  if (!total) return { key: "asleep", label: "Sleepy", say: isToday ? "Zzz... wake me up with a snack!" : "Nothing logged this day.", belly: 0 };
+  if (target == null) return { key: "happy", label: "Happy", say: "Set a target so I know how much to eat!", belly: 50 };
   const p = (total / target) * 100;
-  if (p > 105) return { key: "cursed", stars: "✦", label: "Cursed", flavor: "Too much loot. The pack grows heavy." };
-  if (p >= 85) return { key: "rare", stars: "★★★", label: "Rare", flavor: "Every gram in its place. A perfect draw." };
-  if (p >= 50) return { key: "uncommon", stars: "★★", label: "Uncommon", flavor: "Fueled up, but the hunger still lingers." };
-  return { key: "common", stars: "★", label: "Common", flavor: "A light hand so far. Keep drawing." };
+  const belly = Math.min(100, p);
+  if (p > 105) return { key: "stuffed", label: "Stuffed", say: "Ugh... too much... no more please.", belly };
+  if (p >= 85) return { key: "full", label: "Content", say: "So full and cozy. Perfect day!", belly };
+  if (p >= 50) return { key: "happy", label: "Happy", say: "Yum! I could eat a little more.", belly };
+  return { key: "hungry", label: "Hungry", say: "My tummy is rumbling... more food?", belly };
+}
+
+function petStageHtml(mood, mealCount) {
+  return `<div class="pet-stage pet-${mood.key}" style="--belly:${mood.belly.toFixed(0)}%">
+      <div class="pet-wrap" aria-hidden="true">
+        <div class="pet-shadow"></div>
+        <div class="pet">
+          <span class="pet-ear l"></span><span class="pet-ear r"></span>
+          <span class="pet-eye l"></span><span class="pet-eye r"></span>
+          <span class="pet-cheek l"></span><span class="pet-cheek r"></span>
+          <span class="pet-mouth"></span>
+          <span class="pet-belly"><i></i></span>
+        </div>
+        <span class="pet-zz">z Z</span><span class="pet-hearts">♥ ♥</span>
+      </div>
+      <div class="pet-info">
+        <div class="pet-name"><b>Coffea</b><span class="pet-lv">Fed ×${mealCount}</span></div>
+        <span class="pet-mood">${mood.label}</span>
+        <div class="pet-bubble">${mood.say}</div>
+      </div>
+    </div>`;
 }
 
 function heroCardHtml({ target, total, macroTargets, todayMacros, mealCount, weekAvg, latestWeight, isToday, dateLabel }) {
@@ -658,9 +691,8 @@ function heroCardHtml({ target, total, macroTargets, todayMacros, mealCount, wee
          </div>`
       : `<div class="hub-bar-meta" style="margin-top:10px;"><span>Set a daily target to see what's left.</span></div>`;
 
-  const rarity = heroRarity(total, target);
-  return `<div class="card glass-card hub-card cal-hero tc-r-${rarity.key}" style="--fa:var(--c-cal)">
-    <div class="tc-namebar"><b>Daily Ration</b><span class="tc-rarity">${rarity.stars} ${rarity.label}</span></div>
+  return `<div class="card glass-card hub-card cal-hero" style="--fa:var(--c-cal)">
+    ${petStageHtml(petMood(total, target, isToday), mealCount)}
     <div class="cal-hero-top">
       <div>
         <div class="cal-hero-label"><span class="hub-ico">${svgIcon("flame", { size: 15 })}</span>${isToday ? "Eaten today" : `Eaten · ${escapeHtml(dateLabel)}`}</div>
@@ -686,7 +718,6 @@ function heroCardHtml({ target, total, macroTargets, todayMacros, mealCount, wee
       <div class="cal-stat"><b>${target != null ? fmt(target) : "–"}</b><span>daily target</span></div>
       <div class="cal-stat"><b>${latestWeight != null ? `${latestWeight} kg` : "–"}</b><span>weight</span></div>
     </div>
-    <div class="tc-typeline"><span>Food Card · ${mealCount} meal${mealCount === 1 ? "" : "s"}</span><i>“${rarity.flavor}”</i></div>
   </div>`;
 }
 
@@ -939,8 +970,8 @@ ${faviconLink("calorie")}
 <style>${CALORIE_PAGE_CSS}</style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700;800&family=Alegreya+SC:wght@700&family=Alegreya+Sans:wght@400;500;700&display=swap">
-<style>${CALORIE_TCG_CSS}</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;500;600;700&display=swap">
+<style>${CALORIE_PET_CSS}</style>
 </head>
 <body>
   <div class="container">

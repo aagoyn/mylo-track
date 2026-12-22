@@ -312,29 +312,17 @@ const HUB_PAGE_CSS = `
     text-decoration: none; font-family: inherit;
   }
 
-  /* ---------- Panel "status window" RPG (kartu Grind + banner race) ----------
-     Sengaja selalu gelap (nggak ikut light theme), sama kayak .lvm / halaman /hub/grind. Token warna
-     ditimpa lokal di panel biar komponen bawaan (plan-hero, btn, up next) otomatis ikut. */
+  /* ---------- Kartu Grind + banner race: gaya RPG yang IKUT tema hub ----------
+     Bentuknya "game" (siku pojok, font mono, hex level, pip quest) tapi warnanya pakai token hub
+     (--c-grind, --text, glass) biar nyatu sama kartu lain - nggak jadi blok navy sendiri. */
   .hub-sys-panel {
-    --sys-cyan: #5ee7ff; --sys-gold: #ffd86b; --sys-dim: #7d90b5; --sys-race: #ff7ab0;
     --sys-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
-    --fa: var(--sys-cyan); --text: #dce8ff; --text-muted: #9fb2d6; --text-dim: #6f82a8;
-    --border: rgba(94, 231, 255, .22); --glass-list-border: rgba(94, 231, 255, .14);
-    --hub-track: rgba(255, 255, 255, .07); --hub-tint: 18%;
-    position: relative; color: var(--text); border-radius: 4px !important;
-    backdrop-filter: none; -webkit-backdrop-filter: none;
-    background:
-      repeating-linear-gradient(0deg, rgba(255,255,255,.018) 0 1px, transparent 1px 3px),
-      radial-gradient(120% 70% at 50% 0%, rgba(94,231,255,.10), transparent 60%),
-      linear-gradient(180deg, #111c33, #0a1120) !important;
-    border: 1px solid rgba(94, 231, 255, .3) !important;
-    box-shadow: 0 0 0 1px rgba(0,0,0,.35), 0 0 18px rgba(94,231,255,.14), inset 0 0 26px rgba(94,231,255,.05) !important;
+    --fa: var(--c-grind); border-radius: 8px !important;
   }
-  .hub-sys-panel::before { height: 2px; background: linear-gradient(90deg, var(--fa), transparent 70%); box-shadow: 0 0 8px var(--fa); }
-  /* 4 siku pojok - digambar pakai background di ::after (nimpa blob glow .hub-card::after). */
+  /* 4 siku pojok warna aksen - digambar pakai background di ::after (nimpa blob glow .hub-card::after). */
   .hub-sys-panel::after {
-    content: ""; position: absolute; inset: 0; width: auto; height: auto; border-radius: 0; opacity: 1;
-    pointer-events: none; filter: drop-shadow(0 0 3px var(--fa)); --k: var(--fa);
+    content: ""; position: absolute; inset: 0; width: auto; height: auto; border-radius: 0; opacity: .85;
+    pointer-events: none; filter: none; --k: var(--fa);
     background:
       linear-gradient(var(--k), var(--k)) left top / 12px 2px no-repeat,
       linear-gradient(var(--k), var(--k)) left top / 2px 12px no-repeat,
@@ -347,58 +335,54 @@ const HUB_PAGE_CSS = `
   }
   .hub-sys-panel.lv-flash { animation: lv-flash 1.4s ease-out; }
 
-  /* Strip level di dalam panel: lepas bingkainya sendiri (biar nggak kotak di dalam kotak). */
-  .hub-grind-sys .lvm { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0 0 12px; margin: 0 0 14px; border-bottom: 1px dashed rgba(94,231,255,.22); }
+  /* Strip level di dalam kartu: lepas panel gelapnya, token --sys-* dipetakan ke warna hub. */
+  .hub-grind-sys .lvm {
+    --sys-cyan: var(--c-grind); --sys-gold: var(--c-pr); --sys-text: var(--text); --sys-dim: var(--text-dim);
+    --sys-gym: var(--c-gym); --sys-run: var(--c-run); --sys-blue: var(--c-swim);
+    background: none; border: 0; border-radius: 0; box-shadow: none; color: var(--text);
+    padding: 0 0 12px; margin: 0 0 14px; border-bottom: 1px dashed var(--glass-list-border);
+  }
   .hub-grind-sys .lvm::before, .hub-grind-sys .lvm::after { display: none; }
+  .hub-grind-sys .lvm-hex { background: var(--c-grind); }
+  .hub-grind-sys .lvm-hex::before { background: var(--surface); }
+  .hub-grind-sys .lvm-hex b { color: var(--text); text-shadow: none; }
+  .hub-grind-sys .lvm-title, .hub-grind-sys .lvm-stats { text-shadow: none; }
+  .hub-grind-sys .lvm-stats { color: var(--text); }
+  .hub-grind-sys .lvm .lv-bar { background: var(--hub-track); border-color: transparent; }
+  .hub-grind-sys .lvm .lv-bar-xp > span { background: var(--c-grind); box-shadow: none; }
+  .hub-grind-sys .lvm .lv-pips > i { background: var(--hub-track); border-color: transparent; }
+  .hub-grind-sys .lvm .lv-pips > i.on { background: var(--bar); box-shadow: none; }
+  .hub-grind-sys .lvm-stats .svg-icon, .hub-grind-sys .lvm .lv-stamp-done { filter: none; box-shadow: none; }
 
-  /* Plan hari ini = "quest" aktif: judul mono, ikon kotak tajam. */
-  .hub-grind-sys .plan-hero .icon-badge {
-    width: 42px; height: 42px; border-radius: 4px; color: var(--sys-cyan);
-    background: rgba(94,231,255,.08); border: 1px solid rgba(94,231,255,.35); box-shadow: inset 0 0 12px rgba(94,231,255,.12);
-  }
-  .hub-grind-sys .plan-hero .icon-badge .svg-icon { filter: drop-shadow(0 0 4px var(--sys-cyan)); }
-  .hub-grind-sys .plan-hero-value { font: 800 19px/1.15 var(--sys-mono); letter-spacing: .06em; text-transform: uppercase; color: #fff; }
-  .hub-grind-sys .plan-hero-unit, .hub-grind-sys .plan-hero-subtype, .hub-grind-sys .card-sub { font-family: var(--sys-mono); }
+  /* Plan hari ini = "quest" aktif: judul mono, ikon kotak. */
+  .hub-grind-sys .plan-hero .icon-badge { width: 42px; height: 42px; border-radius: 6px; }
+  .hub-grind-sys .plan-hero-value { font: 800 19px/1.15 var(--sys-mono); letter-spacing: .06em; text-transform: uppercase; }
   .hub-grind-sys .grind-hub-compact .plan-hero-value { font-size: 16px; }
-  .hub-grind-sys .plan-status-pill { border-radius: 3px; font-family: var(--sys-mono); text-transform: uppercase; letter-spacing: .08em; font-size: 11px; }
-  .hub-grind-sys .empty-state { font-family: var(--sys-mono); color: var(--text-dim); }
+  .hub-grind-sys .plan-status-pill { border-radius: 4px; font-family: var(--sys-mono); text-transform: uppercase; letter-spacing: .08em; font-size: 11px; }
 
-  /* Tombol = "command" RPG (sama kayak body.sys-theme .btn-primary di /hub/grind). */
-  .hub-grind-sys .btn-primary {
-    --b: var(--sys-cyan);
-    border-radius: 3px; font-family: var(--sys-mono); font-weight: 800; letter-spacing: .1em; text-transform: uppercase;
-    background: linear-gradient(135deg, color-mix(in srgb, var(--b) 35%, #0a1428), color-mix(in srgb, var(--b) 80%, #0a1428)) !important;
-    color: #fff !important; border: 1px solid var(--b) !important;
-    box-shadow: 0 0 12px color-mix(in srgb, var(--b) 35%, transparent), inset 0 0 12px color-mix(in srgb, var(--b) 25%, transparent);
-    text-shadow: 0 0 6px color-mix(in srgb, var(--b) 70%, transparent);
-  }
-  .hub-grind-sys .btn-primary:hover { filter: brightness(1.15); }
-  .hub-grind-sys .btn-primary .svg-icon { filter: drop-shadow(0 0 3px var(--b)); }
-  .hub-grind-sys .btn-secondary { border-radius: 3px; font-family: var(--sys-mono); text-transform: uppercase; letter-spacing: .06em; border-color: rgba(94,231,255,.28); color: var(--sys-cyan); background: transparent; }
+  /* Tombol = "command": warna aksen hub, sudut tajam, mono uppercase. */
+  .hub-grind-sys .btn-primary { border-radius: 5px; font-family: var(--sys-mono); font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+  .hub-grind-sys .btn-secondary { border-radius: 5px; font-family: var(--sys-mono); text-transform: uppercase; letter-spacing: .06em; }
 
   /* Up Next = baris "next quest". */
-  .hub-grind-sys .week-strip-upnext { border-top: 1px dashed rgba(94,231,255,.22); font-family: var(--sys-mono); }
-  .hub-grind-sys .week-strip-upnext-label { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--sys-dim); }
-  .hub-grind-sys .week-strip-upnext-label::before { content: "▸ "; color: var(--sys-cyan); }
-  .hub-grind-sys .week-strip-time-badge { border-radius: 3px; border-color: rgba(94,231,255,.25); }
-  .hub-grind-sys .week-strip-action-pill { border-radius: 3px; text-transform: uppercase; letter-spacing: .06em; font-family: var(--sys-mono); border: 1px solid rgba(94,231,255,.4); background: rgba(94,231,255,.1); }
+  .hub-grind-sys .week-strip-upnext { border-top-style: dashed; font-family: var(--sys-mono); }
+  .hub-grind-sys .week-strip-upnext-label { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; }
+  .hub-grind-sys .week-strip-upnext-label::before { content: "▸ "; color: var(--fa); }
+  .hub-grind-sys .week-strip-time-badge, .hub-grind-sys .week-strip-action-pill { border-radius: 4px; font-family: var(--sys-mono); }
+  .hub-grind-sys .week-strip-action-pill { text-transform: uppercase; letter-spacing: .06em; }
 
   /* Banner race versi "quest notice". */
-  a.card.race-banner.hub-sys-panel { color: var(--text); }
-  .hub-sys-panel .race-banner-icon { border-radius: 4px; border: 1px solid color-mix(in srgb, var(--fa) 50%, transparent); box-shadow: inset 0 0 12px color-mix(in srgb, var(--fa) 20%, transparent); }
-  .hub-sys-panel .race-banner-icon .svg-icon { filter: drop-shadow(0 0 4px var(--fa)); }
-  .hub-sys-panel .race-banner-kicker { font-family: var(--sys-mono); letter-spacing: .12em; }
-  .hub-sys-panel .race-banner-title { font-family: var(--sys-mono); letter-spacing: .04em; color: #fff; }
-  .hub-sys-panel .race-banner-count b { font-family: var(--sys-mono); font-size: 24px; text-shadow: 0 0 12px var(--fa); }
-  .hub-sys-panel .race-banner-count span { font-family: var(--sys-mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; }
+  .hub-sys-panel .race-banner-icon { border-radius: 6px; }
+  .hub-sys-panel .race-banner-kicker, .hub-sys-panel .race-banner-title,
+  .hub-sys-panel .race-banner-count b, .hub-sys-panel .race-banner-count span { font-family: var(--sys-mono); }
+  .hub-sys-panel .race-banner-kicker { letter-spacing: .12em; }
+  .hub-sys-panel .race-banner-count b { font-size: 24px; }
+  .hub-sys-panel .race-banner-count span { font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; }
 
-  /* This Week: hari yang sesinya clear = "pip" kotak menyala cyan. */
-  .week-day-dot-done {
-    --dc: #5ee7ff; border-radius: 4px; color: color-mix(in srgb, var(--dc) 55%, var(--text));
-    background: color-mix(in srgb, var(--dc) 18%, transparent); border-color: var(--dc);
-    box-shadow: 0 0 10px color-mix(in srgb, var(--dc) 45%, transparent), inset 0 0 8px color-mix(in srgb, var(--dc) 25%, transparent);
-  }
-  .week-day-dot-done.week-day-dot-today { box-shadow: 0 0 0 3px color-mix(in srgb, var(--dc) 30%, transparent), 0 0 12px color-mix(in srgb, var(--dc) 50%, transparent); }
+  /* This Week: semua dot jadi "pip" kotak (konsisten), yang done sedikit menyala. */
+  .week-day-dot { border-radius: 6px; }
+  .week-day-dot-done { box-shadow: 0 0 10px color-mix(in srgb, var(--fa) 35%, transparent); }
+  .week-day-dot-done.week-day-dot-today { box-shadow: 0 0 0 3px color-mix(in srgb, var(--fa) 28%, transparent), 0 0 10px color-mix(in srgb, var(--fa) 35%, transparent); }
 
   /* ---------- Recent: timeline ---------- */
   .tl-list { position: relative; padding: 6px 16px 6px 34px; }
@@ -687,7 +671,7 @@ function raceBannerHtml(upcomingRace) {
     info.diff === 0
       ? `<b>D-DAY</b><span>good luck!</span>`
       : `<b>D-${info.diff}</b><span>${info.diff === 1 ? "day" : "days"} to go</span>`;
-  return `<a class="card hub-card hub-sys-panel race-banner" href="/hub/grind" style="--fa:var(--sys-race)">
+  return `<a class="card glass-card hub-card hub-sys-panel race-banner" href="/hub/grind" style="--fa:var(--c-race)">
     <span class="race-banner-icon">${svgIcon("trophy", { size: 22 })}</span>
     <span class="race-banner-main">
       <span class="race-banner-kicker">[ Quest ] Race week · ${escapeHtml(info.dateLabel)}</span>
@@ -804,7 +788,7 @@ ${faviconLink("hub")}
 
         <section class="hub-section hub-sec-grind">
           <h2>${svgIconLabel("activity", "Grind", { size: 14 })}</h2>
-          <div class="card hub-card bento-card hub-sys-panel hub-grind-sys"${grindToday?.leveling ? ` id="grind-level-card" data-xp="${Math.round(grindToday.leveling.totalXp)}" data-level="${grindToday.leveling.level}"` : ""} onclick="location.href='/hub/grind'" style="cursor:pointer;">${grindHubLevelStripHtml(grindToday?.leveling)}${grindCard}${upNextRowHtml(thisWeek?.upNextPlan, todayKey)}</div>
+          <div class="card glass-card hub-card bento-card hub-sys-panel hub-grind-sys"${grindToday?.leveling ? ` id="grind-level-card" data-xp="${Math.round(grindToday.leveling.totalXp)}" data-level="${grindToday.leveling.level}"` : ""} onclick="location.href='/hub/grind'" style="cursor:pointer;">${grindHubLevelStripHtml(grindToday?.leveling)}${grindCard}${upNextRowHtml(thisWeek?.upNextPlan, todayKey)}</div>
         </section>
 
         <section class="hub-section hub-sec-mood">

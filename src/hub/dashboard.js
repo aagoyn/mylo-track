@@ -421,6 +421,17 @@ const HUB_PAGE_CSS = `
   .hub-grind-sys .lvm .lv-pips > i.on { background: var(--bar); border-color: var(--bar); box-shadow: 0 0 6px color-mix(in srgb, var(--bar) 60%, transparent); }
   .hub-grind-sys .lvm .lv-stamp { border-radius: 2px; box-shadow: none; }
   .hub-grind-sys .lvm .lv-stamp-done { color: var(--gold); }
+  /* Baris quest tetap 1 baris (stempel streak nggak turun ke bawah di hp) */
+  .hub-grind-sys .lvm-quest { flex-wrap: nowrap; gap: 10px; }
+  .hub-grind-sys .lvm .lv-stamp { margin-left: auto; white-space: nowrap; flex-shrink: 0; }
+  @media (max-width: 480px) {
+    .hub-grind-sys .lvm-quest { gap: 6px; }
+    .hub-grind-sys .lvm-q { gap: 4px; }
+    .hub-grind-sys .lvm-q em { letter-spacing: .03em; }
+    .hub-grind-sys .lvm-q .lv-pips { width: auto; gap: 3px; }
+    .hub-grind-sys .lvm .lv-pips > i { width: 7px; height: 7px !important; }
+    .hub-grind-sys .lvm .lv-stamp { padding: 3px 5px; letter-spacing: 0; font-size: 9px; }
+  }
 
   /* Banner race = gulungan "Bounty". */
   .race-banner .race-banner-icon { border-radius: 4px; box-shadow: inset 0 0 0 1px var(--gold-soft); }

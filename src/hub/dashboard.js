@@ -1,6 +1,7 @@
 import { DASHBOARD_CSS, escapeHtml, navHeader, faviconLink, svgIcon, svgIconLabel, themeToggleHtml, bottomNavHtml } from "../shared/dashboard-layout.js";
 import { clockedHubCardHtml } from "./clocked/dashboard.js";
 import { grindHubCardHtml, raceCountdownInfo } from "./grind/dashboard.js";
+import { grindHubLevelStripHtml, GRIND_LEVEL_CSS, GRIND_HUB_LEVEL_CSS } from "./grind/leveling.js";
 import { CLOCK_OUT_AFTER_MS } from "./clocked/supabase.js";
 
 // Semua halaman/mini-app sekunder yang ada di src/ (selain Calories/Spending/Grind yang udah
@@ -661,6 +662,7 @@ export function renderHubDashboard({
 ${faviconLink("hub")}
 <style>${DASHBOARD_CSS}</style>
 <style>${HUB_PAGE_CSS}</style>
+<style>${GRIND_LEVEL_CSS}${GRIND_HUB_LEVEL_CSS}</style>
 </head>
 <body>
   <div class="container">
@@ -716,7 +718,7 @@ ${faviconLink("hub")}
 
         <section class="hub-section hub-sec-grind">
           <h2>${svgIconLabel("activity", "Grind", { size: 14 })}</h2>
-          <div class="card glass-card hub-card bento-card" onclick="location.href='/hub/grind'" style="--fa:var(--c-grind); cursor:pointer;">${grindCard}${upNextRowHtml(thisWeek?.upNextPlan, todayKey)}</div>
+          <div class="card glass-card hub-card bento-card" onclick="location.href='/hub/grind'" style="--fa:var(--c-grind); cursor:pointer;">${grindHubLevelStripHtml(grindToday?.leveling)}${grindCard}${upNextRowHtml(thisWeek?.upNextPlan, todayKey)}</div>
         </section>
 
         <section class="hub-section hub-sec-mood">

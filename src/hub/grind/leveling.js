@@ -327,6 +327,78 @@ export function grindLevelCardHtml(lv) {
   </section>`;
 }
 
+// Versi mini kartu level buat kartu Grind di /hub - panel "status window" kecil (selalu gelap,
+// kayak lv-card) di atas isi kartu: LV hex, title, bar EXP, streak/boost, pip quest minggu ini.
+export function grindHubLevelStripHtml(lv) {
+  if (!lv) return "";
+  const intoLevel = lv.totalXp - lv.levelFloor;
+  const levelSpan = lv.levelCeil - lv.levelFloor;
+  const w = lv.week || { gymDays: 0, runDays: 0 };
+  const stamp = w.cleared ? "Cleared" : w.safe ? "Streak safe" : streakNeedLabel(w);
+  const stampCls = w.cleared ? "done" : w.safe ? "safe" : "warn";
+  return `<div class="lvm">
+    <div class="lvm-head">
+      <div class="lvm-hex"><small>LV</small><b>${lv.level}</b></div>
+      <div class="lvm-main">
+        <div class="lvm-top"><span class="lvm-title">${escapeHtml(lv.title)}</span><span class="lvm-xp">${fmt(intoLevel)}/${fmt(levelSpan)} XP</span></div>
+        ${barHtml(intoLevel, levelSpan, "var(--sys-cyan)", "lv-bar-xp lvm-bar")}
+        <div class="lvm-stats"><span style="--st:var(--sys-run)">${svgIcon("flame", { size: 12 })}${lv.streak}w</span><span style="--st:var(--sys-gold)">${svgIcon("sparkle", { size: 12 })}×${lv.multiplier.toFixed(2)}</span></div>
+      </div>
+    </div>
+    <div class="lvm-quest">
+      <span class="lvm-q"><em>Gym</em>${pipsHtml(w.gymDays, QUEST_GYM, "var(--sys-gym)")}</span>
+      <span class="lvm-q"><em>Run</em>${pipsHtml(w.runDays, QUEST_RUN, "var(--sys-run)")}</span>
+      <span class="lv-stamp lv-stamp-${stampCls}">${stamp}</span>
+    </div>
+  </div>`;
+}
+
+// CSS strip mini di /hub - pakai ulang kelas bar/pip/stamp dari GRIND_LEVEL_CSS (di-include bareng).
+export const GRIND_HUB_LEVEL_CSS = `
+  .lvm {
+    --sys-bg: #0a1120; --sys-bg2: #111c33; --sys-line: rgba(94, 231, 255, .35);
+    --sys-cyan: #5ee7ff; --sys-gold: #ffd86b; --sys-text: #dce8ff; --sys-dim: #7d90b5;
+    --sys-gym: #4fe0c4; --sys-run: #ff9a62; --sys-blue: #7fb2ff;
+    --sys-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+    position: relative; margin: 0 0 14px; padding: 12px 12px 10px; color: var(--sys-text);
+    background:
+      repeating-linear-gradient(0deg, rgba(255,255,255,.018) 0 1px, transparent 1px 3px),
+      radial-gradient(120% 90% at 50% 0%, rgba(94,231,255,.12), transparent 60%),
+      linear-gradient(180deg, var(--sys-bg2), var(--sys-bg));
+    border: 1px solid var(--sys-line); border-radius: 4px;
+    box-shadow: 0 0 14px rgba(94,231,255,.15), inset 0 0 20px rgba(94,231,255,.05);
+  }
+  .lvm::before, .lvm::after {
+    content: ""; position: absolute; width: 10px; height: 10px; border: 2px solid var(--sys-cyan); filter: drop-shadow(0 0 3px var(--sys-cyan));
+  }
+  .lvm::before { top: -2px; left: -2px; border-right: 0; border-bottom: 0; }
+  .lvm::after { bottom: -2px; right: -2px; border-left: 0; border-top: 0; }
+  .lvm-head { display: flex; gap: 12px; align-items: center; }
+  .lvm-hex {
+    width: 44px; height: 50px; flex-shrink: 0; display: grid; place-content: center; text-align: center; position: relative;
+    clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+    background: linear-gradient(160deg, var(--sys-cyan), #2a6fd6);
+  }
+  .lvm-hex::before { content: ""; position: absolute; inset: 2px; clip-path: inherit; background: linear-gradient(180deg, #13223f, var(--sys-bg)); }
+  .lvm-hex > * { position: relative; }
+  .lvm-hex small { font: 700 8px/1 var(--sys-mono); letter-spacing: .15em; color: var(--sys-dim); }
+  .lvm-hex b { font: 800 18px/1.05 var(--sys-mono); color: #fff; text-shadow: 0 0 8px var(--sys-cyan); }
+  .lvm-main { flex: 1; min-width: 0; }
+  .lvm-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .lvm-title { font: 800 12.5px/1.2 var(--sys-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--sys-gold); text-shadow: 0 0 8px rgba(255,216,107,.45); }
+  .lvm-xp { font: 600 10.5px/1 var(--sys-mono); color: var(--sys-cyan); white-space: nowrap; }
+  .lvm .lvm-bar { height: 8px; margin: 6px 0 6px; }
+  .lvm-stats { display: flex; gap: 12px; font: 700 11px/1 var(--sys-mono); color: #fff; }
+  .lvm-stats span { display: inline-flex; align-items: center; gap: 4px; }
+  .lvm-stats .svg-icon { margin: 0; color: var(--st); filter: drop-shadow(0 0 3px var(--st)); }
+  .lvm-quest { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,.12); }
+  .lvm-q { display: inline-flex; align-items: center; gap: 6px; }
+  .lvm-q em { font: 700 10px/1 var(--sys-mono); font-style: normal; letter-spacing: .1em; text-transform: uppercase; color: var(--sys-dim); }
+  .lvm-q .lv-pips { width: 56px; }
+  .lvm-q .lv-pips > i { height: 8px; }
+  .lvm .lv-stamp { margin-left: auto; font-size: 9.5px; padding: 3px 6px; }
+`;
+
 export const GRIND_LEVEL_CSS = `
   .card.lv-card {
     --sys-bg: #0a1120; --sys-bg2: #111c33; --sys-line: rgba(94, 231, 255, .35);

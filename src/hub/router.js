@@ -32,7 +32,10 @@ import {
   getSessionsInRange,
   getWeekDateBoundsWib as getGrindWeekDateBoundsWib,
   todayDateKeyWib as grindTodayDateKeyWib,
+  getAllSessionsForXp,
+  getAllGymSessionsWithSets,
 } from "./grind/supabase.js";
+import { computeGrindLeveling } from "./grind/leveling.js";
 import { grindActivityRow } from "./grind/dashboard.js";
 import { injectDefaultGymPlans, markCompletedGymPlans } from "./grind/gym-program.js";
 import { renderHubDashboard } from "./dashboard.js";
@@ -338,16 +341,20 @@ router.get("/hub", requireAuth, async (req, res) => {
     // lengkapnya tetap ada di /hub/grind (lihat grind/router.js: otherTodayPlans).
     (async () => {
       const dateKey = grindTodayDateKeyWib();
-      const [rawTodayPlans, todaySessions, upcomingRace] = await Promise.all([
+      const [rawTodayPlans, todaySessions, upcomingRace, leveling] = await Promise.all([
         getPlanRange(phone, dateKey, dateKey),
         getSessionsByDate(phone, dateKey),
         getUpcomingRace(phone, dateKey),
+        // Strip level mini di kartu Grind - gagal ambil data XP nggak boleh bikin kartu Grind ikut gagal.
+        Promise.all([getAllSessionsForXp(phone), getAllGymSessionsWithSets(phone)])
+          .then(([allSessions, allGymSessions]) => computeGrindLeveling({ allSessions, allGymSessions, todayKey: dateKey }))
+          .catch(() => null),
       ]);
       // markCompletedGymPlans: plan Gym/Badminton virtual yang sesinya udah di-log hari ini jadi
       // DONE - tanpa ini kartu Grind /hub tetap nampilin "Start Gym" padahal udah selesai.
       const todayPlansAll = markCompletedGymPlans(injectDefaultGymPlans(rawTodayPlans, dateKey, dateKey), todaySessions);
       const todayPlan = todayPlansAll.find((p) => p.status === "PENDING") || todayPlansAll[0] || null;
-      return { todayPlan, todaySessions, upcomingRace };
+      return { todayPlan, todaySessions, upcomingRace, leveling };
     })(),
     // "This Week" strip (bento grid /hub) - sumbernya persis sama kayak Schedule This Week di
     // /hub/grind (weekPlans gabungan plan asli + virtual Gym/Badminton default, lihat

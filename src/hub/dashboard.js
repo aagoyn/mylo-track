@@ -56,7 +56,7 @@ function weekDayDotsHtml(dayStates, todayKey) {
       const mark = d.state === "done" ? "✓" : d.state === "skipped" ? "–" : "";
       return `<span class="week-day ${isToday ? "week-day-is-today" : ""}" title="${d.dateKey}">
         <span class="week-day-letter">${WEEK_DOT_LETTERS[i]}</span>
-        <span class="${cls}">${mark}</span>
+        <span class="${cls}"><i>${mark}</i></span>
       </span>`;
     })
     .join("");
@@ -312,77 +312,116 @@ const HUB_PAGE_CSS = `
     text-decoration: none; font-family: inherit;
   }
 
-  /* ---------- Kartu Grind + banner race: gaya RPG yang IKUT tema hub ----------
-     Bentuknya "game" (siku pojok, font mono, hex level, pip quest) tapi warnanya pakai token hub
-     (--c-grind, --text, glass) biar nyatu sama kartu lain - nggak jadi blok navy sendiri. */
-  .hub-sys-panel {
-    --sys-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
-    --fa: var(--c-grind); border-radius: 3px !important;
+  /* ================= Tema "Guild Hall" (fantasy RPG hangat) - khusus /hub =================
+     Ikut toggle light/dark: terang = perkamen krem, gelap = kayu tua. Aksen emas (--gold), judul
+     Cinzel (fallback Georgia), kartu berbingkai emas + ornamen siku. Label fitur tetap apa adanya
+     biar angka gampang dibaca; nuansa fantasy cukup dari bingkai, font & ikon. */
+  :root {
+    --gold: #9a7330; --gold-hi: #c99a45; --gold-soft: rgba(154, 115, 48, .38); --gold-faint: rgba(154, 115, 48, .14);
+    --fx-serif: "Cinzel", "Fraunces", Georgia, "Times New Roman", serif;
+    --glass-border: rgba(154, 115, 48, .32); --glass-list-border: rgba(154, 115, 48, .22);
   }
-  /* 4 siku pojok warna aksen - digambar pakai background di ::after (nimpa blob glow .hub-card::after). */
-  .hub-sys-panel::after {
-    content: ""; position: absolute; inset: 0; width: auto; height: auto; border-radius: 0; opacity: .85;
-    pointer-events: none; filter: none; --k: var(--fa);
-    background:
-      linear-gradient(var(--k), var(--k)) left top / 12px 2px no-repeat,
-      linear-gradient(var(--k), var(--k)) left top / 2px 12px no-repeat,
-      linear-gradient(var(--k), var(--k)) right top / 12px 2px no-repeat,
-      linear-gradient(var(--k), var(--k)) right top / 2px 12px no-repeat,
-      linear-gradient(var(--k), var(--k)) left bottom / 12px 2px no-repeat,
-      linear-gradient(var(--k), var(--k)) left bottom / 2px 12px no-repeat,
-      linear-gradient(var(--k), var(--k)) right bottom / 12px 2px no-repeat,
-      linear-gradient(var(--k), var(--k)) right bottom / 2px 12px no-repeat;
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --gold: #d8b46a; --gold-hi: #f0d08a; --gold-soft: rgba(216, 180, 106, .34); --gold-faint: rgba(216, 180, 106, .10);
+      --glass-border: rgba(216, 180, 106, .26); --glass-list-border: rgba(216, 180, 106, .16);
+    }
   }
-  .hub-sys-panel.lv-flash { animation: lv-flash 1.4s ease-out; }
+  :root[data-theme="dark"] {
+    --gold: #d8b46a; --gold-hi: #f0d08a; --gold-soft: rgba(216, 180, 106, .34); --gold-faint: rgba(216, 180, 106, .10);
+    --glass-border: rgba(216, 180, 106, .26); --glass-list-border: rgba(216, 180, 106, .16);
+  }
 
-  /* Strip level di dalam kartu: lepas panel gelapnya, token --sys-* dipetakan ke warna hub. */
+  /* Header */
+  .hub-greeting { font-family: var(--fx-serif); font-weight: 700; letter-spacing: .02em; }
+  .hub-date { font-family: var(--fx-serif); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+
+  /* Judul section: "❖ TODAY ─────" */
+  .hub-section h2 {
+    display: flex; align-items: center; gap: 8px;
+    font: 700 13px/1.2 var(--fx-serif); letter-spacing: .16em; color: var(--gold);
+  }
+  .hub-section h2::before { content: "❖"; font-size: 11px; color: var(--gold-hi); }
+  .hub-section h2::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--gold-soft), transparent); }
+  .hub-section h2 .svg-icon, .hub-section h2 .inline-icon { display: none; }
+
+  /* Kartu = panel berbingkai emas: garis luar + garis dalam tipis + ornamen siku di 4 pojok. */
+  .hub-card { border-radius: 4px !important; border-color: var(--gold-soft) !important; box-shadow: inset 0 0 0 3px transparent, inset 0 0 0 4px var(--gold-faint), 0 6px 18px rgba(0,0,0,.12); }
+  .hub-card::before { left: 18%; right: 18%; height: 1px; background: linear-gradient(90deg, transparent, var(--gold), transparent); }
+  .hub-card::after {
+    content: ""; position: absolute; inset: 0; width: auto; height: auto; border-radius: 0; opacity: 1;
+    pointer-events: none; filter: none; --k: var(--gold);
+    background:
+      linear-gradient(var(--k), var(--k)) left top / 10px 2px no-repeat,
+      linear-gradient(var(--k), var(--k)) left top / 2px 10px no-repeat,
+      linear-gradient(var(--k), var(--k)) right top / 10px 2px no-repeat,
+      linear-gradient(var(--k), var(--k)) right top / 2px 10px no-repeat,
+      linear-gradient(var(--k), var(--k)) left bottom / 10px 2px no-repeat,
+      linear-gradient(var(--k), var(--k)) left bottom / 2px 10px no-repeat,
+      linear-gradient(var(--k), var(--k)) right bottom / 10px 2px no-repeat,
+      linear-gradient(var(--k), var(--k)) right bottom / 2px 10px no-repeat;
+  }
+  .hub-card.lv-flash { animation: lv-flash 1.4s ease-out; }
+  .hub-card .card-label { font-family: var(--fx-serif); font-weight: 700; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; }
+  .hub-card .hub-ico, .hub-card .icon-badge { border-radius: 4px; box-shadow: inset 0 0 0 1px var(--gold-soft); }
+  .hub-card .btn-primary, .hub-card .btn-secondary { border-radius: 4px; font-family: var(--fx-serif); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+  .hub-card .btn-primary { box-shadow: inset 0 0 0 1px rgba(255,255,255,.18), 0 0 0 1px var(--gold-soft); }
+  .hub-card .week-strip-action-pill, .hub-card .week-strip-time-badge { border-radius: 4px; }
+  .week-strip-label { font-family: var(--fx-serif); letter-spacing: .12em; color: var(--gold); }
+  .glass-card .mood-quick form button { border-radius: 4px; }
+
+  /* Kartu Grind = "Quest Board". */
+  .hub-grind-sys .plan-hero .icon-badge { width: 42px; height: 42px; }
+  .hub-grind-sys .plan-hero-value { font: 700 21px/1.15 var(--fx-serif); letter-spacing: .04em; }
+  .hub-grind-sys .grind-hub-compact .plan-hero-value { font-size: 17px; }
+  .hub-grind-sys .plan-status-pill { border-radius: 4px; font-family: var(--fx-serif); text-transform: uppercase; letter-spacing: .08em; font-size: 11px; }
+  .hub-grind-sys .week-strip-upnext { border-top-style: dashed; }
+  .hub-grind-sys .week-strip-upnext-label { font-family: var(--fx-serif); font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+
+  /* Strip level: panel gelap dilepas, token --sys-* dipetakan ke emas/warna hub. */
   .hub-grind-sys .lvm {
-    --sys-cyan: var(--c-grind); --sys-gold: var(--c-pr); --sys-text: var(--text); --sys-dim: var(--text-dim);
-    --sys-gym: var(--c-gym); --sys-run: var(--c-run); --sys-blue: var(--c-swim);
+    --sys-cyan: var(--gold); --sys-gold: var(--gold); --sys-text: var(--text); --sys-dim: var(--text-dim);
+    --sys-gym: var(--c-gym); --sys-run: var(--c-run); --sys-blue: var(--c-swim); --sys-mono: var(--fx-serif);
     background: none; border: 0; border-radius: 0; box-shadow: none; color: var(--text);
     padding: 0 0 12px; margin: 0 0 14px; border-bottom: 1px dashed var(--glass-list-border);
   }
   .hub-grind-sys .lvm::before, .hub-grind-sys .lvm::after { display: none; }
-  .hub-grind-sys .lvm-hex { background: var(--c-grind); }
-  .hub-grind-sys .lvm-hex::before { background: var(--surface); }
-  .hub-grind-sys .lvm-hex b { color: var(--text); text-shadow: none; }
-  .hub-grind-sys .lvm-title, .hub-grind-sys .lvm-stats { text-shadow: none; }
-  .hub-grind-sys .lvm-stats { color: var(--text); }
-  .hub-grind-sys .lvm .lv-bar { background: var(--hub-track); border-color: transparent; }
-  .hub-grind-sys .lvm .lv-bar-xp > span { background: var(--c-grind); box-shadow: none; }
-  .hub-grind-sys .lvm .lv-pips > i { background: var(--hub-track); border-color: transparent; }
-  .hub-grind-sys .lvm .lv-pips > i.on { background: var(--bar); box-shadow: none; }
-  .hub-grind-sys .lvm-stats .svg-icon, .hub-grind-sys .lvm .lv-stamp-done { filter: none; box-shadow: none; }
+  /* Lambang level: perisai emas (ganti hex). */
+  .hub-grind-sys .lvm-hex { width: 44px; height: 50px; clip-path: polygon(0 0, 100% 0, 100% 58%, 50% 100%, 0 58%); background: linear-gradient(160deg, var(--gold-hi), var(--gold)); }
+  .hub-grind-sys .lvm-hex::before { background: var(--surface); inset: 2px; }
+  .hub-grind-sys .lvm-hex { padding-bottom: 8px; box-sizing: border-box; }
+  .hub-grind-sys .lvm-hex b { color: var(--gold); text-shadow: none; font-family: var(--fx-serif); }
+  .hub-grind-sys .lvm-title { letter-spacing: .14em; text-shadow: none; }
+  .hub-grind-sys .lvm-xp { color: var(--text-muted); }
+  .hub-grind-sys .lvm-stats { color: var(--text); text-shadow: none; }
+  .hub-grind-sys .lvm-stats .svg-icon { filter: none; }
+  .hub-grind-sys .lvm .lv-bar { background: var(--hub-track); border: 1px solid var(--gold-faint); border-radius: 2px; }
+  .hub-grind-sys .lvm .lv-bar-xp > span { background: linear-gradient(90deg, var(--gold), var(--gold-hi)); box-shadow: none; }
+  /* Pip quest = permata (belah ketupat). */
+  .hub-grind-sys .lvm .lv-pips { gap: 6px; }
+  .hub-grind-sys .lvm .lv-pips > i { width: 9px; height: 9px !important; justify-self: center; transform: rotate(45deg); background: var(--hub-track); border: 1px solid var(--gold-soft); }
+  .hub-grind-sys .lvm .lv-pips > i.on { background: var(--bar); border-color: var(--bar); box-shadow: 0 0 6px color-mix(in srgb, var(--bar) 60%, transparent); }
+  .hub-grind-sys .lvm .lv-stamp { border-radius: 2px; box-shadow: none; }
+  .hub-grind-sys .lvm .lv-stamp-done { color: var(--gold); }
 
-  /* Plan hari ini = "quest" aktif: judul mono, ikon kotak. */
-  .hub-grind-sys .plan-hero .icon-badge { width: 42px; height: 42px; border-radius: 6px; }
-  .hub-grind-sys .plan-hero-value { font: 800 19px/1.15 var(--sys-mono); letter-spacing: .06em; text-transform: uppercase; }
-  .hub-grind-sys .grind-hub-compact .plan-hero-value { font-size: 16px; }
-  .hub-grind-sys .plan-status-pill { border-radius: 4px; font-family: var(--sys-mono); text-transform: uppercase; letter-spacing: .08em; font-size: 11px; }
+  /* Banner race = gulungan "Bounty". */
+  .race-banner .race-banner-icon { border-radius: 4px; box-shadow: inset 0 0 0 1px var(--gold-soft); }
+  .race-banner .race-banner-kicker { font-family: var(--fx-serif); letter-spacing: .12em; color: var(--gold); }
+  .race-banner .race-banner-title { font-family: var(--fx-serif); letter-spacing: .03em; }
+  .race-banner .race-banner-count b { font-family: var(--fx-serif); font-size: 24px; }
+  .race-banner .race-banner-count span { font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; }
 
-  /* Tombol = "command": warna aksen hub, sudut tajam, mono uppercase. */
-  .hub-grind-sys .btn-primary { border-radius: 5px; font-family: var(--sys-mono); font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
-  .hub-grind-sys .btn-secondary { border-radius: 5px; font-family: var(--sys-mono); text-transform: uppercase; letter-spacing: .06em; }
+  /* This Week: 7 slot permata (kotak diputar 45°, isinya diputar balik). */
+  .week-day-letter { font-family: var(--fx-serif); font-weight: 700; }
+  .week-day-dot { width: 26px; max-width: none; border-radius: 3px; transform: rotate(45deg); margin: 5px 0; }
+  .week-day-dot > i { display: inline-block; font-style: normal; transform: rotate(-45deg); }
+  .week-day-dot-done { border-color: var(--gold); box-shadow: 0 0 10px color-mix(in srgb, var(--gold) 35%, transparent); }
+  .week-day-dot-today { box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 28%, transparent); }
+  .week-day-dot-done.week-day-dot-today { box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 28%, transparent), 0 0 10px color-mix(in srgb, var(--gold) 35%, transparent); }
 
-  /* Up Next = baris "next quest". */
-  .hub-grind-sys .week-strip-upnext { border-top-style: dashed; font-family: var(--sys-mono); }
-  .hub-grind-sys .week-strip-upnext-label { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; }
-  .hub-grind-sys .week-strip-upnext-label::before { content: "▸ "; color: var(--fa); }
-  .hub-grind-sys .week-strip-time-badge, .hub-grind-sys .week-strip-action-pill { border-radius: 4px; font-family: var(--sys-mono); }
-  .hub-grind-sys .week-strip-action-pill { text-transform: uppercase; letter-spacing: .06em; }
-
-  /* Banner race versi "quest notice". */
-  .hub-sys-panel .race-banner-icon { border-radius: 6px; }
-  .hub-sys-panel .race-banner-kicker, .hub-sys-panel .race-banner-title,
-  .hub-sys-panel .race-banner-count b, .hub-sys-panel .race-banner-count span { font-family: var(--sys-mono); }
-  .hub-sys-panel .race-banner-kicker { letter-spacing: .12em; }
-  .hub-sys-panel .race-banner-count b { font-size: 24px; }
-  .hub-sys-panel .race-banner-count span { font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; }
-
-  /* This Week: semua dot jadi "pip" kotak (konsisten), yang done sedikit menyala. */
-  .week-day-dot { border-radius: 6px; }
-  .week-day-dot-done { box-shadow: 0 0 10px color-mix(in srgb, var(--fa) 35%, transparent); }
-  .week-day-dot-done.week-day-dot-today { box-shadow: 0 0 0 3px color-mix(in srgb, var(--fa) 28%, transparent), 0 0 10px color-mix(in srgb, var(--fa) 35%, transparent); }
+  /* Bottom nav = bilah berbingkai emas. */
+  .bottom-nav { border-radius: 6px !important; border: 1px solid var(--gold-soft) !important; }
+  .bottom-nav a { border-radius: 4px; font-family: var(--fx-serif); letter-spacing: .04em; }
 
   /* ---------- Recent: timeline ---------- */
   .tl-list { position: relative; padding: 6px 16px 6px 34px; }
@@ -458,6 +497,27 @@ const HUB_PAGE_CSS = `
   /* FAB "+ Rp" ikut warna Spending */
   .hub-fab { background: var(--c-spend) !important; color: var(--hub-on-accent) !important; border: none !important;
     box-shadow: 0 10px 28px color-mix(in srgb, var(--c-spend) 40%, transparent) !important; }
+
+  /* ---- Guild Hall: rapikan yang masih "modern" (taruh paling bawah biar menang urutan) ---- */
+  /* Ikon Apps = slot item: kotak tajam berbingkai emas. */
+  .launcher-icon { border-radius: 4px; border-color: var(--gold-soft); box-shadow: inset 0 0 0 3px transparent, inset 0 0 0 4px var(--gold-faint); }
+  .launcher-label, .launcher-more summary { font-family: var(--fx-serif); letter-spacing: .04em; }
+  .launcher-more { border-top: 1px dashed var(--glass-list-border); }
+  /* FAB "+ Rp" = segel emas. */
+  .hub-fab {
+    background: linear-gradient(145deg, var(--gold-hi), var(--gold)) !important; color: #2b1d0c !important;
+    border: 1px solid color-mix(in srgb, var(--gold) 60%, #000) !important; border-radius: 6px;
+    font-family: var(--fx-serif); letter-spacing: .06em;
+    box-shadow: inset 0 0 0 2px rgba(255,255,255,.25), 0 10px 26px color-mix(in srgb, var(--gold) 40%, transparent) !important;
+  }
+  /* Tombol utama di semua kartu hub (Log Run, Clock Out, ...) = emas biar satu palet sama tema. */
+  .hub-card .btn-primary:disabled { opacity: .6; filter: saturate(.6); cursor: not-allowed; }
+  .hub-card .btn-primary {
+    background: linear-gradient(145deg, var(--gold-hi), var(--gold)) !important; border-color: color-mix(in srgb, var(--gold) 60%, #000) !important;
+    color: #2b1d0c !important;
+  }
+  .hub-grind-sys .plan-hero .icon-badge { color: var(--gold); background: var(--gold-faint); }
+  .hub-grind-sys .week-strip-action-pill { background: var(--gold-faint); color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold-soft); }
 `;
 
 // Dialog Quick Expense + wiring-nya: FAB buka dialog (autofocus input), chip 1-tap langsung
@@ -671,10 +731,10 @@ function raceBannerHtml(upcomingRace) {
     info.diff === 0
       ? `<b>D-DAY</b><span>good luck!</span>`
       : `<b>D-${info.diff}</b><span>${info.diff === 1 ? "day" : "days"} to go</span>`;
-  return `<a class="card glass-card hub-card hub-sys-panel race-banner" href="/hub/grind" style="--fa:var(--c-race)">
+  return `<a class="card glass-card hub-card race-banner" href="/hub/grind" style="--fa:var(--c-race)">
     <span class="race-banner-icon">${svgIcon("trophy", { size: 22 })}</span>
     <span class="race-banner-main">
-      <span class="race-banner-kicker">[ Quest ] Race week · ${escapeHtml(info.dateLabel)}</span>
+      <span class="race-banner-kicker">❖ Bounty · Race week · ${escapeHtml(info.dateLabel)}</span>
       <span class="race-banner-title" style="display:block">${escapeHtml(info.title)}</span>
     </span>
     <span class="race-banner-count">${count}</span>
@@ -730,6 +790,8 @@ export function renderHubDashboard({
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mylo Hub</title>
 ${faviconLink("hub")}
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&display=swap">
 <style>${DASHBOARD_CSS}</style>
 <style>${HUB_PAGE_CSS}</style>
 <style>${GRIND_LEVEL_CSS}${GRIND_HUB_LEVEL_CSS}</style>
@@ -788,7 +850,7 @@ ${faviconLink("hub")}
 
         <section class="hub-section hub-sec-grind">
           <h2>${svgIconLabel("activity", "Grind", { size: 14 })}</h2>
-          <div class="card glass-card hub-card bento-card hub-sys-panel hub-grind-sys"${grindToday?.leveling ? ` id="grind-level-card" data-xp="${Math.round(grindToday.leveling.totalXp)}" data-level="${grindToday.leveling.level}"` : ""} onclick="location.href='/hub/grind'" style="cursor:pointer;">${grindHubLevelStripHtml(grindToday?.leveling)}${grindCard}${upNextRowHtml(thisWeek?.upNextPlan, todayKey)}</div>
+          <div class="card glass-card hub-card bento-card hub-grind-sys"${grindToday?.leveling ? ` id="grind-level-card" data-xp="${Math.round(grindToday.leveling.totalXp)}" data-level="${grindToday.leveling.level}"` : ""} onclick="location.href='/hub/grind'" style="--fa:var(--c-grind); cursor:pointer;">${grindHubLevelStripHtml(grindToday?.leveling)}${grindCard}${upNextRowHtml(thisWeek?.upNextPlan, todayKey)}</div>
         </section>
 
         <section class="hub-section hub-sec-mood">

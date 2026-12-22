@@ -332,6 +332,24 @@ const HUB_PAGE_CSS = `
     --glass-border: rgba(216, 180, 106, .26); --glass-list-border: rgba(216, 180, 106, .16);
   }
 
+  /* Toggle tema gaya Guild Hall: track perkamen/kayu berbingkai emas, knob segel lilin merah */
+  .theme-toggle-track {
+    width: 46px; height: 24px; box-sizing: border-box;
+    background: linear-gradient(180deg, #f6ecd6, #e6d4ae); border: 1.5px solid var(--gold);
+    box-shadow: inset 0 1px 2px rgba(80, 50, 15, .25);
+  }
+  .theme-toggle-thumb {
+    top: 1.5px; left: 2px; width: 18px; height: 18px;
+    background: radial-gradient(circle at 35% 30%, #d0574a, #8e2b23 60%, #6a1c16);
+    border: 1px solid var(--gold-hi); box-shadow: 0 1px 3px rgba(60, 20, 10, .45);
+    font-size: 9px;
+  }
+  :root[data-theme="dark"] .theme-toggle-track {
+    background: linear-gradient(180deg, #3a2817, #24180d); border-color: var(--gold-soft);
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, .55);
+  }
+  :root[data-theme="dark"] .theme-toggle-thumb { transform: translateX(21px); background: radial-gradient(circle at 35% 30%, #d0574a, #8e2b23 60%, #6a1c16); }
+
   /* Header */
   .hub-greeting { font-family: var(--fx-serif); font-weight: 700; letter-spacing: .02em; }
   .hub-date { font-family: var(--fx-serif); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }

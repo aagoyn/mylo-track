@@ -20,20 +20,21 @@ function formatRupiah(amount) {
 // kategori lain yang nggak ada di map ini jatuh ke CATEGORY_COLOR_FALLBACK_PALETTE (urut dari
 // total terbesar), biar kategori custom/jarang tetap kebagian warna yang senada.
 const CATEGORY_COLORS = {
-  Food: "#D49B6A",
-  Groceries: "#7BA382",
-  Transport: "#C97368",
-  Coffee: "#9E7B66",
-  Drink: "#6FA3B8",
-  Shopping: "#C98BB0",
-  Bills: "#6E8B9E",
-  Health: "#5FA39A",
-  Entertainment: "#8B82B8",
-  Social: "#D4B05A",
-  Pets: "#B58B5A",
-  Other: "#8E867E",
+  Food: "#FF8A1F",
+  Groceries: "#2FB55A",
+  Transport: "#E8364F",
+  Coffee: "#B0682C",
+  Drink: "#1FB0D6",
+  Shopping: "#E548A8",
+  Bills: "#4B6BFF",
+  Health: "#14B39B",
+  Entertainment: "#8A4DFF",
+  Social: "#E8B10C",
+  Pets: "#C47A2C",
+  Other: "#7C7F9E",
 };
 
+// Palet "arcade" - jenuh & kontras, kebaca di krem (light) maupun navy (dark).
 // Warna satu kategori (dipakai juga router.js buat titik warna di Recent Transactions) - kategori
 // di luar map dapet warna stabil dari hash namanya, biar nggak loncat-loncat antar render.
 export function categoryColor(name) {
@@ -43,7 +44,7 @@ export function categoryColor(name) {
   for (const ch of String(key || "")) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return CATEGORY_COLOR_FALLBACK_PALETTE[h % CATEGORY_COLOR_FALLBACK_PALETTE.length];
 }
-const CATEGORY_COLOR_FALLBACK_PALETTE = ["#D49B6A", "#7BA382", "#C97368", "#9E7B66", "#8B82B8", "#8E867E", "#B58B5A", "#6E8B7A"];
+const CATEGORY_COLOR_FALLBACK_PALETTE = ["#FF8A1F", "#2FB55A", "#E8364F", "#1FB0D6", "#8A4DFF", "#E548A8", "#4B6BFF", "#14B39B"];
 
 // Beberapa sesi lama (sebelum categorize.js diperbaiki) kemungkinan nyimpen kategori dengan typo
 // ("Trarisport") - dinormalisasi di sini (display layer) biar nggak perlu migrasi data, konsisten
@@ -232,6 +233,33 @@ const SPENDING_ARCADE_CSS = `
 
   /* Header + judul section */
   header h1 { font-family: var(--fx-pixel); font-size: 17px; letter-spacing: 0; line-height: 1.4; text-transform: uppercase; }
+  /* judul pixel lebar - kalender & toggle tema tetap sebaris sama "SPENDING", nggak turun */
+  header { flex-wrap: nowrap; gap: 10px; }
+  header h1 { min-width: 0; }
+  header .nav-links { flex-wrap: nowrap; flex-shrink: 0; gap: 10px; }
+  /* Toggle tema gaya saklar arcade: kotak, border tebal, knob koin, label DAY/NITE */
+  .theme-toggle-track {
+    width: 56px; height: 26px; border-radius: 0; box-sizing: border-box;
+    background: var(--surface); border: 2px solid var(--ar-line); box-shadow: 3px 3px 0 var(--ar-drop);
+  }
+  .theme-toggle-track::before {
+    content: "DAY"; position: absolute; right: 5px; top: 50%; transform: translateY(-50%);
+    font: 400 14px/1 var(--fx-term); color: var(--ar-ink); letter-spacing: .04em;
+  }
+  .theme-toggle-thumb {
+    top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 0; box-sizing: border-box;
+    background: var(--ar-coin); border: 2px solid var(--ar-drop); box-shadow: inset -3px -3px 0 rgba(0,0,0,.22);
+    font-size: 0; transition: transform .18s steps(3);
+  }
+  :root[data-theme="dark"] .theme-toggle-track { background: var(--bg); }
+  :root[data-theme="dark"] .theme-toggle-track::before { content: "NITE"; left: 5px; right: auto; color: var(--ar-cyan); }
+  :root[data-theme="dark"] .theme-toggle-thumb { transform: translateX(30px); background: var(--ar-pink); }
+  @media (prefers-reduced-motion: reduce) { .theme-toggle-thumb { transition: none; } }
+  @media (max-width: 480px) {
+    header h1 { font-size: 12px; gap: 6px; }
+    header .header-icon-badge { width: 30px; height: 30px; }
+    header .month-input { padding: 4px 6px; max-width: 132px; font-size: 14px; }
+  }
   .header-icon-badge { border-radius: 0; background: var(--ar-coin); color: #1f1b3a; box-shadow: 3px 3px 0 var(--ar-drop); border: 2px solid var(--ar-drop); }
   .month-input { border-radius: 0; border: 2px solid var(--ar-line); box-shadow: 3px 3px 0 var(--ar-drop); }
   h2 { font-family: var(--fx-pixel); color: var(--ar-pink); font-size: 12px; letter-spacing: 0; line-height: 1.5; display: flex; align-items: center; gap: 8px; }
@@ -318,6 +346,11 @@ const SPENDING_ARCADE_CSS = `
   .category-bar-amount, .category-bar-pct { }
   .category-total-row { border-top: 2px dashed var(--ar-line); font-size: 15px; }
   .category-total-row span:last-child { color: var(--ar-score); text-shadow: 2px 2px 0 var(--ar-score-shadow); }
+  :root[data-theme="light"] .category-total-row span:last-child { color: var(--ar-pink); text-shadow: none; }
+  /* Chart "This Week": bar kotak + track ber-outline, bukan pil abu-abu */
+  .chart-card svg rect { rx: 0; ry: 0; }
+  .chart-card svg rect[fill^="rgba(140"] { fill: var(--bg); stroke: var(--ar-line); stroke-width: 1.5; }
+  .chart-card svg .chart-axis-label, .chart-card svg .chart-total-label { font-family: var(--fx-term); font-size: 15px; fill: var(--ar-ink); }
   .txn-group-head { color: var(--ar-cyan); font-size: 12.5px; letter-spacing: .08em; }
   .txn-group-head span:last-child { color: var(--ar-ink); }
   .txn-group-card { border-radius: 0; border: 3px solid var(--ar-line); box-shadow: 4px 4px 0 var(--ar-drop); }

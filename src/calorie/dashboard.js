@@ -241,6 +241,163 @@ const CALORIE_PAGE_CSS = `
     .cal-hero-value { font-size: 26px; }
     .cal-macros { gap: 10px 12px; }
   }
+  /* Mobile: kolom ditumpuk - kasih jarak antar kolom */
+  @media (max-width: 919px) {
+    .cal-col + .cal-col { margin-top: 36px; }
+  }
+`;
+
+// Tema "Cozy Kitchen" - cuma kulit, skeleton tetap. Light = dapur siang: kertas resep krem,
+// taplak gingham tipis, aksen tomat. Dark = dapur malam: kayu cokelat hangat, lampu oranye.
+// Di-load cuma di /dashboard/calorie.
+const CALORIE_KITCHEN_CSS = `
+  :root {
+    --ck-bg: #f6eddc; --ck-paper: #fffaf1; --ck-paper-2: #f8eedd;
+    --ck-ink: #4a3426; --ck-dim: #8a6f5c; --ck-line: #e6d4ba; --ck-track: #efe2cd;
+    --ck-tomato: #d9583b; --ck-tomato-2: #b8432a; --ck-butter: #e3a32f; --ck-basil: #5b8c4a;
+    --ck-check: rgba(217, 88, 59, .07); --ck-shadow: 0 2px 0 #e9d8bf, 0 8px 20px rgba(120, 80, 40, .08);
+    --fx-round: "Fredoka", "Nunito", system-ui, sans-serif; --fx-body: "Nunito", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ck-bg: #2b211b; --ck-paper: #3a2d25; --ck-paper-2: #44352b;
+      --ck-ink: #f7eadb; --ck-dim: #c4ab95; --ck-line: #574437; --ck-track: #4d3c31;
+      --ck-tomato: #ff8a5c; --ck-tomato-2: #f0703f; --ck-butter: #f5c15a; --ck-basil: #9bcf7f;
+      --ck-check: rgba(255, 170, 110, .028); --ck-shadow: 0 2px 0 #221a15, 0 10px 24px rgba(0, 0, 0, .25);
+    }
+  }
+  :root[data-theme="dark"] {
+    --ck-bg: #2b211b; --ck-paper: #3a2d25; --ck-paper-2: #44352b;
+    --ck-ink: #f7eadb; --ck-dim: #c4ab95; --ck-line: #574437; --ck-track: #4d3c31;
+    --ck-tomato: #ff8a5c; --ck-tomato-2: #f0703f; --ck-butter: #f5c15a; --ck-basil: #9bcf7f;
+    --ck-check: rgba(255, 170, 110, .028); --ck-shadow: 0 2px 0 #221a15, 0 10px 24px rgba(0, 0, 0, .25);
+  }
+  /* Di-scope ke body biar menang dari blok dark DASHBOARD_CSS */
+  body {
+    --bg: var(--ck-bg); --surface: var(--ck-paper); --surface-hover: var(--ck-paper-2);
+    --text: var(--ck-ink); --text-muted: var(--ck-dim); --text-dim: var(--ck-dim);
+    --border: var(--ck-line); --border-hover: var(--ck-tomato);
+    --accent: var(--ck-tomato); --accent-hover: var(--ck-tomato-2); --c-cal: var(--ck-tomato);
+    --success: var(--ck-basil); --warning: var(--ck-butter);
+    --hub-track: var(--ck-track); --hub-tint: 16%; --hub-glow: 0;
+    --glass-bg: var(--ck-paper); --glass-border: var(--ck-line);
+    --glass-list-bg: var(--ck-paper); --glass-list-border: var(--ck-line);
+    --glass-shadow: var(--ck-shadow);
+    --fab-gradient: var(--ck-tomato);
+    /* taplak gingham */
+    --gradient-mesh:
+      repeating-linear-gradient(0deg, var(--ck-check) 0 14px, transparent 14px 28px),
+      repeating-linear-gradient(90deg, var(--ck-check) 0 14px, transparent 14px 28px);
+    font-family: var(--fx-body);
+  }
+
+  /* Header */
+  header h1 { font-family: var(--fx-round); font-weight: 600; font-size: 22px; letter-spacing: .01em; }
+  .header-icon-badge {
+    border-radius: 50% !important; background: var(--ck-tomato); color: #fff;
+    box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .15);
+  }
+  h2 { font-family: var(--fx-round); font-weight: 600; font-size: 16px; color: var(--ck-ink); }
+  h2 .svg-icon { color: var(--ck-tomato); }
+
+  /* Toggle tema = kenop kompor: papan kayu bulat, kenop bundar, label DAY / NIGHT */
+  .theme-toggle-track {
+    width: 78px; height: 28px; border-radius: 999px; box-sizing: border-box; flex-shrink: 0;
+    background: var(--ck-paper); border: 1.5px solid var(--ck-line);
+  }
+  .theme-toggle-track::before {
+    content: "DAY"; position: absolute; right: 11px; top: 50%; transform: translateY(-50%);
+    font: 600 10px/1 var(--fx-round); letter-spacing: .08em; color: var(--ck-dim); white-space: nowrap;
+  }
+  .theme-toggle-thumb {
+    top: 3px; left: 4px; width: 19px; height: 19px; border-radius: 50%; font-size: 0;
+    background: var(--ck-tomato); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .18);
+  }
+  :root[data-theme="dark"] .theme-toggle-track { background: var(--ck-paper); }
+  :root[data-theme="dark"] .theme-toggle-track::before { content: "NIGHT"; left: 10px; right: auto; color: var(--ck-butter); }
+  :root[data-theme="dark"] .theme-toggle-thumb { transform: translateX(48px); background: var(--ck-butter); }
+
+  /* Kartu = kartu resep: kertas, sudut bulat, jahitan putus-putus di dalam */
+  .glass-card, .card, .cal-group-card {
+    border-radius: 18px !important; border: 1px solid var(--ck-line);
+    backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+    box-shadow: var(--ck-shadow);
+  }
+  .glass-card, .card { outline: 1.5px dashed var(--ck-line); outline-offset: -7px; }
+  .hub-card::after { display: none; }
+  .hub-card::before {
+    height: 8px; opacity: .9;
+    background: repeating-linear-gradient(90deg, var(--ck-tomato) 0 8px, transparent 8px 16px),
+      repeating-linear-gradient(90deg, color-mix(in srgb, var(--ck-tomato) 45%, transparent) 0 8px, transparent 8px 16px);
+    background-size: 100% 4px, 100% 4px; background-position: 0 0, 8px 4px; background-repeat: no-repeat;
+  }
+
+  /* Hero */
+  .cal-hero-value, .cal-left-value, .wt-now, .cal-card-head b, .cal-log-kcal, .cal-stat b {
+    font-family: var(--fx-round); font-weight: 600;
+  }
+  .cal-hero-value { color: var(--ck-ink); }
+  .hub-ico { border-radius: 50%; }
+  .hub-bar { height: 10px; background: var(--ck-track); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .08); }
+  .hub-bar > span {
+    background: repeating-linear-gradient(-45deg, var(--fa) 0 6px, color-mix(in srgb, var(--fa) 82%, #fff) 6px 12px);
+  }
+  .cal-macro .hub-bar { height: 8px; }
+  .cal-macro .hub-bar > span {
+    background: repeating-linear-gradient(-45deg, var(--m) 0 6px, color-mix(in srgb, var(--m) 80%, #fff) 6px 12px);
+  }
+  .cal-stat {
+    background: var(--ck-paper-2); border: 1px dashed var(--ck-line); border-radius: 14px;
+  }
+
+  /* Tombol = tombol tomat bulat dengan "tekan" di bawah */
+  .glass-card form button:not(.btn-secondary):not(.freq-chip):not(.cal-again-btn):not(.cal-delete-btn), .cal-btn, .btn-primary {
+    background: var(--ck-tomato) !important; color: #fff; border-radius: 999px !important; border: none;
+    font-family: var(--fx-round); font-weight: 600; letter-spacing: .02em;
+    box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .18);
+  }
+  .glass-card form button:not(.btn-secondary):not(.freq-chip):not(.cal-again-btn):not(.cal-delete-btn):hover, .cal-btn:hover { filter: brightness(1.06); }
+  .glass-card form button:not(.btn-secondary):disabled, .cal-btn:disabled { background: var(--ck-track) !important; color: var(--ck-dim); box-shadow: none; }
+  .freq-chip, .cal-again-btn { background: var(--ck-paper-2); border-color: var(--ck-line); }
+  .freq-chip:hover, .cal-again-btn:hover { border-color: var(--ck-tomato); color: var(--ck-ink); }
+
+  /* Input */
+  .glass-card form input[type="text"], .glass-card form input[type="number"], .glass-card form input[type="date"],
+  .cal-food-textarea, .cal-field, .cal-date-input, .cal-date-btn {
+    background: var(--ck-paper); border-color: var(--ck-line); border-radius: 12px;
+  }
+  .cal-date-input { border-radius: 999px; }
+  .cal-date-btn { border-radius: 50%; }
+  .cal-date-title { font-family: var(--fx-round); font-weight: 600; font-size: 17px; }
+
+  /* Segmented tabs = tab map resep */
+  .segmented-tabs { background: var(--ck-track); border-radius: 999px; padding: 4px; }
+  .segmented-tab { border-radius: 999px; font-family: var(--fx-round); font-weight: 500; }
+  .segmented-tab.active { background: var(--ck-tomato); color: #fff; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .15); }
+
+  /* Log harian = halaman buku resep bergaris */
+  .cal-group-head { font-family: var(--fx-round); font-weight: 600; color: var(--ck-tomato); letter-spacing: .06em; }
+  .cal-group-card {
+    background: linear-gradient(90deg, transparent 61px, color-mix(in srgb, var(--ck-tomato) 30%, transparent) 61px 62px, transparent 62px), var(--ck-paper);
+  }
+  .cal-log + .cal-log { border-top: 1px dashed var(--ck-line); }
+  .cal-log-time { font-family: var(--fx-round); color: var(--ck-tomato); font-weight: 500; }
+  .cal-mini { height: 5px; background: var(--ck-track); }
+  .cal-log-body { border-top-style: dashed; background: color-mix(in srgb, var(--ck-paper-2) 60%, transparent); }
+  .cal-past-note { border-radius: 14px; }
+
+  .wt-delta { font-family: var(--fx-round); }
+  .flash { border-radius: 14px; }
+
+  /* Bottom nav = talenan kayu (kedua tema) */
+  .bottom-nav, .bottom-nav.glass-card {
+    background: #6b4a33 !important; border: 1px solid #553a27 !important; outline: none;
+    box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .18), 0 8px 20px rgba(60, 35, 20, .25) !important;
+    backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  }
+  .bottom-nav a { color: #ead8c3; font-family: var(--fx-round); font-weight: 500; }
+  .bottom-nav a:hover { color: #fff; }
+  .bottom-nav a.active { background: var(--ck-tomato); color: #fff; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .18); }
 `;
 
 function addDaysKey(dateKey, days) {
@@ -656,6 +813,10 @@ export function renderCalorieDashboard({
 ${faviconLink("calorie")}
 <style>${DASHBOARD_CSS}</style>
 <style>${CALORIE_PAGE_CSS}</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=Nunito:wght@400;500;600;700&display=swap">
+<style>${CALORIE_KITCHEN_CSS}</style>
 </head>
 <body>
   <div class="container">

@@ -182,6 +182,7 @@ const SPENDING_ARCADE_CSS = `
     --ar-score: #1f1b3a; --ar-score-shadow: #f2b90c;
     --ar-grid: rgba(31, 27, 58, 0.07);
     --fx-pixel: "Silkscreen", ui-monospace, "Courier New", monospace;
+    --fx-term: "VT323", ui-monospace, "Courier New", monospace;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
@@ -338,6 +339,45 @@ const SPENDING_ARCADE_CSS = `
   }
   .bottom-nav a { border-radius: 0; letter-spacing: .03em; }
   .bottom-nav a.active { background: var(--ar-coin); color: #1f1b3a; }
+
+  /* Teks UI = VT323 (terminal retro, ada huruf kecil, tetap kebaca). Glyph-nya kecil, jadi
+     ukuran dinaikin ~30% dari aslinya. Teks isian user (nama transaksi, input) tetap system font. */
+  .spend-hero-label, .spend-safe-label, .spend-hero-sub, .spend-safe-value, .spend-safe-value small,
+  .spend-stat b, .spend-stat span, .hub-bar-meta, .card-label, .month-input, .log-expense-date,
+  .glass-card form button, .inline-toggle-body button, .freq-chip, .inline-toggle > summary,
+  .segmented-tab, .category-bar-name, .category-bar-amount, .category-bar-pct, .category-total-row,
+  .txn-group-head, .txn-amount, .txn-date, .txn-item .category-select, .txn-cat-static, .empty-state, .flash,
+  .modal-dialog-header h3, .bottom-nav a, .chart-legend {
+    font-family: var(--fx-term); letter-spacing: .02em;
+  }
+  .spend-hero-label { font-size: 17px; font-weight: 400; }
+  .spend-safe-label { font-size: 16px; font-weight: 400; }
+  .spend-hero-sub { font-size: 16px; }
+  .spend-safe-value { font-size: 26px; font-weight: 400; }
+  .spend-safe-value small { font-size: 16px; }
+  .spend-stat b { font-size: 20px; font-weight: 400; }
+  .spend-stat span { font-size: 14px; }
+  .hub-bar-meta { font-size: 15.5px; }
+  .card-label { font-size: 17px; }
+  .month-input, .log-expense-date { font-size: 16px; }
+  .glass-card form button, .inline-toggle-body button { font-size: 19px; font-weight: 400; }
+  .freq-chip { font-size: 15.5px; padding: 3px 10px; }
+  .inline-toggle > summary { font-size: 15.5px; }
+  .segmented-tab { font-size: 16px; font-weight: 400; }
+  .segmented-tab.active { font-weight: 400; }
+  .category-bar-head { font-size: 17px; }
+  .category-bar-amount { font-weight: 400; }
+  .category-bar-pct { font-size: 15.5px; font-weight: 400; }
+  .category-total-row { font-size: 20px; font-weight: 400; }
+  .txn-group-head { font-size: 16px; font-weight: 400; }
+  .txn-amount { font-size: 19px; font-weight: 400; }
+  .txn-date { font-size: 15px; }
+  .txn-item .category-select, .txn-cat-static { font-size: 15px; }
+  .empty-state { font-size: 17px; }
+  .flash { font-size: 16px; }
+  .modal-dialog-header h3 { font-size: 20px; font-weight: 400; }
+  .bottom-nav a { font-size: 14.5px; font-weight: 400; }
+  .chart-legend { font-size: 15px; }
 `;
 
 // Satu panel tab Category Breakdown (Today/This Week/This Month) - micro-bar proporsi per
@@ -581,7 +621,7 @@ ${faviconLink("spending")}
 <style>${SPENDING_PAGE_CSS}</style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=VT323&display=swap">
 <style>${SPENDING_ARCADE_CSS}</style>
 </head>
 <body>

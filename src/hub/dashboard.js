@@ -5,12 +5,10 @@ import { CLOCK_OUT_AFTER_MS } from "./clocked/supabase.js";
 
 // Semua halaman/mini-app sekunder yang ada di src/ (selain Calories/Spending/Grind yang udah
 // kebagian kartu bento + section tersendiri di atas) - lihat masing-masing src/hub/<nama>/router.js
-// buat route persisnya. Grind sendiri nggak diulang di sini, tapi Gym (sub-halaman standalone
-// Grind, src/hub/grind/gym-page.js) ikut nongol karena belum ada link langsung ke situ dari /hub.
+// buat route persisnya. Grind sendiri nggak diulang di sini.
 const MINI_APPS = [
   { icon: "shieldCheck", label: "Vault", href: "/hub/vault", accent: "var(--c-vault)" },
   { icon: "clock", label: "Clocked!", href: "/hub/clocked", accent: "var(--c-clock)" },
-  { icon: "dumbbell", label: "Gym", href: "/hub/grind/gym", accent: "var(--c-grind)" },
   { icon: "smile", label: "Mood", href: "/hub/mood", accent: "var(--c-mood)" },
   // jarang dipakai (cek data Des 2026) - disembunyikan di "More apps" biar Hub fokus
   { icon: "sparkle", label: "Skincare", href: "/hub/skincare", accent: "var(--c-skin)", more: true },
@@ -70,7 +68,7 @@ function weekDayDotsHtml(dayStates, todayKey) {
 // other plan type opens the quick-logger on /hub/grind to record the result.
 function upNextActionHtml(plan) {
   if (plan.virtual && plan.session_type === "GYM") {
-    return `<a class="week-strip-action-pill" href="/hub/grind/gym?split=${encodeURIComponent(plan.sub_type)}" onclick="event.stopPropagation()">Log →</a>`;
+    return `<a class="week-strip-action-pill" href="/hub/grind?form=gym&split=${encodeURIComponent(plan.sub_type || "")}" onclick="event.stopPropagation()">Log →</a>`;
   }
   if (plan.virtual && ["EASY", "QUALITY", "LONG RUN"].includes(plan.session_type)) {
     return `<a class="week-strip-action-pill" href="/hub/grind?form=run&subtype=${encodeURIComponent(plan.sub_type || "")}#today-logger" onclick="event.stopPropagation()">Log →</a>`;

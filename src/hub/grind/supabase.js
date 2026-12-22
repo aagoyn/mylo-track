@@ -251,7 +251,7 @@ export async function getSessionsSince(phone, sinceISO) {
 // tetap kesimpen tapi jadi sesi spontan (nggak nyambung ke plan manapun).
 export async function createSession(
   phone,
-  { planId, sessionDate, sessionTime, endTime, type, subType, durationMin, distanceKm, avgPace, avgHr, notes }
+  { planId, sessionDate, sessionTime, startTime, endTime, type, subType, durationMin, distanceKm, avgPace, avgHr, notes }
 ) {
   let linkedPlanId = null;
   if (planId) {
@@ -266,6 +266,7 @@ export async function createSession(
       plan_id: linkedPlanId,
       session_date: sessionDate,
       session_time: sessionTime,
+      ...(startTime ? { start_time: startTime } : {}),
       ...(endTime ? { end_time: endTime } : {}),
       type,
       sub_type: subType || null,
@@ -302,7 +303,7 @@ async function revertPlanIfOrphaned(phone, planId) {
 // sessionDate dianggap "koreksi hari sebenarnya" - kalau beda dari tanggal yang kesimpen
 // sekarang, sesi itu dilepas dari plan_id lama-nya (plan itu dianggap belum tentu selesai lagi
 // di hari aslinya) sebelum balik ngecek apakah plan lama jadi yatim (lihat revertPlanIfOrphaned).
-export async function updateSession(phone, id, { sessionDate, endTime, subType, durationMin, distanceKm, avgPace, avgHr, notes }) {
+export async function updateSession(phone, id, { sessionDate, startTime, subType, durationMin, distanceKm, avgPace, avgHr, notes }) {
   const { data: existing, error: fetchErr } = await supabase
     .from("grind_sessions")
     .select("plan_id, session_date")
@@ -324,11 +325,11 @@ export async function updateSession(phone, id, { sessionDate, endTime, subType, 
       avg_pace: avgPace || null,
       avg_hr: avgHr ?? null,
       notes: notes || null,
-      // undefined = form nggak punya field jam selesai (sesi non-Gym) -> kolomnya nggak disentuh
-      ...(endTime !== undefined ? { end_time: endTime || null } : {}),
+      // undefined = form nggak punya field jam mulai (sesi non-Gym) -> kolomnya nggak disentuh
+      ...(startTime !== undefined ? { start_time: startTime || null } : {}),
       // undefined = split nggak diubah (sesi non-Gym / nilai nggak valid)
       ...(subType !== undefined ? { sub_type: subType } : {}),
-      ...(sessionTimeFromEndTime(endTime) ? { session_time: sessionTimeFromEndTime(endTime) } : {}),
+      ...(sessionTimeFromEndTime(startTime) ? { session_time: sessionTimeFromEndTime(startTime) } : {}),
     })
     .eq("phone", phone)
     .eq("id", id);
@@ -444,7 +445,7 @@ export function sessionTimeFromEndTime(endTime) {
   return parseInt(m[1], 10) < 12 ? "AM" : "PM";
 }
 
-// "HH:MM" jam WIB sekarang - default jam selesai di dialog Done Gym.
+// "HH:MM" jam WIB sekarang.
 export function nowTimeWib() {
   return getJakartaNow().toISOString().slice(11, 16);
 }
@@ -474,6 +475,19 @@ export async function getSessionDaysSince(phone, sinceKey) {
     .select("session_date, type")
     .eq("phone", phone)
     .gte("session_date", sinceKey);
+  if (error) throw error;
+  return data || [];
+}
+
+// Grind Leveling (leveling.js) - semua sesi semua jenis, kolom secukupnya buat ngitung XP.
+// Urut kronologis (penting buat deteksi PR lari & streak mingguan).
+export async function getAllSessionsForXp(phone) {
+  const { data, error } = await supabase
+    .from("grind_sessions")
+    .select("id, session_date, type, distance_km")
+    .eq("phone", phone)
+    .order("session_date", { ascending: true })
+    .order("created_at", { ascending: true });
   if (error) throw error;
   return data || [];
 }

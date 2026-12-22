@@ -3,7 +3,6 @@ import { requireAuth } from "../../shared/auth.js";
 import {
   todayDateKeyWib,
   tomorrowDateKeyWib,
-  dayOfWeekWib,
   getWeekDateBoundsWib,
   getNextWeekDateBoundsWib,
   getMonthDateBoundsWib,
@@ -18,12 +17,10 @@ import {
   movePlanToDate,
   getSessionsByDate,
   getSessionsInRange,
-  getSessionsSince,
   createSession,
   updateSession,
   deleteSession,
   addGymSets,
-  getGymTemplate,
   getRecentSessions,
   getMonthSummary,
   importTrainingPlan,
@@ -32,6 +29,7 @@ import {
   getAllRunSessions,
   getAllGymSessionsWithSets,
   getSessionDaysSince,
+  getAllSessionsForXp,
   getGymScheduleOverrides,
   setGymScheduleOverride,
   deleteGymScheduleOverride,
@@ -43,11 +41,9 @@ import {
 import { parseGymLogText, parseDurationMin } from "./parse.js";
 import { renderGrindPage } from "./dashboard.js";
 import { heatmapStartKey } from "./progress.js";
-import { renderGymPage } from "./gym-page.js";
 import {
   GYM_SPLITS,
   MOVED_NOTE_PREFIX,
-  defaultSplitForDay,
   defaultGymPlanForDate,
   defaultBadmintonPlanForDate,
   defaultRunPlanForDate,
@@ -56,15 +52,13 @@ import {
   validateGymScheduleOverride,
 } from "./gym-program.js";
 import { computeRunningPBs, computeGymPRs } from "./personal-best.js";
+import { computeGrindLeveling } from "./leveling.js";
 
 const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
 
 // Sama persis sama SESSION_TYPE_OPTIONS di dashboard.js (dropdown "Jenis Sesi" di Edit plan) -
 // validasi di sini biar nggak ada nilai session_type sembarangan yang kesimpen.
 const VALID_SESSION_TYPES = ["EASY", "QUALITY", "LONG RUN", "RACE DAY", "SWIM", "BADMINTON", "TENNIS", "GYM", "REST"];
-
-// Sama persis sama GYM_SPLITS di gym-program.js (pill selector Split di halaman Gym).
-const VALID_GYM_SPLITS = GYM_SPLITS;
 
 function redirectWithError(res, message) {
   res.redirect(`/hub/grind?err=${encodeURIComponent(message)}`);
@@ -102,15 +96,6 @@ async function resolvePlanId(phone, rawPlanId, sessionDate, sport) {
 
 const PLAN_TYPE_TO_SUBTYPE = { EASY: "Easy", QUALITY: "Tempo", "LONG RUN": "Long Run", "RACE DAY": "Race" };
 
-// Dynamic Hybrid Training Guardrails (fitur #1 Dynamic Coach Notice) - "beban lari tinggi" dalam
-// 3-4 hari terakhir dianggap kalau ada Long Run berat (>=8km) ATAU Run cukup sering (>=3x), jadi
-// prioritas tertinggi di banner Gym (nyaranin kurangi volume gym, bukan cuma ganti fokus split).
-function hasHighRunFatigue(recentSessions) {
-  const runs = recentSessions.filter((s) => s.type === "RUN");
-  if (runs.length >= 3) return true;
-  return runs.some((s) => Number(s.distance_km) >= 8);
-}
-
 export const router = express.Router();
 
 router.get("/hub/grind", requireAuth, async (req, res) => {
@@ -135,6 +120,7 @@ router.get("/hub/grind", requireAuth, async (req, res) => {
       weekGymScheduleOverrides,
       nextWeekGymScheduleOverrides,
       sessionDays,
+      xpSessions,
     ] = await Promise.all([
       getSessionsByDate(phone, todayKey),
       getUpcomingRace(phone, todayKey),
@@ -149,6 +135,7 @@ router.get("/hub/grind", requireAuth, async (req, res) => {
       getGymScheduleOverrides(phone, weekStart, weekEnd),
       getGymScheduleOverrides(phone, nextWeekStart, nextWeekEnd),
       getSessionDaysSince(phone, heatmapStartKey(weekStart)),
+      getAllSessionsForXp(phone),
     ]);
 
     // Personal Bests (lari) & Personal Records (gym) - dihitung dari SELURUH riwayat (bukan cuma
@@ -224,6 +211,7 @@ router.get("/hub/grind", requireAuth, async (req, res) => {
         allRunSessions,
         allGymSessions,
         sessionDays,
+        leveling: computeGrindLeveling({ allSessions: xpSessions, allGymSessions, todayKey }),
         todayPlan,
         otherTodayPlans,
         todaySessions,
@@ -671,17 +659,17 @@ function readDurationMin(raw) {
   return min == null ? null : Math.round(min * 1000) / 1000;
 }
 
-function cleanEndTime(raw) {
+function cleanTime(raw) {
   const str = String(raw || "").trim();
   return /^\d{1,2}:\d{2}$/.test(str) ? str : null;
 }
 
 // Dialog "Done" Gym di /hub/grind - nyatet sesi GYM hari ini tanpa harus lewat workout tracker:
-// jam selesai (default jam WIB sekarang, bisa di-override), durasi opsional, & paste log opsional.
+// jam mulai (default jam jadwal plan / jam sekarang, bisa di-override), durasi & paste log opsional.
 router.post("/hub/grind/sessions/gym/quick", requireAuth, async (req, res) => {
   const phone = req.user.phone;
-  // hari yang udah lewat tanpa jam -> nggak ngarang jam sekarang, cukup AM/PM default
-  const endTime = cleanEndTime(req.body.end_time) || (req.body.session_date && req.body.session_date !== todayDateKeyWib() ? null : nowTimeWib());
+  // kosong -> nggak ngarang jam, cukup AM/PM default (hari ini: ikut jam sekarang)
+  const startTime = cleanTime(req.body.start_time);
 
   try {
     const sessionDate = resolveSessionDate(req.body.session_date);
@@ -689,8 +677,8 @@ router.post("/hub/grind/sessions/gym/quick", requireAuth, async (req, res) => {
     const sessionId = await createSession(phone, {
       planId: await resolvePlanId(phone, req.body.plan_id, sessionDate, "gym"),
       sessionDate,
-      sessionTime: sessionTimeFromEndTime(endTime) || "AM",
-      endTime,
+      sessionTime: sessionTimeFromEndTime(startTime || nowTimeWib()) || "AM",
+      startTime,
       type: "GYM",
       subType: req.body.sub_type,
       durationMin: readDurationMin(req.body.duration_min),
@@ -737,7 +725,7 @@ router.post("/hub/grind/sessions/:id/update", requireAuth, async (req, res) => {
 
     await updateSession(req.user.phone, req.params.id, {
       sessionDate: (req.body.session_date || "").trim(),
-      endTime: isGym && req.body.end_time !== undefined ? cleanEndTime(req.body.end_time) : undefined,
+      startTime: isGym && req.body.start_time !== undefined ? cleanTime(req.body.start_time) : undefined,
       // Split Gym cuma diganti kalau nilainya valid (GYM_SPLITS) - selain itu kolomnya nggak disentuh.
       subType: isGym && GYM_SPLITS.includes(req.body.sub_type) ? req.body.sub_type : undefined,
       distanceKm,
@@ -764,52 +752,3 @@ router.post("/hub/grind/sessions/:id/delete", requireAuth, async (req, res) => {
   }
 });
 
-// Halaman standalone Gym Workout Tracker (lihat gym-page.js) - menggantikan accordion "Log Gym"
-// yang dulu nempel di /hub/grind. Recovery hint ("baru aja Run berat, fokus upper body") yang
-// dulu ada di accordion itu ikut dipindah ke sini.
-router.get("/hub/grind/gym", requireAuth, async (req, res) => {
-  try {
-    const phone = req.user.phone;
-
-    // Running Fatigue Check (fitur #1 Dynamic Coach Notice) - satu-satunya banner rekomendasi di
-    // halaman Gym sekarang (banner "Smart Recovery Hint" 24 jam lama udah dihapus biar nggak
-    // dobel peringatan, lihat buildCoachNotice di gym-page.js).
-    const since4dISO = new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString();
-    const recentSessions4d = await getSessionsSince(phone, since4dISO);
-
-    // Prioritas split yang dibuka: ?split= dari query (mis. tombol "Start Gym" di jadwal mingguan)
-    // > default hari ini (Senin=Pull dst, lihat gym-program.js) > tab pertama (Push).
-    // Senin=Pull, Rabu=Posterior Chain, Kamis=Push, Jumat=Legs (lihat gym-program.js DEFAULT_GYM_SCHEDULE).
-    const defaultSplit = VALID_GYM_SPLITS.includes(req.query.split)
-      ? req.query.split
-      : defaultSplitForDay(dayOfWeekWib()) || GYM_SPLITS[0];
-
-    res.send(
-      renderGymPage({
-        defaultTime: defaultSessionTimeWib(),
-        defaultSplit,
-        runFatigue: hasHighRunFatigue(recentSessions4d),
-      })
-    );
-  } catch (err) {
-    console.error(err);
-    res.status(500).send(`Failed to load Gym page: ${err.message}`);
-  }
-});
-
-// Auto-load template form Gym (lihat gym-page.js) - dipanggil tiap user pilih/ganti Split,
-// prioritas sesi terakhir dengan split sama, fallback starter preset kalau belum pernah (lihat
-// getGymTemplate).
-router.get("/hub/grind/gym-template", requireAuth, async (req, res) => {
-  if (!VALID_GYM_SPLITS.includes(req.query.split)) {
-    return res.status(400).json({ error: "Invalid split." });
-  }
-
-  try {
-    const template = await getGymTemplate(req.user.phone, req.query.split);
-    res.json(template);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: err.message });
-  }
-});

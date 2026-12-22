@@ -129,7 +129,7 @@ async function checkGrindReminder(phones) {
       await sendPushToPhone(phone, {
         title: `${label} sebentar lagi 💪`,
         body: plan.scheduled_time ? `Jadwal ${plan.scheduled_time}. Siap-siap ya!` : "Jangan lupa latihan hari ini.",
-        url: plan.session_type === "GYM" ? "/hub/grind/gym" : "/hub/grind",
+        url: plan.session_type === "GYM" ? "/hub/grind?form=gym" : "/hub/grind",
       });
     }
   }

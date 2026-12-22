@@ -391,6 +391,10 @@ alter table grind_gym_sets enable row level security;
 -- manual, default jam saat tombol ditekan) & bisa diedit lewat Edit di history. Null buat sesi lama.
 alter table grind_sessions add column if not exists end_time text;
 
+-- Jam mulai sesi (HH:MM WIB, teks) - pengganti end_time di dialog Log Gym & Edit history (gym
+-- dicatat di app external, yang diinget jam mulainya). end_time tetap ada buat sesi lama.
+alter table grind_sessions add column if not exists start_time text;
+
 -- Durasi boleh pecahan menit (input "51:55" = 51 menit 55 detik -> 51.917) - sebelumnya int.
 alter table grind_sessions alter column duration_min type numeric(8,3);
 

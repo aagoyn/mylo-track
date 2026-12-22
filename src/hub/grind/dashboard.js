@@ -2,6 +2,7 @@ import { DASHBOARD_CSS, escapeHtml, navHeader, faviconLink, svgIcon, svgIconLabe
 import { BIG_LIFT_EXERCISES, formatDurationSec } from "./personal-best.js";
 import { DEFAULT_GYM_SCHEDULE, DEFAULT_BADMINTON_SCHEDULE, MOVED_NOTE_PREFIX, GYM_SPLITS } from "./gym-program.js";
 import { formatGymLogText, formatDurationMin, durationInputValue } from "./parse.js";
+import { grindLevelCardHtml, grindLevelScript, GRIND_LEVEL_CSS } from "./leveling.js";
 import { consistencyHeatmapHtml, liftProgressHtml, liftProgressScript, gymVolumeTrendHtml, PROGRESS_CSS } from "./progress.js";
 
 const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
@@ -201,7 +202,8 @@ export function grindActivityRow(s) {
 // Sesi yang udah di-log hari ini di kartu Today - grid kecil (jam/durasi/jarak/HR), bukan 1 baris teks.
 function todaySessionFactsHtml(s) {
   const facts = [];
-  if (s.end_time || s.session_time) facts.push({ v: s.end_time || s.session_time, l: s.end_time ? "finished" : "time" });
+  if (s.start_time) facts.push({ v: s.start_time, l: "started" });
+  else if (s.end_time || s.session_time) facts.push({ v: s.end_time || s.session_time, l: s.end_time ? "finished" : "time" });
   if (s.distance_km) facts.push({ v: formatSessionDistance(s), l: "distance" });
   if (s.duration_min) facts.push({ v: formatDurationMin(s.duration_min), l: "duration" });
   if (s.avg_pace) facts.push({ v: formatSessionPace(s), l: "pace" });
@@ -269,7 +271,7 @@ export function raceCountdownInfo(upcomingRace) {
 // Di /hub/grind sendiri semua 5 olahraga dapet tile (grid 3 kolom x 2 baris bareng Rest).
 const QUICK_ADD_SPORTS_FULL = [
   { form: "run", svg: "activity", label: "Run", accent: "var(--c-run)" },
-  { form: "gym", svg: "dumbbell", label: "Gym", href: "/hub/grind/gym", accent: "var(--c-gym)" },
+  { form: "gym", svg: "dumbbell", label: "Gym", gymModal: true, accent: "var(--c-gym)" },
   { form: "badminton", svg: "racket", label: "Badminton", accent: "var(--c-bad)" },
   { form: "swim", svg: "waves", label: "Swim", accent: "var(--c-swim)" },
   { form: "tennis", svg: "tennisBall", label: "Tennis", accent: "var(--c-tennis)" },
@@ -282,12 +284,13 @@ function restTileHtml({ stopPropagation = false } = {}) {
 }
 
 // Dipakai di /hub/grind sendiri - tiap tile nge-trigger buka form yang pas di tempat (lihat
-// quickAddScript), KECUALI Gym yang navigate ke halaman standalone /hub/grind/gym (s.href).
+// quickAddScript), KECUALI Gym yang buka dialog Gym Done (gymDoneModalHtml) - gym dicatat di app
+// external, di sini cuma log split/tanggal/jam (+ paste log opsional).
 function quickAddTilesGrindPage() {
   const tileInner = (s) => `<span class="hub-ico quick-log-ico">${svgIcon(s.svg, { size: 18 })}</span><span class="quick-log-label">${s.label}</span>`;
   const tiles = QUICK_ADD_SPORTS_FULL.map((s) =>
-    s.href
-      ? `<a class="quick-log-tile sport-btn" href="${s.href}" style="--fa:${s.accent}">${tileInner(s)}</a>`
+    s.gymModal
+      ? `<button type="button" class="quick-log-tile sport-btn" data-gym-done="" data-gym-date="" style="--fa:${s.accent}">${tileInner(s)}</button>`
       : `<button type="button" class="quick-log-tile sport-btn" data-target="form-${s.form}" style="--fa:${s.accent}">${tileInner(s)}</button>`
   ).join("");
 
@@ -298,7 +301,7 @@ function quickAddTilesGrindPage() {
       <button type="submit" class="quick-log-tile sport-btn" style="--fa:var(--c-rest)">${tileInner({ svg: "moon", label: "Rest" })}</button>
     </form>
   </div>
-  <button type="button" class="link-btn gym-log-link" data-gym-done="" data-gym-date="" data-gym-log="1">${svgIconLabel("dumbbell", "Log a gym session without the tracker (e.g. yesterday)", { size: 13 })}</button>`;
+  <button type="button" class="link-btn gym-log-link" data-gym-done="" data-gym-date="" data-gym-log="1">${svgIconLabel("dumbbell", "Log a past gym session (e.g. yesterday)", { size: 13 })}</button>`;
 }
 
 export function grindHubCardHtml({ todayPlan, todaySessions, upcomingRace }) {
@@ -319,11 +322,10 @@ export function grindHubCardHtml({ todayPlan, todaySessions, upcomingRace }) {
 
     if (todayPlan.status === "PENDING") {
       if (todayPlan.virtual && todayPlan.session_type === "GYM") {
-        // Plan gym default (jadwal 4-Day Gym Split, belum ada di DB) - tombol langsung buka
-        // halaman Gym dengan split hari itu, bukan flow complete/skip plan asli (lihat
-        // gym-program.js: defaultGymPlanForDate).
+        // Plan gym default (jadwal 4-Day Gym Split, belum ada di DB) - tombol buka dialog Gym Done
+        // dengan split hari itu (gym dicatat di app external), bukan flow complete/skip plan asli.
         planBlock += `<div class="button-row" style="margin-top:8px;">
-          <a class="btn-primary btn-sm flex-3" href="/hub/grind/gym?split=${encodeURIComponent(todayPlan.sub_type)}" onclick="event.stopPropagation()">${svgIconLabel("dumbbell", "Start Gym", { size: 14 })}</a>
+          ${quickGymDoneButtonHtml(todayPlan.sub_type, { extraClass: "flex-3", label: "Log Gym", primary: true, startTime: todayPlan.start_time })}
         </div>`;
       } else if (isVirtualRunPlan(todayPlan)) {
         planBlock += `<div class="button-row" style="margin-top:8px;">
@@ -907,8 +909,7 @@ function todayPlanAndLoggerHtml({ todayPlan, otherTodayPlans = [], todaySessions
     if (todayPlan.status === "PENDING") {
       if (todayPlan.virtual && todayPlan.session_type === "GYM") {
         body += `<div class="button-row" style="margin-top:10px;">
-          <a class="btn-primary btn-sm flex-3" href="/hub/grind/gym?split=${encodeURIComponent(todayPlan.sub_type)}">${svgIconLabel("dumbbell", "Start Gym", { size: 14 })}</a>
-          ${quickGymDoneButtonHtml(todayPlan.sub_type, { extraClass: "flex-1" })}
+          ${quickGymDoneButtonHtml(todayPlan.sub_type, { extraClass: "flex-3", label: "Log Gym", primary: true, startTime: todayPlan.start_time })}
         </div>
         <div class="button-row" style="margin-top:6px;">
           <form method="POST" action="/hub/grind/plan/gym/move-to-tomorrow" class="flex-3" style="margin:0;">
@@ -1221,8 +1222,8 @@ function virtualSkipFormHtml(plan, extraClass = "") {
   </form>`;
 }
 
-function quickGymDoneButtonHtml(split, { extraClass = "", dateKey = "", label = "Done", primary = false } = {}) {
-  return `<button type="button" class="${primary ? "btn-primary" : "btn-secondary"} btn-sm ${extraClass}" data-gym-done="${escapeHtml(split || "")}" data-gym-date="${escapeHtml(dateKey)}">${svgIconLabel("check", label, { size: 14 })}</button>`;
+function quickGymDoneButtonHtml(split, { extraClass = "", dateKey = "", label = "Done", primary = false, startTime = "" } = {}) {
+  return `<button type="button" class="${primary ? "btn-primary" : "btn-secondary"} btn-sm ${extraClass}" data-gym-done="${escapeHtml(split || "")}" data-gym-date="${escapeHtml(dateKey)}" data-gym-start="${escapeHtml(startTime || "")}">${svgIconLabel("check", label, { size: 14 })}</button>`;
 }
 
 const GYM_LOG_PLACEHOLDER = `Full Squat
@@ -1249,8 +1250,8 @@ function gymDoneModalHtml(todayKey) {
         <input type="date" name="session_date" id="gym-done-date" value="${todayKey}" max="${todayKey}" data-today="${todayKey}" required>
         <div class="schedule-time-grid">
           <div>
-            <label>Finished at</label>
-            <input type="time" name="end_time" id="gym-done-endtime">
+            <label>Started at</label>
+            <input type="time" name="start_time" id="gym-done-starttime">
           </div>
           <div>
             <label>Duration (optional)</label>
@@ -1300,12 +1301,23 @@ function gymDoneModalScript() {
           document.getElementById("gym-done-title").textContent = isLog ? "Log Gym Session" : "Gym Done";
           dateInput.value = pastDate || dateInput.getAttribute("data-today");
           // hari yang udah lewat: jam sekarang nggak relevan, biar diisi sendiri
-          document.getElementById("gym-done-endtime").value = pastDate ? "" : nowWib();
+          // default jam mulai = jam jadwal plan (data-gym-start); hari ini tanpa jadwal -> jam sekarang
+          document.getElementById("gym-done-starttime").value = btn.getAttribute("data-gym-start") || (pastDate ? "" : nowWib());
           modal.showModal();
         });
       });
       document.getElementById("gym-done-close").addEventListener("click", function () { modal.close(); });
       modal.addEventListener("click", function (e) { if (e.target === modal) modal.close(); });
+      // ?form=gym[&split=Push] (link "Log" dari /hub) - langsung buka dialog Gym Done hari ini
+      var params = new URLSearchParams(location.search);
+      if (params.get("form") === "gym") {
+        var tile = document.querySelector(".quick-log-tile[data-gym-done]");
+        if (tile) {
+          tile.setAttribute("data-gym-done", params.get("split") || "");
+          tile.click();
+          tile.setAttribute("data-gym-done", "");
+        }
+      }
     })();
   </script>`;
 }
@@ -1338,12 +1350,11 @@ function scheduleSessionRowHtml(plan, todayKey) {
             ? `<div class="card-sub schedule-done-text" style="margin-top:8px;">${scheduleDoneIconHtml()} Completed</div>`
             : plan.plan_date < todayKey
               ? `<div class="button-row" style="margin-top:8px;">
-          ${quickGymDoneButtonHtml(plan.sub_type, { dateKey: plan.plan_date, label: "Log", primary: true })}
+          ${quickGymDoneButtonHtml(plan.sub_type, { dateKey: plan.plan_date, label: "Log", primary: true, startTime: plan.start_time })}
           ${virtualSkipFormHtml(plan)}
         </div>`
               : `<div class="button-row" style="margin-top:8px;">
-          <a class="btn-primary btn-sm" href="/hub/grind/gym?split=${encodeURIComponent(plan.sub_type)}">${svgIconLabel("dumbbell", "Start", { size: 14 })}</a>
-          ${plan.plan_date === todayKey ? quickGymDoneButtonHtml(plan.sub_type) : ""}
+          ${plan.plan_date === todayKey ? quickGymDoneButtonHtml(plan.sub_type, { label: "Log", primary: true, startTime: plan.start_time }) : ""}
           ${virtualSkipFormHtml(plan)}
         </div>`
         }
@@ -1928,7 +1939,7 @@ function historyRowHtml(s, personalBests) {
         <span class="history-title">${escapeHtml(s.sub_type || s.type)}${historyBadgeHtml(s, personalBests)}</span>
         <span class="history-facts">${facts.join(" · ")}</span>
       </span>
-      <span class="history-when">${WEEKDAYS[new Date(`${s.session_date}T00:00:00Z`).getUTCDay()]}, ${new Date(`${s.session_date}T00:00:00Z`).getUTCDate()} ${MONTHS[new Date(`${s.session_date}T00:00:00Z`).getUTCMonth()]}<br>${s.end_time ? escapeHtml(s.end_time) : escapeHtml(s.session_time || "")}</span>
+      <span class="history-when">${WEEKDAYS[new Date(`${s.session_date}T00:00:00Z`).getUTCDay()]}, ${new Date(`${s.session_date}T00:00:00Z`).getUTCDate()} ${MONTHS[new Date(`${s.session_date}T00:00:00Z`).getUTCMonth()]}<br>${escapeHtml(s.start_time || s.end_time || s.session_time || "")}</span>
     </summary>
     <div class="log-detail-body">
       ${s.notes ? `<div class="card-sub">${escapeHtml(s.notes)}</div>` : ""}
@@ -1962,8 +1973,8 @@ function historyRowHtml(s, personalBests) {
               s.type === "GYM"
                 ? `<label>Split</label>
             <select name="sub_type">${gymSplitOptionsHtml(s.sub_type)}</select>
-            <label>Finished at</label>
-            <input type="time" name="end_time" value="${escapeHtml(s.end_time || "")}">
+            <label>Started at</label>
+            <input type="time" name="start_time" value="${escapeHtml(s.start_time || "")}">
             <label>Workout log</label>
             <textarea name="gym_log" rows="10" placeholder="${escapeHtml(GYM_LOG_PLACEHOLDER)}">${escapeHtml(formatGymLogText(s.gymSets))}</textarea>`
                 : ""
@@ -2158,6 +2169,7 @@ export function renderGrindPage({
   allRunSessions = [],
   allGymSessions = [],
   sessionDays = [],
+  leveling = null,
   flash,
   openForm,
   prefill,
@@ -2174,6 +2186,7 @@ ${faviconLink("grind")}
 <style>${DASHBOARD_CSS}</style>
 <style>${GRIND_PAGE_CSS}</style>
 <style>${PROGRESS_CSS}</style>
+<style>${GRIND_LEVEL_CSS}</style>
 </head>
 <body>
   <div class="container">
@@ -2188,6 +2201,7 @@ ${faviconLink("grind")}
 
     <div class="grind-layout">
       <div class="grind-col">
+        ${grindLevelCardHtml(leveling)}
         ${todayPlanAndLoggerHtml({ todayPlan, otherTodayPlans, todaySessions, upNextPlan: findUpNextPlan(weekPlans, todayPlan, otherTodayPlans, todayKey), openForm, prefill, defaultTime, todayKey })}
         ${weeklyProgressHtml({ weekPlans, weekSessions, weekTargetKm, weekStart, weekEnd, todayKey })}
         ${scheduleViewerHtml({ weekPlans, nextWeekPlans, weekStart, weekEnd, nextWeekStart, nextWeekEnd, todayKey })}
@@ -2217,6 +2231,7 @@ ${faviconLink("grind")}
   ${historyShowAllScript()}
   ${personalBestsTabScript()}
   ${liftProgressScript()}
+  ${grindLevelScript()}
 </body>
 </html>`;
 }

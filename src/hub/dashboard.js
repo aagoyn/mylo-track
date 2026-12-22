@@ -317,7 +317,7 @@ const HUB_PAGE_CSS = `
      (--c-grind, --text, glass) biar nyatu sama kartu lain - nggak jadi blok navy sendiri. */
   .hub-sys-panel {
     --sys-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
-    --fa: var(--c-grind); border-radius: 8px !important;
+    --fa: var(--c-grind); border-radius: 3px !important;
   }
   /* 4 siku pojok warna aksen - digambar pakai background di ::after (nimpa blob glow .hub-card::after). */
   .hub-sys-panel::after {

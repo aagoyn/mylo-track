@@ -181,7 +181,7 @@ const SPENDING_ARCADE_CSS = `
     --ar-pink: #d6286f; --ar-cyan: #0f86a6; --ar-coin: #f2b90c; --ar-green: #1d9a55; --ar-red: #d93a2b;
     --ar-score: #1f1b3a; --ar-score-shadow: #f2b90c;
     --ar-grid: rgba(31, 27, 58, 0.07);
-    --fx-pixel: "Silkscreen", ui-monospace, "Courier New", monospace;
+    --fx-pixel: "Press Start 2P", ui-monospace, "Courier New", monospace;
     --fx-term: "VT323", ui-monospace, "Courier New", monospace;
   }
   @media (prefers-color-scheme: dark) {
@@ -231,10 +231,10 @@ const SPENDING_ARCADE_CSS = `
   }
 
   /* Header + judul section */
-  header h1 { font-family: var(--fx-pixel); font-size: 22px; letter-spacing: .01em; text-transform: uppercase; }
+  header h1 { font-family: var(--fx-pixel); font-size: 17px; letter-spacing: 0; line-height: 1.4; text-transform: uppercase; }
   .header-icon-badge { border-radius: 0; background: var(--ar-coin); color: #1f1b3a; box-shadow: 3px 3px 0 var(--ar-drop); border: 2px solid var(--ar-drop); }
   .month-input { border-radius: 0; border: 2px solid var(--ar-line); box-shadow: 3px 3px 0 var(--ar-drop); }
-  h2 { font-family: var(--fx-pixel); color: var(--ar-pink); font-size: 15px; letter-spacing: 0; display: flex; align-items: center; gap: 8px; }
+  h2 { font-family: var(--fx-pixel); color: var(--ar-pink); font-size: 12px; letter-spacing: 0; line-height: 1.5; display: flex; align-items: center; gap: 8px; }
   h2 .svg-icon { display: none; }
   h2::before { content: "▶"; font-size: 11px; color: var(--ar-cyan); animation: ar-blink 1.2s steps(2, start) infinite; }
   @keyframes ar-blink { to { visibility: hidden; } }
@@ -256,7 +256,7 @@ const SPENDING_ARCADE_CSS = `
   .spend-safe-label { color: var(--ar-pink); font-size: 12px; }
   .spend-hero .hub-ico { border-radius: 0; background: var(--ar-cyan); color: var(--ar-panel); width: 24px; height: 24px; }
   .spend-hero-value {
-    font-family: var(--fx-pixel); font-size: 28px; font-weight: 600; color: var(--ar-score);
+    font-family: var(--fx-pixel); font-size: 22px; font-weight: 400; line-height: 1.3; color: var(--ar-score);
     text-shadow: 2px 2px 0 var(--ar-score-shadow); letter-spacing: 0;
   }
   .spend-hero-sub { }
@@ -271,6 +271,8 @@ const SPENDING_ARCADE_CSS = `
   .spend-stat { border-radius: 0; background: var(--ar-panel-2); border: 2px solid var(--ar-line); }
   .spend-stat b { font-size: 15px; }
   .spend-stat span { text-transform: uppercase; letter-spacing: .05em; font-size: 10.5px; }
+
+  @media (max-width: 520px) { .spend-hero-value { font-size: 18px; } }
 
   /* Bar bersegmen (credit/HP meter) */
   .hub-bar, .category-bar-track {
@@ -621,7 +623,7 @@ ${faviconLink("spending")}
 <style>${SPENDING_PAGE_CSS}</style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=VT323&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
 <style>${SPENDING_ARCADE_CSS}</style>
 </head>
 <body>

@@ -258,7 +258,7 @@ const CALORIE_PET_CSS = `
     --pt-pink: #ff7fa8; --pt-pink-2: #ff5c91; --pt-lime: #7fd650; --pt-sky: #5fb8ff; --pt-sun: #ffc93d; --pt-lilac: #b28cff;
     --pt-red: #f0524f; --pt-on: #ffffff; --pt-dot: rgba(255, 127, 168, .16);
     --pt-pop: 0 4px 0 var(--pt-line);
-    --pt-body: #ffb3cd; --pt-body-2: #ff8fb6;
+    --pt-body: #b9bbc9; --pt-body-2: #9fa1b2;
     --fx-round: "Fredoka", "Nunito", system-ui, sans-serif;
     --fx-body: "Nunito", system-ui, sans-serif;
   }
@@ -268,7 +268,7 @@ const CALORIE_PET_CSS = `
       --pt-ink: #f6efff; --pt-dim: #b5a9cc; --pt-line: #0f0a1c; --pt-soft: #463c63; --pt-track: #1d1730;
       --pt-pink: #ff8fb6; --pt-pink-2: #ff6fa0; --pt-lime: #94e66a; --pt-sky: #73c3ff; --pt-sun: #ffd25e; --pt-lilac: #c3a2ff;
       --pt-red: #ff6a64; --pt-on: #1a1329; --pt-dot: rgba(255, 240, 200, .5);
-      --pt-body: #ff9fc2; --pt-body-2: #f57aa8;
+      --pt-body: #b4b6c6; --pt-body-2: #989aad;
     }
   }
   :root[data-theme="dark"] {
@@ -276,7 +276,7 @@ const CALORIE_PET_CSS = `
     --pt-ink: #f6efff; --pt-dim: #b5a9cc; --pt-line: #0f0a1c; --pt-soft: #463c63; --pt-track: #1d1730;
     --pt-pink: #ff8fb6; --pt-pink-2: #ff6fa0; --pt-lime: #94e66a; --pt-sky: #73c3ff; --pt-sun: #ffd25e; --pt-lilac: #c3a2ff;
     --pt-red: #ff6a64; --pt-on: #1a1329; --pt-dot: rgba(255, 240, 200, .5);
-    --pt-body: #ff9fc2; --pt-body-2: #f57aa8;
+    --pt-body: #b4b6c6; --pt-body-2: #989aad;
   }
   /* Di-scope ke body biar menang dari blok dark DASHBOARD_CSS */
   body {
@@ -451,19 +451,44 @@ const CALORIE_PET_CSS = `
     box-sizing: border-box;
   }
   .pet-shadow { position: absolute; left: 50%; bottom: 3px; width: 60px; height: 9px; margin-left: -30px; border-radius: 50%; background: rgba(40, 30, 60, .22); }
-  .pet-ear { position: absolute; top: -13px; width: 20px; height: 22px; background: var(--pt-body-2); border: 3px solid #3a2d4d; border-radius: 60% 60% 20% 20%; z-index: -1; }
-  .pet-ear.l { left: 6px; transform: rotate(-18deg); }
-  .pet-ear.r { right: 6px; transform: rotate(18deg); }
+  /* Kucing abu: telinga segitiga (outline = segitiga gelap, isi = segitiga abu + pink di dalam) */
+  .pet-ear { position: absolute; top: -15px; width: 26px; height: 24px; background: #3a2d4d; clip-path: polygon(50% 0, 100% 100%, 0 100%); z-index: -1; }
+  .pet-ear::before { content: ""; position: absolute; left: 4.5px; right: 4.5px; top: 7px; bottom: 0; background: var(--pt-body); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+  .pet-ear::after { content: ""; position: absolute; left: 9px; right: 9px; top: 12px; bottom: 2px; background: #ffb3c8; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+  .pet-ear.l { left: 3px; transform: rotate(-14deg); }
+  .pet-ear.r { right: 3px; transform: rotate(14deg); }
+  /* garis tabby di dahi */
+  .pet::before {
+    content: ""; position: absolute; top: 4px; left: 50%; width: 16px; height: 10px; margin-left: -8px;
+    background: repeating-linear-gradient(90deg, var(--pt-body-2) 0 3px, transparent 3px 6.5px);
+    border-radius: 0 0 6px 6px;
+  }
+  .pet-nose { position: absolute; top: 29px; left: 50%; width: 8px; height: 5px; margin-left: -4px; background: #ff7fa0; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+  .pet-whisk { position: absolute; top: 33px; width: 15px; height: 2px; border-radius: 2px; background: #3a2d4d; }
+  .pet-whisk::before, .pet-whisk::after { content: ""; position: absolute; left: 0; width: 15px; height: 2px; border-radius: 2px; background: #3a2d4d; }
+  .pet-whisk.l { left: -8px; } .pet-whisk.r { right: -8px; }
+  .pet-whisk.l::before { top: -5px; transform: rotate(12deg); } .pet-whisk.l::after { top: 5px; transform: rotate(-12deg); }
+  .pet-whisk.r::before { top: -5px; transform: rotate(-12deg); } .pet-whisk.r::after { top: 5px; transform: rotate(12deg); }
+  .pet-tail {
+    position: absolute; right: -12px; bottom: 12px; width: 30px; height: 12px; box-sizing: border-box;
+    background: var(--pt-body-2); border: 3px solid #3a2d4d; border-radius: 10px;
+    transform-origin: 0 50%; transform: rotate(-40deg); animation: pt-tail 1.8s ease-in-out infinite;
+  }
+  @keyframes pt-tail { 0%, 100% { transform: rotate(-40deg); } 50% { transform: rotate(-15deg); } }
   .pet-eye { position: absolute; top: 20px; width: 9px; height: 12px; background: #3a2d4d; border-radius: 50%; animation: pt-blink 4.2s infinite; }
   .pet-eye::after { content: ""; position: absolute; top: 2px; left: 2px; width: 3px; height: 3px; border-radius: 50%; background: #fff; }
   .pet-eye.l { left: 18px; } .pet-eye.r { right: 18px; }
-  .pet-cheek { position: absolute; top: 34px; width: 10px; height: 6px; border-radius: 50%; background: #ff5c91; opacity: .55; }
+  .pet-cheek { position: absolute; top: 37px; width: 10px; height: 6px; border-radius: 50%; background: #ff5c91; opacity: .55; }
   .pet-cheek.l { left: 9px; } .pet-cheek.r { right: 9px; }
-  .pet-mouth { position: absolute; top: 33px; left: 50%; width: 12px; height: 7px; margin-left: -6px; border: 2.5px solid #3a2d4d; border-top: none; border-radius: 0 0 12px 12px; box-sizing: border-box; }
+  .pet-mouth { position: absolute; top: 34px; left: 50%; width: 14px; height: 6px; margin-left: -7px; box-sizing: border-box; }
+  .pet-mouth::before, .pet-mouth::after { content: ""; position: absolute; top: 0; width: 8px; height: 6px; border: 2.5px solid #3a2d4d; border-top: none; border-radius: 0 0 8px 8px; box-sizing: border-box; }
+  .pet-mouth::before { left: 0; } .pet-mouth::after { right: 0; }
+  .pet-hungry .pet-mouth::before, .pet-hungry .pet-mouth::after, .pet-asleep .pet-mouth::before, .pet-asleep .pet-mouth::after,
+  .pet-stuffed .pet-mouth::before, .pet-stuffed .pet-mouth::after { display: none; }
   /* Perut = indikator kalori, terisi dari bawah */
   .pet-belly {
     position: absolute; left: 50%; bottom: 4px; width: 32px; height: 18px; margin-left: -16px;
-    border-radius: 50%; background: #fff3f7; border: 2px solid #3a2d4d; overflow: hidden; box-sizing: border-box;
+    border-radius: 50%; background: #eeeff5; border: 2px solid #3a2d4d; overflow: hidden; box-sizing: border-box;
   }
   .pet-belly i { position: absolute; left: 0; right: 0; bottom: 0; height: var(--belly, 0%); background: #7fd650; }
   .pet-zz, .pet-hearts { position: absolute; top: -4px; right: -2px; font: 700 14px/1 var(--fx-round); color: #3a2d4d; display: none; }
@@ -481,7 +506,7 @@ const CALORIE_PET_CSS = `
   .pet-bubble::before { content: ""; position: absolute; left: -7px; top: 10px; width: 10px; height: 10px; background: #fff; border-left: 2px solid #3a2d4d; border-bottom: 2px solid #3a2d4d; transform: rotate(45deg); }
 
   /* Mood */
-  .pet-hungry .pet-mouth { width: 9px; height: 9px; margin-left: -4.5px; border: 2.5px solid #3a2d4d; border-radius: 50%; }
+  .pet-hungry .pet-mouth { top: 35px; width: 9px; height: 9px; margin-left: -4.5px; border: 2.5px solid #3a2d4d; border-radius: 50%; }
   .pet-hungry .pet { animation: pt-wobble 1.8s ease-in-out infinite; }
   .pet-asleep .pet-eye { height: 3px; top: 25px; border-radius: 3px; animation: none; }
   .pet-asleep .pet-eye::after { display: none; }
@@ -490,7 +515,7 @@ const CALORIE_PET_CSS = `
   .pet-happy .pet { animation: pt-hop 1.6s ease-in-out infinite; }
   .pet-full .pet-eye { height: 8px; width: 11px; top: 21px; background: none; border: 3px solid #3a2d4d; border-bottom: none; border-radius: 10px 10px 0 0; animation: none; box-sizing: border-box; }
   .pet-full .pet-eye::after { display: none; }
-  .pet-full .pet-mouth { width: 16px; height: 9px; margin-left: -8px; }
+  .pet-full .pet-mouth { width: 18px; margin-left: -9px; } .pet-full .pet-mouth::before, .pet-full .pet-mouth::after { width: 10px; height: 7px; }
   .pet-full .pet-hearts { display: block; animation: pt-float 2s ease-in-out infinite; }
   .pet-full .pet { animation: pt-hop 2.2s ease-in-out infinite; }
   .pet-stuffed .pet { width: 86px; margin-left: -43px; animation: pt-breathe 3.4s ease-in-out infinite; }
@@ -498,7 +523,7 @@ const CALORIE_PET_CSS = `
   .pet-stuffed .pet-belly i { background: #f0524f; }
   .pet-stuffed .pet-eye { background: none; width: 11px; height: 11px; border: 2.5px dashed #3a2d4d; animation: pt-spin 2.5s linear infinite; box-sizing: border-box; }
   .pet-stuffed .pet-eye::after { display: none; }
-  .pet-stuffed .pet-mouth { width: 14px; height: 3px; margin-left: -7px; border: none; border-radius: 3px; background: #3a2d4d; top: 36px; }
+  .pet-stuffed .pet-mouth { width: 14px; height: 3px; margin-left: -7px; border: none; border-radius: 3px; background: #3a2d4d; top: 37px; }
 
   @keyframes pt-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.04, .95); } }
   @keyframes pt-hop { 0%, 60%, 100% { transform: translateY(0) scale(1, 1); } 30% { transform: translateY(-8px) scale(.97, 1.03); } 45% { transform: translateY(0) scale(1.06, .92); } }
@@ -507,7 +532,7 @@ const CALORIE_PET_CSS = `
   @keyframes pt-float { 0%, 100% { transform: translateY(0); opacity: .9; } 50% { transform: translateY(-5px); opacity: .5; } }
   @keyframes pt-spin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) {
-    .pet, .pet-eye, .pet-zz, .pet-hearts, .hub-bar > span { animation: none !important; }
+    .pet, .pet-eye, .pet-zz, .pet-hearts, .pet-tail, .hub-bar > span { animation: none !important; }
   }
 
   /* Bottom nav = pil stiker tebal (kedua tema) */
@@ -658,17 +683,19 @@ function petStageHtml(mood, mealCount) {
   return `<div class="pet-stage pet-${mood.key}" style="--belly:${mood.belly.toFixed(0)}%">
       <div class="pet-wrap" aria-hidden="true">
         <div class="pet-shadow"></div>
+        <span class="pet-tail"></span>
         <div class="pet">
           <span class="pet-ear l"></span><span class="pet-ear r"></span>
           <span class="pet-eye l"></span><span class="pet-eye r"></span>
           <span class="pet-cheek l"></span><span class="pet-cheek r"></span>
-          <span class="pet-mouth"></span>
+          <span class="pet-nose"></span><span class="pet-mouth"></span>
+          <span class="pet-whisk l"></span><span class="pet-whisk r"></span>
           <span class="pet-belly"><i></i></span>
         </div>
         <span class="pet-zz">z Z</span><span class="pet-hearts">♥ ♥</span>
       </div>
       <div class="pet-info">
-        <div class="pet-name"><b>Coffea</b><span class="pet-lv">Fed ×${mealCount}</span></div>
+        <div class="pet-name"><b>Meo</b><span class="pet-lv">Fed ×${mealCount}</span></div>
         <span class="pet-mood">${mood.label}</span>
         <div class="pet-bubble">${mood.say}</div>
       </div>

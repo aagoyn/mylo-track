@@ -247,157 +247,170 @@ const CALORIE_PAGE_CSS = `
   }
 `;
 
-// Tema "Cozy Kitchen" - cuma kulit, skeleton tetap. Light = dapur siang: kertas resep krem,
-// taplak gingham tipis, aksen tomat. Dark = dapur malam: kayu cokelat hangat, lampu oranye.
-// Di-load cuma di /dashboard/calorie.
-const CALORIE_KITCHEN_CSS = `
+// Tema "Survival HUD" - cuma kulit, skeleton tetap. Kalori = meter Hunger, macro = bar stamina,
+// kartu = panel HUD bersudut braket. Dark = malam di hutan (olive arang, aksen amber).
+// Light = peta lapangan siang (khaki). Di-load cuma di /dashboard/calorie.
+const CALORIE_SURVIVAL_CSS = `
   :root {
-    --ck-bg: #f6eddc; --ck-paper: #fffaf1; --ck-paper-2: #f8eedd;
-    --ck-ink: #4a3426; --ck-dim: #8a6f5c; --ck-line: #e6d4ba; --ck-track: #efe2cd;
-    --ck-tomato: #d9583b; --ck-tomato-2: #b8432a; --ck-butter: #e3a32f; --ck-basil: #5b8c4a;
-    --ck-check: rgba(217, 88, 59, .07); --ck-shadow: 0 2px 0 #e9d8bf, 0 8px 20px rgba(120, 80, 40, .08);
-    --fx-round: "Fredoka", "Nunito", system-ui, sans-serif; --fx-body: "Nunito", system-ui, sans-serif;
+    --sv-bg: #e7e2d1; --sv-panel: #f5f1e4; --sv-panel-2: #ece6d3;
+    --sv-ink: #2a2d22; --sv-dim: #6a6c5a; --sv-line: #cbc4ac; --sv-track: #dbd4bd;
+    --sv-amber: #c27a0e; --sv-amber-2: #a86808; --sv-green: #557f22; --sv-red: #b93d29;
+    --sv-on-amber: #fffaf0; --sv-grid: rgba(60, 64, 40, .06);
+    --sv-shadow: 0 1px 0 rgba(255, 255, 255, .6) inset, 0 6px 16px rgba(60, 55, 30, .10);
+    --fx-cond: "Barlow Condensed", "Barlow", system-ui, sans-serif;
+    --fx-body: "Barlow", system-ui, sans-serif;
+    --fx-mono: "Share Tech Mono", ui-monospace, monospace;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
-      --ck-bg: #2b211b; --ck-paper: #3a2d25; --ck-paper-2: #44352b;
-      --ck-ink: #f7eadb; --ck-dim: #c4ab95; --ck-line: #574437; --ck-track: #4d3c31;
-      --ck-tomato: #ff8a5c; --ck-tomato-2: #f0703f; --ck-butter: #f5c15a; --ck-basil: #9bcf7f;
-      --ck-check: rgba(255, 170, 110, .028); --ck-shadow: 0 2px 0 #221a15, 0 10px 24px rgba(0, 0, 0, .25);
+      --sv-bg: #1d201b; --sv-panel: #272b24; --sv-panel-2: #30352c;
+      --sv-ink: #ebe8da; --sv-dim: #a2a491; --sv-line: #3f4538; --sv-track: #353a2f;
+      --sv-amber: #f0aa45; --sv-amber-2: #ffbd5e; --sv-green: #9ccc5a; --sv-red: #ef6a50;
+      --sv-on-amber: #1d201b; --sv-grid: rgba(200, 220, 160, .035);
+      --sv-shadow: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 8px 20px rgba(0, 0, 0, .28);
     }
   }
   :root[data-theme="dark"] {
-    --ck-bg: #2b211b; --ck-paper: #3a2d25; --ck-paper-2: #44352b;
-    --ck-ink: #f7eadb; --ck-dim: #c4ab95; --ck-line: #574437; --ck-track: #4d3c31;
-    --ck-tomato: #ff8a5c; --ck-tomato-2: #f0703f; --ck-butter: #f5c15a; --ck-basil: #9bcf7f;
-    --ck-check: rgba(255, 170, 110, .028); --ck-shadow: 0 2px 0 #221a15, 0 10px 24px rgba(0, 0, 0, .25);
+    --sv-bg: #1d201b; --sv-panel: #272b24; --sv-panel-2: #30352c;
+    --sv-ink: #ebe8da; --sv-dim: #a2a491; --sv-line: #3f4538; --sv-track: #353a2f;
+    --sv-amber: #f0aa45; --sv-amber-2: #ffbd5e; --sv-green: #9ccc5a; --sv-red: #ef6a50;
+    --sv-on-amber: #1d201b; --sv-grid: rgba(200, 220, 160, .035);
+    --sv-shadow: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 8px 20px rgba(0, 0, 0, .28);
   }
   /* Di-scope ke body biar menang dari blok dark DASHBOARD_CSS */
   body {
-    --bg: var(--ck-bg); --surface: var(--ck-paper); --surface-hover: var(--ck-paper-2);
-    --text: var(--ck-ink); --text-muted: var(--ck-dim); --text-dim: var(--ck-dim);
-    --border: var(--ck-line); --border-hover: var(--ck-tomato);
-    --accent: var(--ck-tomato); --accent-hover: var(--ck-tomato-2); --c-cal: var(--ck-tomato);
-    --success: var(--ck-basil); --warning: var(--ck-butter);
-    --hub-track: var(--ck-track); --hub-tint: 16%; --hub-glow: 0;
-    --glass-bg: var(--ck-paper); --glass-border: var(--ck-line);
-    --glass-list-bg: var(--ck-paper); --glass-list-border: var(--ck-line);
-    --glass-shadow: var(--ck-shadow);
-    --fab-gradient: var(--ck-tomato);
-    /* taplak gingham */
+    --bg: var(--sv-bg); --surface: var(--sv-panel); --surface-hover: var(--sv-panel-2);
+    --text: var(--sv-ink); --text-muted: var(--sv-dim); --text-dim: var(--sv-dim);
+    --border: var(--sv-line); --border-hover: var(--sv-amber);
+    --accent: var(--sv-amber); --accent-hover: var(--sv-amber-2); --c-cal: var(--sv-amber);
+    --success: var(--sv-green); --warning: var(--sv-amber); --danger: var(--sv-red);
+    --hub-track: var(--sv-track); --hub-tint: 14%; --hub-glow: 0;
+    --glass-bg: var(--sv-panel); --glass-border: var(--sv-line);
+    --glass-list-bg: var(--sv-panel); --glass-list-border: var(--sv-line);
+    --glass-shadow: var(--sv-shadow);
+    --fab-gradient: var(--sv-amber);
+    /* grid peta tipis */
     --gradient-mesh:
-      repeating-linear-gradient(0deg, var(--ck-check) 0 14px, transparent 14px 28px),
-      repeating-linear-gradient(90deg, var(--ck-check) 0 14px, transparent 14px 28px);
+      repeating-linear-gradient(0deg, var(--sv-grid) 0 1px, transparent 1px 32px),
+      repeating-linear-gradient(90deg, var(--sv-grid) 0 1px, transparent 1px 32px);
     font-family: var(--fx-body);
   }
 
   /* Header */
-  header h1 { font-family: var(--fx-round); font-weight: 600; font-size: 22px; letter-spacing: .01em; }
+  header h1 { font-family: var(--fx-cond); font-weight: 700; font-size: 24px; letter-spacing: .06em; text-transform: uppercase; }
   .header-icon-badge {
-    border-radius: 50% !important; background: var(--ck-tomato); color: #fff;
-    box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .15);
+    border-radius: 3px !important; background: var(--sv-amber); color: var(--sv-on-amber);
+    box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .2);
   }
-  h2 { font-family: var(--fx-round); font-weight: 600; font-size: 16px; color: var(--ck-ink); }
-  h2 .svg-icon { color: var(--ck-tomato); }
+  h2 { font-family: var(--fx-cond); font-weight: 600; font-size: 15px; letter-spacing: .14em; text-transform: uppercase; color: var(--sv-ink); }
+  h2 .svg-icon { color: var(--sv-amber); }
 
-  /* Toggle tema = kenop kompor: papan kayu bulat, kenop bundar, label DAY / NIGHT */
+  /* Toggle tema = saklar HUD kotak, label DAY / NIGHT */
   .theme-toggle-track {
-    width: 78px; height: 28px; border-radius: 999px; box-sizing: border-box; flex-shrink: 0;
-    background: var(--ck-paper); border: 1.5px solid var(--ck-line);
+    width: 78px; height: 28px; border-radius: 3px; box-sizing: border-box; flex-shrink: 0;
+    background: var(--sv-panel); border: 1px solid var(--sv-line);
   }
   .theme-toggle-track::before {
-    content: "DAY"; position: absolute; right: 11px; top: 50%; transform: translateY(-50%);
-    font: 600 10px/1 var(--fx-round); letter-spacing: .08em; color: var(--ck-dim); white-space: nowrap;
+    content: "DAY"; position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+    font: 400 11px/1 var(--fx-mono); letter-spacing: .1em; color: var(--sv-dim); white-space: nowrap;
   }
   .theme-toggle-thumb {
-    top: 3px; left: 4px; width: 19px; height: 19px; border-radius: 50%; font-size: 0;
-    background: var(--ck-tomato); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .18);
+    top: 3px; left: 4px; width: 20px; height: 20px; border-radius: 2px; font-size: 0;
+    background: var(--sv-amber); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .2);
   }
-  :root[data-theme="dark"] .theme-toggle-track { background: var(--ck-paper); }
-  :root[data-theme="dark"] .theme-toggle-track::before { content: "NIGHT"; left: 10px; right: auto; color: var(--ck-butter); }
-  :root[data-theme="dark"] .theme-toggle-thumb { transform: translateX(48px); background: var(--ck-butter); }
+  :root[data-theme="dark"] .theme-toggle-track { background: var(--sv-panel); }
+  :root[data-theme="dark"] .theme-toggle-track::before { content: "NIGHT"; left: 8px; right: auto; color: var(--sv-amber); }
+  :root[data-theme="dark"] .theme-toggle-thumb { transform: translateX(48px); background: var(--sv-green); }
 
-  /* Kartu = kartu resep: kertas, sudut bulat, jahitan putus-putus di dalam */
+  /* Kartu = panel HUD: sudut kotak + braket amber di 4 pojok */
   .glass-card, .card, .cal-group-card {
-    border-radius: 18px !important; border: 1px solid var(--ck-line);
+    border-radius: 4px !important; border: 1px solid var(--sv-line);
     backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
-    box-shadow: var(--ck-shadow);
+    box-shadow: var(--sv-shadow);
   }
-  .glass-card, .card { outline: 1.5px dashed var(--ck-line); outline-offset: -7px; }
-  .hub-card::after { display: none; }
-  .hub-card::before {
-    height: 8px; opacity: .9;
-    background: repeating-linear-gradient(90deg, var(--ck-tomato) 0 8px, transparent 8px 16px),
-      repeating-linear-gradient(90deg, color-mix(in srgb, var(--ck-tomato) 45%, transparent) 0 8px, transparent 8px 16px);
-    background-size: 100% 4px, 100% 4px; background-position: 0 0, 8px 4px; background-repeat: no-repeat;
+  .glass-card:not(.bottom-nav), .card:not(.bottom-nav) {
+    background:
+      linear-gradient(var(--sv-amber), var(--sv-amber)) left top / 14px 2px no-repeat,
+      linear-gradient(var(--sv-amber), var(--sv-amber)) left top / 2px 14px no-repeat,
+      linear-gradient(var(--sv-amber), var(--sv-amber)) right top / 14px 2px no-repeat,
+      linear-gradient(var(--sv-amber), var(--sv-amber)) right top / 2px 14px no-repeat,
+      linear-gradient(var(--sv-amber), var(--sv-amber)) left bottom / 14px 2px no-repeat,
+      linear-gradient(var(--sv-amber), var(--sv-amber)) left bottom / 2px 14px no-repeat,
+      linear-gradient(var(--sv-amber), var(--sv-amber)) right bottom / 14px 2px no-repeat,
+      linear-gradient(var(--sv-amber), var(--sv-amber)) right bottom / 2px 14px no-repeat,
+      var(--sv-panel) !important;
   }
+  .hub-card::before, .hub-card::after { display: none; }
 
-  /* Hero */
-  .cal-hero-value, .cal-left-value, .wt-now, .cal-card-head b, .cal-log-kcal, .cal-stat b {
-    font-family: var(--fx-round); font-weight: 600;
+  /* Angka = readout HUD */
+  .cal-hero-value, .cal-left-value, .wt-now, .cal-card-head b, .cal-stat b {
+    font-family: var(--fx-cond); font-weight: 700; letter-spacing: .02em;
   }
-  .cal-hero-value { color: var(--ck-ink); }
-  .hub-ico { border-radius: 50%; }
-  .hub-bar { height: 10px; background: var(--ck-track); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .08); }
+  .cal-log-kcal { font-family: var(--fx-mono); }
+  .cal-hero-value { color: var(--sv-ink); }
+  .hub-ico { border-radius: 3px; }
+  /* Meter Hunger: bar bersegmen */
+  .hub-bar {
+    height: 12px; border-radius: 2px;
+    background: repeating-linear-gradient(90deg, var(--sv-track) 0 9px, transparent 9px 11px);
+  }
   .hub-bar > span {
-    background: repeating-linear-gradient(-45deg, var(--fa) 0 6px, color-mix(in srgb, var(--fa) 82%, #fff) 6px 12px);
+    border-radius: 0;
+    background: repeating-linear-gradient(90deg, var(--fa) 0 9px, transparent 9px 11px);
   }
   .cal-macro .hub-bar { height: 8px; }
   .cal-macro .hub-bar > span {
-    background: repeating-linear-gradient(-45deg, var(--m) 0 6px, color-mix(in srgb, var(--m) 80%, #fff) 6px 12px);
+    background: repeating-linear-gradient(90deg, var(--m) 0 6px, transparent 6px 8px);
   }
+  .cal-macro .hub-bar { background: repeating-linear-gradient(90deg, var(--sv-track) 0 6px, transparent 6px 8px); }
   .cal-stat {
-    background: var(--ck-paper-2); border: 1px dashed var(--ck-line); border-radius: 14px;
+    background: var(--sv-panel-2); border: 1px solid var(--sv-line); border-left: 3px solid var(--sv-amber); border-radius: 3px;
   }
 
-  /* Tombol = tombol tomat bulat dengan "tekan" di bawah */
+  /* Tombol = tombol aksi amber kotak */
   .glass-card form button:not(.btn-secondary):not(.freq-chip):not(.cal-again-btn):not(.cal-delete-btn), .cal-btn, .btn-primary {
-    background: var(--ck-tomato) !important; color: #fff; border-radius: 999px !important; border: none;
-    font-family: var(--fx-round); font-weight: 600; letter-spacing: .02em;
-    box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .18);
+    background: var(--sv-amber) !important; color: var(--sv-on-amber); border-radius: 3px !important; border: none;
+    font-family: var(--fx-cond); font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+    box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .22);
   }
-  .glass-card form button:not(.btn-secondary):not(.freq-chip):not(.cal-again-btn):not(.cal-delete-btn):hover, .cal-btn:hover { filter: brightness(1.06); }
-  .glass-card form button:not(.btn-secondary):disabled, .cal-btn:disabled { background: var(--ck-track) !important; color: var(--ck-dim); box-shadow: none; }
-  .freq-chip, .cal-again-btn { background: var(--ck-paper-2); border-color: var(--ck-line); }
-  .freq-chip:hover, .cal-again-btn:hover { border-color: var(--ck-tomato); color: var(--ck-ink); }
+  .glass-card form button:not(.btn-secondary):not(.freq-chip):not(.cal-again-btn):not(.cal-delete-btn):hover, .cal-btn:hover { filter: brightness(1.07); }
+  .glass-card form button:not(.btn-secondary):disabled, .cal-btn:disabled { background: var(--sv-track) !important; color: var(--sv-dim); box-shadow: none; }
+  .freq-chip, .cal-again-btn { background: var(--sv-panel-2); border-color: var(--sv-line); border-radius: 3px; }
+  .freq-chip:hover, .cal-again-btn:hover { border-color: var(--sv-amber); color: var(--sv-ink); }
 
   /* Input */
   .glass-card form input[type="text"], .glass-card form input[type="number"], .glass-card form input[type="date"],
   .cal-food-textarea, .cal-field, .cal-date-input, .cal-date-btn {
-    background: var(--ck-paper); border-color: var(--ck-line); border-radius: 12px;
+    background: var(--sv-panel-2); border-color: var(--sv-line); border-radius: 3px;
   }
-  .cal-date-input { border-radius: 999px; }
-  .cal-date-btn { border-radius: 50%; }
-  .cal-date-title { font-family: var(--fx-round); font-weight: 600; font-size: 17px; }
+  .cal-date-title { font-family: var(--fx-cond); font-weight: 700; font-size: 18px; letter-spacing: .06em; text-transform: uppercase; }
 
-  /* Segmented tabs = tab map resep */
-  .segmented-tabs { background: var(--ck-track); border-radius: 999px; padding: 4px; }
-  .segmented-tab { border-radius: 999px; font-family: var(--fx-round); font-weight: 500; }
-  .segmented-tab.active { background: var(--ck-tomato); color: #fff; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .15); }
+  /* Segmented tabs */
+  .segmented-tabs { background: var(--sv-track); border-radius: 4px; padding: 3px; }
+  .segmented-tab { border-radius: 2px; font-family: var(--fx-cond); font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
+  .segmented-tab.active { background: var(--sv-amber); color: var(--sv-on-amber); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .2); }
 
-  /* Log harian = halaman buku resep bergaris */
-  .cal-group-head { font-family: var(--fx-round); font-weight: 600; color: var(--ck-tomato); letter-spacing: .06em; }
-  .cal-group-card {
-    background: linear-gradient(90deg, transparent 61px, color-mix(in srgb, var(--ck-tomato) 30%, transparent) 61px 62px, transparent 62px), var(--ck-paper);
-  }
-  .cal-log + .cal-log { border-top: 1px dashed var(--ck-line); }
-  .cal-log-time { font-family: var(--fx-round); color: var(--ck-tomato); font-weight: 500; }
-  .cal-mini { height: 5px; background: var(--ck-track); }
-  .cal-log-body { border-top-style: dashed; background: color-mix(in srgb, var(--ck-paper-2) 60%, transparent); }
-  .cal-past-note { border-radius: 14px; }
+  /* Log harian = daftar inventory */
+  .cal-group-head { font-family: var(--fx-cond); font-weight: 700; color: var(--sv-amber); letter-spacing: .14em; text-transform: uppercase; }
+  .cal-group-card { border-left: 3px solid var(--sv-amber) !important; }
+  .cal-log + .cal-log { border-top: 1px dashed var(--sv-line); }
+  .cal-log-time { font-family: var(--fx-mono); color: var(--sv-amber); }
+  .cal-mini { height: 5px; border-radius: 0; background: var(--sv-track); }
+  .cal-log-body { border-top-style: dashed; background: color-mix(in srgb, var(--sv-panel-2) 60%, transparent); }
+  .cal-past-note { border-radius: 3px; }
 
-  .wt-delta { font-family: var(--fx-round); }
-  .flash { border-radius: 14px; }
+  .wt-delta { font-family: var(--fx-mono); }
+  .flash { border-radius: 3px; }
 
-  /* Bottom nav = talenan kayu (kedua tema) */
+  /* Bottom nav = bar HUD gelap (kedua tema) */
   .bottom-nav, .bottom-nav.glass-card {
-    background: #6b4a33 !important; border: 1px solid #553a27 !important; outline: none;
-    box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .18), 0 8px 20px rgba(60, 35, 20, .25) !important;
+    background: #22261f !important; border: 1px solid #383e32 !important; border-radius: 6px !important;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, .3) !important;
     backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
   }
-  .bottom-nav a { color: #ead8c3; font-family: var(--fx-round); font-weight: 500; }
+  .bottom-nav a { color: #b9bba8; font-family: var(--fx-cond); font-weight: 600; letter-spacing: .06em; }
   .bottom-nav a:hover { color: #fff; }
-  .bottom-nav a.active { background: var(--ck-tomato); color: #fff; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .18); }
+  .bottom-nav a.active { background: #f0aa45; color: #1d201b; border-radius: 3px; }
 `;
 
 function addDaysKey(dateKey, days) {
@@ -815,8 +828,8 @@ ${faviconLink("calorie")}
 <style>${CALORIE_PAGE_CSS}</style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=Nunito:wght@400;500;600;700&display=swap">
-<style>${CALORIE_KITCHEN_CSS}</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=Share+Tech+Mono&display=swap">
+<style>${CALORIE_SURVIVAL_CSS}</style>
 </head>
 <body>
   <div class="container">

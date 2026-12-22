@@ -38,11 +38,17 @@ export const GRIND_SYS_CSS = `
     --hub-track: rgba(255, 255, 255, .07); --hub-on-accent: #04101e; --hub-tint: 18%; --hub-glow: .14;
 
     color-scheme: dark;
-    background-image:
-      linear-gradient(rgba(94, 231, 255, .035) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(94, 231, 255, .035) 1px, transparent 1px),
-      var(--gradient-mesh);
-    background-size: 32px 32px, 32px 32px, auto;
+    background: #060b16;
+  }
+  /* Background: layer fixed (bukan background-attachment: fixed, yg diabaikan di mobile & bikin
+     blob radial melar sepanjang halaman). Glow biru lembut di atas + vignette gelap di pinggir. */
+  body.sys-theme::before {
+    content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(ellipse 90% 55% at 50% -8%, rgba(46, 120, 220, .30), transparent 70%),
+      radial-gradient(ellipse 60% 40% at 100% 100%, rgba(94, 231, 255, .06), transparent 70%),
+      radial-gradient(ellipse 120% 90% at 50% 40%, transparent 55%, rgba(0, 0, 0, .55) 100%),
+      linear-gradient(180deg, #0a1428 0%, #060b16 60%, #04070f 100%);
   }
   /* Toggle light/dark nggak ada efeknya di halaman ini (tema selalu gelap). */
   body.sys-theme .theme-toggle { display: none; }

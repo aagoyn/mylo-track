@@ -559,6 +559,18 @@ const SPENDING_ARCADE_CSS = `
     color: #fff; text-shadow: 2px 2px 0 #2a1a12;
   }
   :root[data-theme="light"] .txn-group-head, :root[data-theme="light"] .txn-group-head span:last-child { text-shadow: 1px 1px 0 #2a1a12, 2px 2px 0 #2a1a12; }
+  /* Navbar light: bar HUD cokelat tua (tanpa strip bata), tab aktif = blok koin timbul */
+  :root[data-theme="light"] .bottom-nav.glass-card {
+    background: #2a1a12 !important; border: 3px solid #2a1a12 !important;
+    box-shadow: inset 0 2px 0 rgba(255,255,255,.12), 4px 4px 0 rgba(42,26,18,.35) !important;
+    padding: 5px; gap: 5px;
+  }
+  :root[data-theme="light"] .bottom-nav a { color: #f3dfb8; }
+  :root[data-theme="light"] .bottom-nav a:hover { color: #fff; background: rgba(255,255,255,.07); }
+  :root[data-theme="light"] .bottom-nav a.active {
+    background: var(--ar-coin); color: #2a1a12;
+    box-shadow: inset -3px -3px 0 rgba(0,0,0,.22), inset 3px 3px 0 rgba(255,255,255,.55);
+  }
   :root[data-theme="light"] h2::before { color: var(--ar-coin); text-shadow: 2px 2px 0 #2a1a12; }
 `;
 

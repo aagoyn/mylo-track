@@ -380,6 +380,9 @@ const SPENDING_ARCADE_CSS = `
   .modal-dialog-header h3 { font-size: 20px; font-weight: 400; }
   .bottom-nav a { font-size: 14.5px; font-weight: 400; }
   .chart-legend { font-size: 15px; }
+  .txn-title, .txn-filter input { font-family: var(--fx-term); letter-spacing: .02em; }
+  .txn-title { font-size: 19px; font-weight: 400; line-height: 1.15; }
+  .txn-filter input { font-size: 17px; }
 `;
 
 // Satu panel tab Category Breakdown (Today/This Week/This Month) - micro-bar proporsi per

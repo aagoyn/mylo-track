@@ -105,7 +105,22 @@ export const GRIND_SYS_CSS = `
 
   /* ---- Tombol ---- */
   body.sys-theme button, body.sys-theme .btn-secondary, body.sys-theme .segmented-tab { border-radius: 3px; font-family: var(--sys-mono); letter-spacing: .04em; }
-  body.sys-theme form button[type="submit"]:not(.quick-log-tile):not(.btn-secondary):not(.link-btn) {
+  /* Level card -> kartu Today di bawahnya jangan mepet */
+  body.sys-theme .card.lv-card { margin-bottom: 26px; }
+  /* Tombol aksi utama (Log Gym/Log Run/Complete...) - "command" RPG: warna aksen sport (--fa),
+     sudut tajam, mono uppercase, glow. */
+  body.sys-theme .btn-primary {
+    --b: var(--fa, var(--sys-cyan));
+    border-radius: 3px; font-family: var(--sys-mono); font-weight: 800; letter-spacing: .1em; text-transform: uppercase;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--b) 35%, #0a1428), color-mix(in srgb, var(--b) 80%, #0a1428)) !important;
+    color: #fff !important; border: 1px solid var(--b) !important;
+    box-shadow: 0 0 12px color-mix(in srgb, var(--b) 35%, transparent), inset 0 0 12px color-mix(in srgb, var(--b) 25%, transparent);
+    text-shadow: 0 0 6px color-mix(in srgb, var(--b) 70%, transparent);
+    transition: box-shadow .2s, filter .2s;
+  }
+  body.sys-theme .btn-primary:hover { filter: brightness(1.15); box-shadow: 0 0 20px color-mix(in srgb, var(--b) 55%, transparent), inset 0 0 14px color-mix(in srgb, var(--b) 35%, transparent); }
+  body.sys-theme .btn-primary .svg-icon { filter: drop-shadow(0 0 3px var(--b)); }
+  body.sys-theme form button[type="submit"]:not(.quick-log-tile):not(.btn-secondary):not(.link-btn):not(.btn-primary) {
     background: linear-gradient(135deg, #2a6fd6, var(--sys-cyan)); color: #04101e; font-weight: 800; text-transform: uppercase;
     border: none; box-shadow: 0 0 14px rgba(94,231,255,.35);
   }

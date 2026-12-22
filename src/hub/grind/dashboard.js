@@ -236,16 +236,11 @@ function raceRibbonHtml(upcomingRace) {
 
 // Hero race di paling atas /hub/grind - countdown besar + judul race (catatan race sengaja nggak ditampilin; dulu kalimat sesudah judul di
 // race_name). Ganti ribbon kecil yang dulu nempel di kartu Today halaman ini.
-// Belum ada race ke depan -> 1 baris tipis "No active quest" + tombol Register Race (buka
-// raceModalHtml). Ada race -> race hero + tombol edit kecil.
+// Belum ada race ke depan -> nggak render apa-apa (register race lewat tombol "+ Race" di
+// header Schedule). Ada race -> race hero + tombol edit kecil.
 function raceHeroHtml(upcomingRace) {
   const diff = upcomingRace ? daysUntil(upcomingRace.plan_date) : -1;
-  if (diff < 0) {
-    return `<div class="race-quest-empty">
-      <span class="race-quest-empty-label">[ No active quest ]</span>
-      <button type="button" class="race-quest-btn" data-race-open="new">${svgIconLabel("plus", "Register Race", { size: 13 })}</button>
-    </div>`;
-  }
+  if (diff < 0) return "";
   const title = raceShortTitle(upcomingRace.race_name);
   const phase = upcomingRace.phase ? ` · Week ${upcomingRace.week_num || "?"} ${upcomingRace.phase}` : "";
   const count =
@@ -646,12 +641,6 @@ const GRIND_PAGE_CSS = `
   .race-hero-edit:hover { color: var(--fa); border-color: var(--fa); }
   .race-hero-edit .svg-icon { margin: 0; }
   .race-hero .race-hero-count { padding-right: 26px; }
-  .race-quest-empty {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; margin-bottom: 4px;
-    border: 1px dashed color-mix(in srgb, var(--c-race) 45%, transparent); border-radius: 4px;
-    background: color-mix(in srgb, var(--c-race) 5%, transparent);
-  }
-  .race-quest-empty-label { font-family: var(--sys-mono, monospace); font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--text-dim); }
   .race-quest-btn {
     width: auto; margin: 0; padding: 5px 10px; font-size: 11.5px; font-weight: 700; cursor: pointer; border-radius: 3px;
     background: color-mix(in srgb, var(--c-race) 12%, transparent); color: var(--c-race);

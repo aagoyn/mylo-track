@@ -172,16 +172,16 @@ const SPENDING_PAGE_CSS = `
 // Tema "Arcade 8-bit" khusus /dashboard/spending - tiap core fitur punya genre game sendiri
 // (Hub = Guild Hall fantasy, Grind = status window RPG, Spending = arcade). Kerangka layout &
 // bottom nav tetap sama, yang diganti cuma "kulit": token warna, font pixel, border tegas +
-// bayangan keras (tanpa blur kaca), bar bersegmen kayak HP/credit meter. Light = flyer arcade
-// (krem + tinta), dark = kabinet CRT (indigo + neon + scanline tipis).
+// bayangan keras (tanpa blur kaca), bar bersegmen kayak HP/credit meter. Light = platformer retro
+// (langit biru + awan pixel + strip bata), dark = kabinet CRT (indigo + neon + scanline tipis).
 const SPENDING_ARCADE_CSS = `
   :root {
-    --ar-bg: #f3efe2; --ar-panel: #fffdf6; --ar-panel-2: #f7f2e3;
-    --ar-ink: #1f1b3a; --ar-line: #1f1b3a; --ar-drop: #1f1b3a;
-    --ar-dim: #6b6585; --ar-track: #e6dfca;
-    --ar-pink: #d6286f; --ar-cyan: #0f86a6; --ar-coin: #f2b90c; --ar-green: #1d9a55; --ar-red: #d93a2b;
-    --ar-score: #1f1b3a; --ar-score-shadow: #f2b90c;
-    --ar-grid: rgba(31, 27, 58, 0.07);
+    --ar-bg: #fff3d6; --ar-panel: #fff8e6; --ar-panel-2: #fdecc4;
+    --ar-ink: #2a1a12; --ar-line: #2a1a12; --ar-drop: #2a1a12;
+    --ar-dim: #7b5b40; --ar-track: #f0dcae;
+    --ar-pink: #d8402c; --ar-cyan: #1d6fd1; --ar-coin: #ffc21a; --ar-green: #23a046; --ar-red: #d8402c;
+    --ar-score: #2a1a12; --ar-score-shadow: #ffc21a;
+    --ar-grid: transparent;
     --fx-pixel: "Press Start 2P", ui-monospace, "Courier New", monospace;
     --fx-term: "VT323", ui-monospace, "Courier New", monospace;
   }
@@ -358,7 +358,17 @@ const SPENDING_ARCADE_CSS = `
   .txn-amount { font-size: 15px; }
   .txn-cat-static { border-radius: 0; background: transparent; border: 2px solid currentColor; padding: 1px 8px; }
   .txn-edit-btn { border-radius: 0; }
-  .txn-item .category-select { border-radius: 0 !important; border: 2px solid var(--ar-line) !important; background-color: var(--ar-bg) !important; color: var(--ar-ink) !important; }
+  /* Dropdown kategori: chip lembut ber-tint warna kategori (bukan kotak border hitam tebal) */
+  .txn-item .category-select {
+    border-radius: 0 !important; color: var(--ar-ink) !important;
+    border: 1.5px solid color-mix(in srgb, var(--cat, var(--ar-dim)) 45%, transparent) !important;
+    background-color: color-mix(in srgb, var(--cat, var(--ar-dim)) 12%, transparent) !important;
+    transition: border-color .15s ease, background-color .15s ease;
+  }
+  .txn-item .category-select:hover, .txn-item .category-select:focus-visible {
+    border-color: var(--cat, var(--ar-line)) !important;
+    background-color: color-mix(in srgb, var(--cat, var(--ar-dim)) 22%, transparent) !important;
+  }
   .empty-state { }
   .flash { border-radius: 0; border: 2px solid currentColor; }
 
@@ -416,6 +426,140 @@ const SPENDING_ARCADE_CSS = `
   .txn-title, .txn-filter input { font-family: var(--fx-term); letter-spacing: .02em; }
   .txn-title { font-size: 19px; font-weight: 400; line-height: 1.15; }
   .txn-filter input { font-size: 17px; }
+  /* ===== Light = "platformer retro": langit biru, awan pixel, panel ber-strip bata, tanah rumput.
+     Orisinal (bukan aset game manapun); dark tetap kabinet CRT. ===== */
+  :root[data-theme="light"] body {
+    background-color: #8fd0ff;
+    background-image: linear-gradient(180deg, #5cb6ff 0%, #9ad6ff 55%, #cdeeff 100%);
+    background-size: auto; background-attachment: fixed;
+  }
+  :root[data-theme="light"] body::before {
+    content: ""; position: absolute; left: 0; top: 0; width: 8px; height: 8px; z-index: -1; pointer-events: none;
+    background: transparent; opacity: .85;
+    box-shadow:
+      calc(6vw + 32px) 70px 0 #fff,
+      calc(6vw + 40px) 70px 0 #fff,
+      calc(6vw + 48px) 70px 0 #fff,
+      calc(6vw + 16px) 78px 0 #fff,
+      calc(6vw + 24px) 78px 0 #fff,
+      calc(6vw + 32px) 78px 0 #fff,
+      calc(6vw + 40px) 78px 0 #fff,
+      calc(6vw + 48px) 78px 0 #fff,
+      calc(6vw + 56px) 78px 0 #fff,
+      calc(6vw + 72px) 78px 0 #fff,
+      calc(6vw + 80px) 78px 0 #fff,
+      calc(6vw + 8px) 86px 0 #fff,
+      calc(6vw + 16px) 86px 0 #fff,
+      calc(6vw + 24px) 86px 0 #fff,
+      calc(6vw + 32px) 86px 0 #fff,
+      calc(6vw + 40px) 86px 0 #fff,
+      calc(6vw + 48px) 86px 0 #fff,
+      calc(6vw + 56px) 86px 0 #fff,
+      calc(6vw + 64px) 86px 0 #fff,
+      calc(6vw + 72px) 86px 0 #fff,
+      calc(6vw + 80px) 86px 0 #fff,
+      calc(6vw + 88px) 86px 0 #fff,
+      calc(6vw + 0px) 94px 0 #fff,
+      calc(6vw + 8px) 94px 0 #fff,
+      calc(6vw + 16px) 94px 0 #fff,
+      calc(6vw + 24px) 94px 0 #fff,
+      calc(6vw + 32px) 94px 0 #fff,
+      calc(6vw + 40px) 94px 0 #fff,
+      calc(6vw + 48px) 94px 0 #fff,
+      calc(6vw + 56px) 94px 0 #fff,
+      calc(6vw + 64px) 94px 0 #fff,
+      calc(6vw + 72px) 94px 0 #fff,
+      calc(6vw + 80px) 94px 0 #fff,
+      calc(6vw + 88px) 94px 0 #fff,
+      calc(68vw + 32px) 40px 0 #fff,
+      calc(68vw + 40px) 40px 0 #fff,
+      calc(68vw + 48px) 40px 0 #fff,
+      calc(68vw + 16px) 48px 0 #fff,
+      calc(68vw + 24px) 48px 0 #fff,
+      calc(68vw + 32px) 48px 0 #fff,
+      calc(68vw + 40px) 48px 0 #fff,
+      calc(68vw + 48px) 48px 0 #fff,
+      calc(68vw + 56px) 48px 0 #fff,
+      calc(68vw + 72px) 48px 0 #fff,
+      calc(68vw + 80px) 48px 0 #fff,
+      calc(68vw + 8px) 56px 0 #fff,
+      calc(68vw + 16px) 56px 0 #fff,
+      calc(68vw + 24px) 56px 0 #fff,
+      calc(68vw + 32px) 56px 0 #fff,
+      calc(68vw + 40px) 56px 0 #fff,
+      calc(68vw + 48px) 56px 0 #fff,
+      calc(68vw + 56px) 56px 0 #fff,
+      calc(68vw + 64px) 56px 0 #fff,
+      calc(68vw + 72px) 56px 0 #fff,
+      calc(68vw + 80px) 56px 0 #fff,
+      calc(68vw + 88px) 56px 0 #fff,
+      calc(68vw + 0px) 64px 0 #fff,
+      calc(68vw + 8px) 64px 0 #fff,
+      calc(68vw + 16px) 64px 0 #fff,
+      calc(68vw + 24px) 64px 0 #fff,
+      calc(68vw + 32px) 64px 0 #fff,
+      calc(68vw + 40px) 64px 0 #fff,
+      calc(68vw + 48px) 64px 0 #fff,
+      calc(68vw + 56px) 64px 0 #fff,
+      calc(68vw + 64px) 64px 0 #fff,
+      calc(68vw + 72px) 64px 0 #fff,
+      calc(68vw + 80px) 64px 0 #fff,
+      calc(68vw + 88px) 64px 0 #fff,
+      calc(38vw + 32px) 150px 0 #fff,
+      calc(38vw + 40px) 150px 0 #fff,
+      calc(38vw + 48px) 150px 0 #fff,
+      calc(38vw + 16px) 158px 0 #fff,
+      calc(38vw + 24px) 158px 0 #fff,
+      calc(38vw + 32px) 158px 0 #fff,
+      calc(38vw + 40px) 158px 0 #fff,
+      calc(38vw + 48px) 158px 0 #fff,
+      calc(38vw + 56px) 158px 0 #fff,
+      calc(38vw + 72px) 158px 0 #fff,
+      calc(38vw + 80px) 158px 0 #fff,
+      calc(38vw + 8px) 166px 0 #fff,
+      calc(38vw + 16px) 166px 0 #fff,
+      calc(38vw + 24px) 166px 0 #fff,
+      calc(38vw + 32px) 166px 0 #fff,
+      calc(38vw + 40px) 166px 0 #fff,
+      calc(38vw + 48px) 166px 0 #fff,
+      calc(38vw + 56px) 166px 0 #fff,
+      calc(38vw + 64px) 166px 0 #fff,
+      calc(38vw + 72px) 166px 0 #fff,
+      calc(38vw + 80px) 166px 0 #fff,
+      calc(38vw + 88px) 166px 0 #fff,
+      calc(38vw + 0px) 174px 0 #fff,
+      calc(38vw + 8px) 174px 0 #fff,
+      calc(38vw + 16px) 174px 0 #fff,
+      calc(38vw + 24px) 174px 0 #fff,
+      calc(38vw + 32px) 174px 0 #fff,
+      calc(38vw + 40px) 174px 0 #fff,
+      calc(38vw + 48px) 174px 0 #fff,
+      calc(38vw + 56px) 174px 0 #fff,
+      calc(38vw + 64px) 174px 0 #fff,
+      calc(38vw + 72px) 174px 0 #fff,
+      calc(38vw + 80px) 174px 0 #fff,
+      calc(38vw + 88px) 174px 0 #fff;
+  }
+  :root[data-theme="light"] body::after {
+    content: ""; position: fixed; left: 0; right: 0; bottom: 0; height: 36px; z-index: -1; pointer-events: none;
+    background:
+      linear-gradient(180deg, #3fb94f 0 7px, #2a1a12 7px 9px, transparent 9px),
+      linear-gradient(180deg, transparent 0 21px, #2a1a12 21px 23px, transparent 23px),
+      repeating-linear-gradient(90deg, transparent 0 30px, #2a1a12 30px 32px),
+      #c8732e;
+  }
+  :root[data-theme="light"] .glass-card, :root[data-theme="light"] .chart-card, :root[data-theme="light"] .card {
+    background:
+      linear-gradient(#2a1a12, #2a1a12) 0 10px / 100% 2px no-repeat,
+      linear-gradient(180deg, transparent 0 4px, #2a1a12 4px 5px, transparent 5px) 0 0 / 100% 10px no-repeat,
+      repeating-linear-gradient(90deg, #c8732e 0 18px, #2a1a12 18px 20px) 0 0 / 100% 10px no-repeat,
+      var(--ar-panel) !important;
+  }
+  :root[data-theme="light"] header h1, :root[data-theme="light"] h2, :root[data-theme="light"] .txn-group-head, :root[data-theme="light"] .txn-group-head span:last-child {
+    color: #fff; text-shadow: 2px 2px 0 #2a1a12;
+  }
+  :root[data-theme="light"] .txn-group-head, :root[data-theme="light"] .txn-group-head span:last-child { text-shadow: 1px 1px 0 #2a1a12, 2px 2px 0 #2a1a12; }
+  :root[data-theme="light"] h2::before { color: var(--ar-coin); text-shadow: 2px 2px 0 #2a1a12; }
 `;
 
 // Satu panel tab Category Breakdown (Today/This Week/This Month) - micro-bar proporsi per

@@ -244,6 +244,14 @@ function fmt(n) {
   return Math.round(n).toLocaleString("en-US");
 }
 
+// Sisa sesi minggu ini biar "streak safe" (minimal STREAK_GYM gym + STREAK_RUN run), bukan target mentahnya.
+function streakNeedLabel(w) {
+  const gym = Math.max(0, STREAK_GYM - w.gymDays);
+  const run = Math.max(0, STREAK_RUN - w.runDays);
+  const parts = [gym ? `${gym} gym` : "", run ? `${run} run` : ""].filter(Boolean);
+  return `${parts.join(" + ")} more for streak`;
+}
+
 // Kartu level gaya "RPG status window" - sengaja selalu gelap (nggak ikut light theme) biar kerasa
 // kayak jendela sistem di game; warna pakai token lokal --sys-* (lihat GRIND_LEVEL_CSS).
 export function grindLevelCardHtml(lv) {
@@ -255,7 +263,7 @@ export function grindLevelCardHtml(lv) {
     ? `<span class="lv-stamp lv-stamp-done">${svgIcon("check", { size: 11 })}Cleared +${XP.questClear} XP</span>`
     : w.safe
       ? `<span class="lv-stamp lv-stamp-safe">${svgIcon("shieldCheck", { size: 11 })}Streak safe</span>`
-      : `<span class="lv-stamp lv-stamp-warn">Need ${STREAK_GYM} gym + ${STREAK_RUN} run</span>`;
+      : `<span class="lv-stamp lv-stamp-warn">${streakNeedLabel(w)}</span>`;
 
   const yearGymPct = Math.min(100, (lv.year.gym / YEAR_GYM_TARGET) * 100);
   const yearKmPct = Math.min(100, (lv.year.km / YEAR_RUN_KM_TARGET) * 100);

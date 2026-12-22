@@ -82,6 +82,217 @@ const CLOCKED_PAGE_CSS = `
   .ck-empty { padding: 18px; text-align: center; color: var(--text-dim); font-size: 13px; }
 `;
 
+// Tema "Racing HUD" khusus /hub/clocked - tiap core fitur punya genre game sendiri (Hub = Guild
+// Hall, Grind = status window RPG, Spending = arcade, Clocked = balapan). Kerangka layout & bottom
+// nav tetap, yang diganti cuma kulit: panel bersudut potong, font HUD, angka telemetri, lampu
+// start (idle = merah, jalan = hijau, selesai = bendera kotak-kotak), bar lap bersegmen.
+// Light = sirkuit siang (aspal terang + kerb merah-putih), dark = kokpit malam (karbon + neon).
+const CLOCKED_RACING_CSS = `
+  :root {
+    --rc-bg: #e9ebef; --rc-panel: #ffffff; --rc-panel-2: #f3f4f7;
+    --rc-ink: #14161c; --rc-dim: #5b6170; --rc-line: #cfd3dc; --rc-track: #dfe2e8;
+    --rc-red: #e10600; --rc-yellow: #e9a800; --rc-green: #12a058; --rc-cyan: #0a72d6;
+    --rc-score: #14161c; --rc-carbon: rgba(20, 22, 28, 0.035);
+    --fx-hud: "Orbitron", ui-sans-serif, system-ui, sans-serif;
+    --fx-ui: "Chakra Petch", ui-sans-serif, system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --rc-bg: #0a0c11; --rc-panel: #131720; --rc-panel-2: #1a1f2b;
+      --rc-ink: #f1f3f8; --rc-dim: #8b93a7; --rc-line: #262c3a; --rc-track: #212734;
+      --rc-red: #ff2d3a; --rc-yellow: #ffd21f; --rc-green: #2bff88; --rc-cyan: #39b6ff;
+      --rc-score: #ffd21f; --rc-carbon: rgba(255, 255, 255, 0.025);
+    }
+  }
+  :root[data-theme="dark"] {
+    --rc-bg: #0a0c11; --rc-panel: #131720; --rc-panel-2: #1a1f2b;
+    --rc-ink: #f1f3f8; --rc-dim: #8b93a7; --rc-line: #262c3a; --rc-track: #212734;
+    --rc-red: #ff2d3a; --rc-yellow: #ffd21f; --rc-green: #2bff88; --rc-cyan: #39b6ff;
+    --rc-score: #ffd21f; --rc-carbon: rgba(255, 255, 255, 0.025);
+  }
+  /* Di-scope ke body biar menang dari blok dark DASHBOARD_CSS (sama kayak tema arcade Spending) */
+  body {
+    --bg: var(--rc-bg); --surface: var(--rc-panel); --surface-hover: var(--rc-panel-2);
+    --text: var(--rc-ink); --text-muted: var(--rc-dim); --text-dim: var(--rc-dim);
+    --border: var(--rc-line); --accent: var(--rc-red); --accent-hover: var(--rc-red);
+    --c-clock: var(--rc-red); --c-spend: var(--rc-cyan); --c-rest: var(--rc-dim);
+    --success: var(--rc-green); --warning: var(--rc-yellow);
+    --hub-track: var(--rc-track); --hub-tint: 16%;
+    --glass-bg: var(--rc-panel); --glass-border: var(--rc-line);
+    --glass-list-bg: var(--rc-panel); --glass-list-border: var(--rc-line);
+    --glass-shadow: none;
+    /* serat karbon tipis */
+    --gradient-mesh:
+      repeating-linear-gradient(45deg, var(--rc-carbon) 0 2px, transparent 2px 6px),
+      repeating-linear-gradient(-45deg, var(--rc-carbon) 0 2px, transparent 2px 6px);
+    font-family: var(--fx-ui);
+  }
+  /* Kerb merah-putih di atas halaman (ikut scroll) */
+  body::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 0; height: 6px; pointer-events: none; z-index: 1;
+    background: repeating-linear-gradient(90deg, var(--rc-red) 0 22px, #f4f4f4 22px 44px);
+  }
+
+  /* Header */
+  header h1 {
+    font-family: var(--fx-hud); font-style: italic; font-weight: 800; font-size: 20px;
+    text-transform: uppercase; letter-spacing: .04em;
+  }
+  .header-icon-badge {
+    border-radius: 0; background: var(--rc-red); color: #fff;
+    clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); width: 42px;
+  }
+  h2 {
+    font-family: var(--fx-hud); font-style: italic; font-weight: 700; font-size: 13px;
+    color: var(--rc-ink); letter-spacing: .08em; display: flex; align-items: center; gap: 8px;
+  }
+  h2::before {
+    content: ""; width: 18px; height: 10px; flex-shrink: 0;
+    background: repeating-linear-gradient(115deg, var(--rc-red) 0 3px, transparent 3px 6px);
+  }
+
+  /* Toggle tema = saklar kokpit: kotak miring, knob merah, label DAY / NIGHT */
+  .theme-toggle-track {
+    width: 64px; height: 26px; border-radius: 0; background: var(--rc-panel); box-sizing: border-box;
+    border: 1.5px solid var(--rc-line); clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  }
+  .theme-toggle-track::before {
+    content: "DAY"; position: absolute; right: 9px; top: 50%; transform: translateY(-50%);
+    font: italic 700 9px/1 var(--fx-hud); letter-spacing: .08em; color: var(--rc-dim);
+  }
+  .theme-toggle-thumb {
+    top: 3px; left: 6px; width: 20px; height: 17px; border-radius: 0; font-size: 0;
+    background: var(--rc-red); box-shadow: none;
+    clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+  }
+  :root[data-theme="dark"] .theme-toggle-track { background: var(--rc-panel); }
+  :root[data-theme="dark"] .theme-toggle-track::before { content: "NIGHT"; left: 9px; right: auto; color: var(--rc-yellow); }
+  :root[data-theme="dark"] .theme-toggle-thumb { transform: translateX(29px); background: var(--rc-yellow); }
+  @media (prefers-reduced-motion: reduce) { .theme-toggle-thumb { transition: none; } }
+
+  /* Panel HUD: sudut kanan-atas & kiri-bawah dipotong, tanpa kaca/blur */
+  .glass-card, .card {
+    border-radius: 0 !important; border: 1px solid var(--rc-line) !important;
+    background: var(--rc-panel) !important; box-shadow: none !important;
+    backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+    clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  }
+  .card-label { font-family: var(--fx-ui); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; font-size: 12.5px; }
+  .card-sub { font-size: 13px; }
+
+  /* Kartu utama = dashboard mobil: strip merah kiri + lampu start */
+  .clocked-main-card { box-shadow: inset 4px 0 0 var(--rc-red) !important; }
+  .clocked-main-card::before {
+    content: ""; display: block; margin: 0 auto 14px; width: 110px; height: 14px;
+    --light: var(--rc-red);
+    background: radial-gradient(circle, var(--light) 0 5px, color-mix(in srgb, var(--rc-ink) 18%, transparent) 5.5px 6.5px, transparent 7px) 0 0 / 22px 14px repeat-x;
+    filter: drop-shadow(0 0 4px color-mix(in srgb, var(--light) 55%, transparent));
+  }
+  .clocked-main-card.ck-state-running::before { --light: var(--rc-green); }
+  .clocked-main-card.ck-state-off::before { --light: var(--rc-track); filter: none; }
+  .clocked-main-card.ck-state-done::before {
+    width: 120px; height: 12px; filter: none;
+    background: repeating-conic-gradient(var(--rc-ink) 0 25%, var(--rc-panel) 0 50%) 0 0 / 12px 12px;
+  }
+  .clocked-main-card .card-sub { text-transform: uppercase; letter-spacing: .1em; font-size: 12px; font-weight: 600; }
+  .clocked-main-card .card-value {
+    font-family: var(--fx-hud); font-weight: 800; font-size: 26px; color: var(--rc-score);
+    font-variant-numeric: tabular-nums; letter-spacing: .02em;
+  }
+  #clocked-countdown { font-size: 32px; font-style: italic; }
+  @media (max-width: 420px) { #clocked-countdown { font-size: 26px; } }
+
+  /* Bar lap: progres 9 jam, bersegmen kayak rev meter */
+  .ck-lap {
+    position: relative; height: 10px; margin: 12px auto 4px; max-width: 280px; background: var(--rc-track);
+    clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  }
+  .ck-lap span {
+    display: block; height: 100%; transition: width .6s ease;
+    background: repeating-linear-gradient(90deg, var(--rc-green) 0 7px, transparent 7px 9px);
+  }
+  .ck-lap.is-full span { background: repeating-linear-gradient(90deg, var(--rc-yellow) 0 7px, transparent 7px 9px); }
+  .ck-lap-meta {
+    display: flex; justify-content: space-between; max-width: 280px; margin: 0 auto;
+    font: italic 700 9.5px/1.4 var(--fx-hud); letter-spacing: .08em; color: var(--rc-dim);
+  }
+
+  /* Tombol: miring, merah = GO */
+  .btn-primary, .glass-card form button:not(.btn-secondary) {
+    border-radius: 0; background: var(--rc-red); color: #fff; border: none;
+    font-family: var(--fx-hud); font-style: italic; font-weight: 700; text-transform: uppercase; letter-spacing: .08em;
+    clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  }
+  .btn-primary:hover:not(:disabled), .glass-card form button:not(.btn-secondary):hover { background: var(--rc-red); filter: brightness(1.1); }
+  .btn-primary:disabled, .glass-card form button:not(.btn-secondary):disabled {
+    background: var(--rc-track); color: var(--rc-dim); opacity: 1; filter: none; cursor: not-allowed;
+  }
+  .clocked-action-row { width: min(260px, 100%); }
+  .clocked-action-row button { padding-top: 11px; padding-bottom: 11px; font-size: 14px; }
+  .btn-secondary, .glass-card form button.btn-secondary {
+    border-radius: 0; border: 1px solid var(--rc-line); color: var(--rc-ink); font-weight: 600;
+    clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); padding-left: 14px; padding-right: 14px;
+  }
+  .btn-secondary:hover:not(:disabled), .glass-card form button.btn-secondary:hover { background: var(--rc-panel-2); border-color: var(--rc-red); }
+
+  /* Pill mode = tag tim miring */
+  .mode-pill {
+    border-radius: 0; padding: 3px 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; font-size: 11px;
+    clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  }
+
+  /* Ringkasan bulan = panel telemetri */
+  .ck-stat {
+    border-radius: 0; border: 1px solid var(--rc-line); border-top: 2px solid var(--rc-red); background: var(--rc-panel);
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%);
+  }
+  .ck-stat-label { font-weight: 600; letter-spacing: .08em; }
+  .ck-stat-value { font-family: var(--fx-hud); font-weight: 700; font-size: 18px; color: var(--rc-score); }
+  .ck-stat-value small { font-family: var(--fx-ui); }
+
+  /* History = lap timing board */
+  .ck-week-title { font-family: var(--fx-hud); font-style: italic; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; font-size: 12px; }
+  .ck-week-meta { font-family: var(--fx-ui); font-weight: 600; letter-spacing: .03em; }
+  .ck-list {
+    border-radius: 0; background: var(--rc-panel);
+    clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  }
+  .ck-row { border-top: 1px solid var(--rc-line); }
+  .ck-row.is-today { box-shadow: inset 3px 0 0 var(--ck); }
+  .ck-date {
+    border-radius: 0; width: 46px;
+    clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  }
+  .ck-dow { font-family: var(--fx-ui); letter-spacing: .1em; }
+  .ck-day { font-family: var(--fx-hud); font-style: italic; font-weight: 800; }
+  .ck-times, .ck-dur { font-family: var(--fx-hud); font-size: 12.5px; letter-spacing: .02em; }
+  .ck-dur { font-weight: 700; }
+  .ck-bar {
+    height: 6px; border-radius: 0; clip-path: polygon(3px 0, 100% 0, calc(100% - 3px) 100%, 0 100%);
+  }
+  .ck-bar span { border-radius: 0; background: repeating-linear-gradient(90deg, var(--ck) 0 6px, transparent 6px 8px); }
+  .ck-bar.met span { background: repeating-linear-gradient(90deg, var(--rc-green) 0 6px, transparent 6px 8px); }
+  .ck-live { font-family: var(--fx-hud); font-weight: 700; }
+  .ck-live::before { border-radius: 0; transform: skewX(-15deg); }
+
+  .flash { border-radius: 0; border-left: 4px solid currentColor; }
+
+  /* Bottom nav = strip kokpit gelap, tab aktif merah miring (di kedua tema) */
+  .bottom-nav, .bottom-nav.glass-card {
+    border-radius: 0 !important; background: #0f1218 !important; border: 1px solid #262c3a !important;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, .25) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+    clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+  }
+  .bottom-nav a { border-radius: 0; color: #a9b0c2; font-family: var(--fx-ui); font-weight: 600; letter-spacing: .03em; }
+  .bottom-nav a:hover { color: #fff; }
+  .bottom-nav a.active {
+    background: var(--rc-red); color: #fff;
+    clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  }
+
+  @media (prefers-reduced-motion: reduce) { .ck-lap span { transition: none; } }
+`;
+
 const MODE_ICON = { WFO: "building", WFH: "home", OFF: "umbrella" };
 const MODE_LABEL = { WFO: "WFO", WFH: "WFH", OFF: "Off" };
 const MODE_DESCRIPTION = { WFO: "Work from office", WFH: "Work from home", OFF: "Day off" };
@@ -265,6 +476,38 @@ function overrideSectionHtml(excludeMode, { label = "Change today to" } = {}) {
     </div>`;
 }
 
+// Bar "lap" progres 9 jam di kartu utama (tema racing) - lebar di-render server, lalu di-update
+// tiap 30 detik di client biar ikut jalan tanpa reload.
+function lapBarHtml(clockInAt) {
+  const pct = Math.min(100, Math.max(0, ((Date.now() - new Date(clockInAt)) / CLOCK_OUT_AFTER_MS) * 100));
+  return `<div class="ck-lap${pct >= 100 ? " is-full" : ""}" id="clocked-lap" aria-hidden="true"><span style="width:${pct.toFixed(1)}%"></span></div>
+    <div class="ck-lap-meta" aria-hidden="true"><span>START</span><span>LAP 9H</span></div>`;
+}
+
+function lapBarScript(clockInAt) {
+  const startMs = new Date(clockInAt).getTime();
+  return `<script>
+    (function () {
+      const bar = document.getElementById("clocked-lap");
+      if (!bar) return;
+      const fill = bar.firstElementChild;
+      function upd() {
+        const pct = Math.min(100, Math.max(0, (Date.now() - ${startMs}) / ${CLOCK_OUT_AFTER_MS} * 100));
+        fill.style.width = pct.toFixed(1) + "%";
+        bar.classList.toggle("is-full", pct >= 100);
+      }
+      setInterval(upd, 30000);
+    })();
+  </script>`;
+}
+
+// status kartu utama buat lampu start tema racing: idle (merah) / running (hijau) / done (bendera) / off
+function mainCardState(todayLog) {
+  if (!todayLog) return "idle";
+  if (todayLog.work_mode !== "WFO") return "off";
+  return todayLog.clock_out_at ? "done" : "running";
+}
+
 export function clockedFullCardHtml(todayLog) {
   let statusHtml;
   let script = "";
@@ -294,11 +537,12 @@ export function clockedFullCardHtml(todayLog) {
         ${ready ? "" : `<div class="card-sub" style="margin-bottom:2px;">${pickCountdownPhrase()}</div>`}
         <div class="card-value" id="clocked-countdown">${ready ? "Ready to go home! 🎉" : formatDuration(targetMs - Date.now())}</div>
         <div class="card-sub" style="margin-top:2px;">In at ${toWibTime(todayLog.clock_in_at)}</div>
+        ${lapBarHtml(todayLog.clock_in_at)}
         <form method="POST" action="/hub/clocked/clock-out" class="clocked-action-row">
           <button type="submit" class="btn-primary btn-wide-short" id="clocked-out-btn" ${ready ? "" : "disabled"}>Clock Out</button>
         </form>
       </div>`;
-    script = countdownScript("clocked-countdown", "clocked-out-btn", targetMs);
+    script = countdownScript("clocked-countdown", "clocked-out-btn", targetMs) + lapBarScript(todayLog.clock_in_at);
   }
 
   return { html: statusHtml + overrideSectionHtml(todayLog?.work_mode), script };
@@ -465,6 +709,10 @@ export function renderClockedPage({ logs, flash, todayLog }) {
 ${faviconLink("clocked")}
 <style>${DASHBOARD_CSS}</style>
 <style>${CLOCKED_PAGE_CSS}</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Orbitron:wght@600;700;800&display=swap">
+<style>${CLOCKED_RACING_CSS}</style>
 </head>
 <body>
   <div class="container">
@@ -483,7 +731,7 @@ ${faviconLink("clocked")}
       <button type="button" class="btn-secondary btn-sm" id="push-toggle-btn" disabled>...</button>
     </div>
 
-    <div class="card glass-card clocked-main-card">${cardHtml}</div>
+    <div class="card glass-card clocked-main-card ck-state-${mainCardState(todayLog)}">${cardHtml}</div>
 
     ${monthSummaryHtml(logs, todayKey)}
 

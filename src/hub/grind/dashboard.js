@@ -3,6 +3,7 @@ import { BIG_LIFT_EXERCISES, formatDurationSec } from "./personal-best.js";
 import { DEFAULT_GYM_SCHEDULE, DEFAULT_BADMINTON_SCHEDULE, MOVED_NOTE_PREFIX, GYM_SPLITS } from "./gym-program.js";
 import { formatGymLogText, formatDurationMin, durationInputValue } from "./parse.js";
 import { grindLevelCardHtml, grindLevelScript, GRIND_LEVEL_CSS } from "./leveling.js";
+import { GRIND_SYS_CSS, sysFoldHtml, sysTabsHtml, sysTabsScript } from "./sys-theme.js";
 import { consistencyHeatmapHtml, liftProgressHtml, liftProgressScript, gymVolumeTrendHtml, PROGRESS_CSS } from "./progress.js";
 
 const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
@@ -366,19 +367,6 @@ export function grindHubCardHtml({ todayPlan, todaySessions, upcomingRace }) {
 // ke halaman lain yang nggak butuh FAB ini sama sekali (lihat juga hub/dashboard.js buat FAB
 // Quick Expense, pola yang sama tapi terpisah).
 const GRIND_PAGE_CSS = `
-  /* Ruang kosong ekstra di bawah biar konten terakhir (History dst) nggak ketutupan FAB "+ Plan"
-     yang posisinya fixed melayang di pojok kanan bawah, di atas bottom-nav (lihat .grind-fab). */
-  .container { padding-bottom: calc(144px + env(safe-area-inset-bottom)); }
-
-  /* Warna/blur FAB (gradasi + kaca) datang dari .fab-btn (shared) - di sini cuma posisi/ukuran.
-     Ditaruh di atas bottom-nav (bottom: 84px, bottom-nav sendiri di ~12px) biar nggak numpuk. */
-  .grind-fab {
-    position: fixed; bottom: calc(84px + env(safe-area-inset-bottom)); right: 20px; z-index: 40;
-    display: inline-flex; align-items: center; justify-content: center;
-    padding: 14px 22px; border-radius: 999px;
-    color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; font-family: inherit;
-  }
-
   /* Ikon check "Completed" otomatis (Auto-Complete Check) di item Schedule - warna var(--success)
      (warm sage, konsisten sama state "done" lain di app mis. set-row-done di gym-page.js). */
   .schedule-done-icon { display: inline-flex; vertical-align: middle; color: var(--success); }
@@ -388,8 +376,8 @@ const GRIND_PAGE_CSS = `
 
   /* ---------- Day-Grouped Schedule Cards (1 Day = 1 Card) ---------- */
   /* Kartu per-tanggal: kolom kiri fixed-width (hari pendek + angka tanggal, stacked), kolom kanan
-     stack sesi hari itu full-width (nggak ada tombol "+" nemplok di pojok lagi - Add Plan sekarang
-     cuma lewat FAB "+ Plan" global, lihat .grind-fab). "Today" (WIB) dikasih aksen hangat biar
+     stack sesi hari itu full-width (nggak ada tombol "+" nemplok di pojok lagi - plan dari jadwal default
+     gym-program.js, FAB "+ Plan" udah dihapus). "Today" (WIB) dikasih aksen hangat biar
      langsung keliatan tanpa baca tanggal satu-satu. */
   .schedule-day-card {
     display: flex; gap: 12px; padding: 12px 14px;
@@ -711,42 +699,7 @@ const GRIND_PAGE_CSS = `
   .history-list #history-show-all { width: calc(100% - 28px) !important; margin: 10px 14px 0 !important; }
   .log-badge-pb, .log-badge-pr { background: color-mix(in srgb, var(--c-pr) 18%, transparent) !important; color: var(--c-pr) !important; }
 
-  /* FAB "+ Plan" ikut warna Grind */
-  .grind-fab { background: var(--c-grind) !important; color: var(--hub-on-accent) !important; border: none !important;
-    box-shadow: 0 10px 26px color-mix(in srgb, var(--c-grind) 38%, transparent) !important; }
 `;
-
-// Triggered from the "+ Plan" FAB (grindFabHtml opens the Add Plan dialog first; the link inside
-// it, "Paste Training Plan (TSV)", opens this bulk-import dialog) - kept as a separate dialog so
-// pasting many rows at once doesn't clutter the single-plan Quick-Add form.
-function importModalHtml() {
-  return `<dialog class="modal-dialog glass-card" id="import-plan-modal">
-    <div class="modal-dialog-body">
-      <div class="modal-dialog-header">
-        <h3>${svgIconLabel("clipboard", "Import / Paste Training Plan", { size: 16 })}</h3>
-        <button type="button" class="modal-close-btn" id="import-plan-close" aria-label="Close">${svgIcon("close", { size: 16 })}</button>
-      </div>
-      <p class="modal-dialog-caption">Paste tab-separated rows from Google Sheets/Excel, column order:</p>
-      <p class="modal-dialog-caption-cols">Date · Day · Week # · Phase · Session Type · Target Distance (km) · Target Pace · Target HR · Description/Instructions · Status · Actual Distance (km) · Actual Avg Pace</p>
-      <form method="POST" action="/hub/grind/import">
-        <textarea name="tsv" rows="8" placeholder="Paste data here..." required></textarea>
-        <button type="submit">Import</button>
-      </form>
-    </div>
-  </dialog>`;
-}
-
-function importModalScript() {
-  return `<script>
-    (function () {
-      var modal = document.getElementById("import-plan-modal");
-      var close = document.getElementById("import-plan-close");
-      if (!modal) return;
-      if (close) close.addEventListener("click", function () { modal.close(); });
-      modal.addEventListener("click", function (e) { if (e.target === modal) modal.close(); });
-    })();
-  </script>`;
-}
 
 // ---------- Log Run/Badminton/Gym forms ----------
 
@@ -1540,8 +1493,7 @@ function scheduleViewerHtml({ weekPlans, nextWeekPlans, weekStart, weekEnd, next
   const thisWeek = scheduleWeekCardsHtml(weekPlans, weekStart, weekEnd, todayKey);
   const nextWeek = scheduleWeekCardsHtml(nextWeekPlans, nextWeekStart, nextWeekEnd, todayKey);
 
-  // "Add Plan" dipicu dari FAB global (.grind-fab, lihat renderGrindPage) - bukan tombol di
-  // header section ini ataupun tombol per-kartu lagi, biar konten Day Card bisa full-width.
+  // Plan datang dari jadwal default (gym-program.js) - nggak ada tombol Add Plan lagi.
   return `<h2>Schedule</h2>
   <div class="card glass-card schedule-list">${thisWeek}</div>
   <details class="schedule-next-week">
@@ -1559,126 +1511,6 @@ function scheduleViewerHtml({ weekPlans, nextWeekPlans, weekStart, weekEnd, next
 // Easy Run belum punya "jadwal default" tersendiri di gym-program.js (cuma dicatat manual lewat
 // form Run), jadi jam di bawah ini sekadar saran awal yang gampang diubah user di form - BUKAN
 // jadwal baku (makanya semua field di dialog ini tetap bisa diedit bebas sebelum Simpan).
-function timeRangeLabel(start, end) {
-  return `${start}–${end}`;
-}
-
-function gymScheduleEntry(split) {
-  return DEFAULT_GYM_SCHEDULE.find((e) => e.split === split) || null;
-}
-
-function buildQuickAddPlanPresets() {
-  const push = gymScheduleEntry("Push");
-  const posteriorChain = gymScheduleEntry("Posterior Chain");
-  const pull = gymScheduleEntry("Pull");
-  const legs = gymScheduleEntry("Legs");
-  const badminton = DEFAULT_BADMINTON_SCHEDULE[0] || null;
-
-  return [
-    push && { label: "Push", sessionType: "GYM", title: push.title, time: timeRangeLabel(push.startTime, push.endTime) },
-    { label: "Interval Run", sessionType: "QUALITY", title: "Interval Run", time: "06:00–07:00" },
-    posteriorChain && {
-      label: "Posterior Chain", sessionType: "GYM", title: posteriorChain.title,
-      time: timeRangeLabel(posteriorChain.startTime, posteriorChain.endTime),
-    },
-    pull && { label: "Pull", sessionType: "GYM", title: pull.title, time: timeRangeLabel(pull.startTime, pull.endTime) },
-    legs && { label: "Legs", sessionType: "GYM", title: legs.title, time: timeRangeLabel(legs.startTime, legs.endTime) },
-    badminton && {
-      label: "Badminton", sessionType: "BADMINTON", title: badminton.title,
-      time: timeRangeLabel(badminton.startTime, badminton.endTime),
-    },
-    { label: "Long Run", sessionType: "LONG RUN", title: "Long Run", time: "06:00–08:00" },
-    { label: "Easy Run", sessionType: "EASY", title: "Easy Run", time: null },
-  ].filter(Boolean);
-}
-
-const QUICK_ADD_PLAN_PRESETS = buildQuickAddPlanPresets();
-
-// FAB "+ Plan" - balik melayang fixed di pojok kanan bawah (di atas bottom-nav, lihat .grind-fab),
-// bukan tombol inline di header section Schedule lagi, biar Day Card bisa full-width tanpa tombol
-// "+" nemplok per-kartu. Buka Add Plan dialog yang sama persis (addPlanModalHtml), selalu default
-// ke hari ini (nggak ada lagi prefill tanggal spesifik per-kartu).
-function grindFabHtml() {
-  return `<button type="button" class="grind-fab fab-btn" id="add-plan-fab" aria-label="Add Plan">${svgIconLabel("plus", "Plan", { size: 15 })}</button>`;
-}
-
-function addPlanModalHtml(todayKey) {
-  const chips = QUICK_ADD_PLAN_PRESETS.map(
-    (p) =>
-      `<button type="button" class="quick-add-chip" data-session-type="${p.sessionType}" data-title="${escapeHtml(p.title)}" data-time="${escapeHtml(p.time || "")}">${escapeHtml(p.label)}</button>`
-  ).join("");
-
-  return `<dialog class="modal-dialog glass-card" id="add-plan-modal">
-    <div class="modal-dialog-body">
-      <div class="modal-dialog-header">
-        <h3>${svgIconLabel("plus", "Add Plan", { size: 16 })}</h3>
-        <button type="button" class="modal-close-btn" id="add-plan-close" aria-label="Close">${svgIcon("close", { size: 16 })}</button>
-      </div>
-      <p class="modal-dialog-caption">1-tap to auto-fill (default schedule, still fully editable) or fill in manually:</p>
-      <div class="quick-add-chip-row" id="add-plan-chips">${chips}</div>
-      <form method="POST" action="/hub/grind/plan/add" id="add-plan-form">
-        <label>Date</label>
-        <input type="date" name="plan_date" id="add-plan-date" value="${todayKey}" required>
-        <label>Session Type</label>
-        <select name="session_type" id="add-plan-session-type">${SESSION_TYPE_OPTIONS.map((o) => `<option value="${o.value}">${o.label}</option>`).join("")}</select>
-        <label>Title / Notes (optional)</label>
-        <input type="text" name="instructions" id="add-plan-instructions" placeholder="e.g. Gym — Push · 06:00–07:15">
-        <label>Target Distance (km, optional)</label>
-        <input type="number" step="0.01" name="target_distance_km">
-        <button type="submit">Save Plan</button>
-      </form>
-      <p class="modal-dialog-caption" style="margin-top:12px;">
-        Want to import several at once? <a href="#" id="open-import-modal-link">Paste Training Plan (TSV)</a>
-      </p>
-    </div>
-  </dialog>`;
-}
-
-function addPlanScript(todayKey) {
-  return `<script>
-    (function () {
-      var modal = document.getElementById("add-plan-modal");
-      var dateInput = document.getElementById("add-plan-date");
-      var sessionTypeSelect = document.getElementById("add-plan-session-type");
-      var instructionsInput = document.getElementById("add-plan-instructions");
-      var closeBtn = document.getElementById("add-plan-close");
-      var fabBtn = document.getElementById("add-plan-fab");
-      var openImportLink = document.getElementById("open-import-modal-link");
-      var importModal = document.getElementById("import-plan-modal");
-      if (!modal || !dateInput) return;
-
-      function openModal() {
-        dateInput.value = ${JSON.stringify(todayKey)};
-        modal.showModal();
-      }
-
-      if (fabBtn) fabBtn.addEventListener("click", openModal);
-      if (closeBtn) closeBtn.addEventListener("click", function () { modal.close(); });
-      modal.addEventListener("click", function (e) { if (e.target === modal) modal.close(); });
-
-      document.querySelectorAll(".quick-add-chip").forEach(function (chip) {
-        chip.addEventListener("click", function () {
-          document.querySelectorAll(".quick-add-chip").forEach(function (c) { c.classList.toggle("active", c === chip); });
-          if (sessionTypeSelect) sessionTypeSelect.value = chip.dataset.sessionType;
-          if (instructionsInput) {
-            var title = chip.dataset.title || "";
-            var time = chip.dataset.time || "";
-            instructionsInput.value = time ? title + " · " + time : title;
-          }
-        });
-      });
-
-      if (openImportLink && importModal) {
-        openImportLink.addEventListener("click", function (e) {
-          e.preventDefault();
-          modal.close();
-          importModal.showModal();
-        });
-      }
-    })();
-  </script>`;
-}
-
 // ---------- Sport Summary (bulan ini) ----------
 
 function sportSummaryCardHtml(iconSvg, label, valueHtml, subHtml, { hidden = false, accent = "var(--c-grind)", wide = false } = {}) {
@@ -2187,8 +2019,9 @@ ${faviconLink("grind")}
 <style>${GRIND_PAGE_CSS}</style>
 <style>${PROGRESS_CSS}</style>
 <style>${GRIND_LEVEL_CSS}</style>
+<style>${GRIND_SYS_CSS}</style>
 </head>
-<body>
+<body class="sys-theme">
   <div class="container">
     ${navHeader({
       iconHtml: `<span class="icon-badge header-icon-badge">${svgIcon("activity", { size: 20 })}</span>`,
@@ -2201,36 +2034,36 @@ ${faviconLink("grind")}
 
     <div class="grind-layout">
       <div class="grind-col">
-        ${grindLevelCardHtml(leveling)}
         ${todayPlanAndLoggerHtml({ todayPlan, otherTodayPlans, todaySessions, upNextPlan: findUpNextPlan(weekPlans, todayPlan, otherTodayPlans, todayKey), openForm, prefill, defaultTime, todayKey })}
+        ${grindLevelCardHtml(leveling)}
         ${weeklyProgressHtml({ weekPlans, weekSessions, weekTargetKm, weekStart, weekEnd, todayKey })}
         ${scheduleViewerHtml({ weekPlans, nextWeekPlans, weekStart, weekEnd, nextWeekStart, nextWeekEnd, todayKey })}
       </div>
       <div class="grind-col">
-        ${consistencyHeatmapHtml({ sessionDays, weekStart, todayKey })}
-        ${liftProgressHtml(allGymSessions)}
-        ${gymVolumeTrendHtml({ allGymSessions, weekStart })}
-        ${weeklyRunTrendHtml({ allRunSessions, weekStart, weekTargetKm, longestRun: personalBests?.run?.longestDistance })}
-        ${sportSummaryHtml(monthSummary)}
-        ${personalBestsSectionHtml(personalBests)}
-        ${historyLogHtml(historyLogs, personalBests, todayKey)}
+        ${sysTabsHtml("trends", "Trends", [
+          { label: "Lifts", html: liftProgressHtml(allGymSessions) },
+          { label: "Gym Vol", html: gymVolumeTrendHtml({ allGymSessions, weekStart }) },
+          { label: "Run km", html: weeklyRunTrendHtml({ allRunSessions, weekStart, weekTargetKm, longestRun: personalBests?.run?.longestDistance }) },
+        ])}
+        ${sysTabsHtml("records", "Records", [
+          { label: "This Month", html: sportSummaryHtml(monthSummary) },
+          { label: "Personal Bests", html: personalBestsSectionHtml(personalBests) },
+        ])}
+        ${sysFoldHtml("Consistency", consistencyHeatmapHtml({ sessionDays, weekStart, todayKey }))}
+        ${sysFoldHtml("History", historyLogHtml(historyLogs, personalBests, todayKey))}
       </div>
     </div>
   </div>
   ${bottomNavHtml("/hub/grind")}
-  ${grindFabHtml()}
-  ${addPlanModalHtml(todayKey)}
-  ${importModalHtml()}
   ${gymDoneModalHtml(todayKey)}
   ${pacecalcScript()}
   ${quickAddScript()}
-  ${addPlanScript(todayKey)}
-  ${importModalScript()}
   ${gymDoneModalScript()}
   ${sportSummaryToggleScript()}
   ${historyShowAllScript()}
   ${personalBestsTabScript()}
   ${liftProgressScript()}
+  ${sysTabsScript()}
   ${grindLevelScript()}
 </body>
 </html>`;

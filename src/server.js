@@ -29,6 +29,22 @@ app.get("/", (req, res) => res.send("ok"));
 // instan tanpa auth/DB, biar ping-nya ringan dan nggak ikut bikin Supabase kebebanan.
 app.get("/health", (req, res) => res.status(200).send("ok"));
 
+// Digital Asset Links untuk TWA (APK Android hasil Bubblewrap). Tanpa file ini app tetap berjalan,
+// tetapi URL bar Chrome akan tampil. Route dibuat manual karena express.static secara default
+// mengabaikan folder yang diawali titik (.well-known), jadi file tidak bisa diletakkan di public/.
+// TWA_SHA256 dapat berisi beberapa fingerprint dipisahkan koma (keystore lokal + Play App Signing).
+app.get("/.well-known/assetlinks.json", (req, res) => {
+  const packageName = process.env.TWA_PACKAGE;
+  const fingerprints = (process.env.TWA_SHA256 || "").split(",").map((s) => s.trim()).filter(Boolean);
+  if (!packageName || !fingerprints.length) return res.json([]);
+  res.json([
+    {
+      relation: ["delegate_permission/common.handle_all_urls"],
+      target: { namespace: "android_app", package_name: packageName, sha256_cert_fingerprints: fingerprints },
+    },
+  ]);
+});
+
 app.get("/login", (req, res) => {
   res.send(loginPageHtml());
 });

@@ -88,7 +88,7 @@ const WEEKDAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 function thisWeekStripHtml(thisWeek, todayKey) {
   const { weekRangeLabel, dayStates, sessionsLabel, kmLabel, spendLabel } = thisWeek;
 
-  return `<div class="card glass-card hub-card week-strip" style="--fa:var(--accent); cursor:pointer;" onclick="location.href='/hub/grind'">
+  return `<div class="card glass-card hub-card week-strip" style="--fa:var(--accent);">
     <div class="week-strip-top">
       <span class="week-strip-label">${escapeHtml(weekRangeLabel)}</span>
     </div>
@@ -425,12 +425,14 @@ const HUB_PAGE_CSS = `
   .hub-grind-sys .lvm-quest { flex-wrap: nowrap; gap: 10px; }
   .hub-grind-sys .lvm .lv-stamp { margin-left: auto; white-space: nowrap; flex-shrink: 0; }
   @media (max-width: 480px) {
-    .hub-grind-sys .lvm-quest { gap: 6px; }
+    /* "Streak:" diganti ikon api biar ukuran teks/pips bisa tetap besar & muat 1 baris */
+    .hub-grind-sys .lvm-quest { gap: 5px; }
     .hub-grind-sys .lvm-q { gap: 4px; }
-    .hub-grind-sys .lvm-q em { letter-spacing: .03em; }
+    .hub-grind-sys .lvm-q em { font-size: 11.5px; letter-spacing: .02em; }
     .hub-grind-sys .lvm-q .lv-pips { width: auto; gap: 3px; }
-    .hub-grind-sys .lvm .lv-pips > i { width: 7px; height: 7px !important; }
-    .hub-grind-sys .lvm .lv-stamp { padding: 3px 5px; letter-spacing: 0; font-size: 9px; }
+    .hub-grind-sys .lvm .lv-pips > i { width: 9px; height: 9px !important; }
+    .hub-grind-sys .lvm .lv-stamp { padding: 4px 5px; letter-spacing: 0; font-size: 11px; gap: 3px; }
+    .hub-grind-sys .lvm .lv-stamp-k { display: none; }
   }
 
   /* Banner race = gulungan "Bounty". */

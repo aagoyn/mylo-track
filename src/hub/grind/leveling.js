@@ -249,7 +249,7 @@ function streakNeedLabel(w) {
   const gym = Math.max(0, STREAK_GYM - w.gymDays);
   const run = Math.max(0, STREAK_RUN - w.runDays);
   const parts = [gym ? `${gym} gym` : "", run ? `${run} run` : ""].filter(Boolean);
-  return `Streak: ${parts.join(" · ")}`;
+  return `${svgIcon("flame", { size: 11 })}<span class="lv-stamp-k">Streak:</span> ${parts.join(" · ")}`;
 }
 
 // Kartu level gaya "RPG status window" - sengaja selalu gelap (nggak ikut light theme) biar kerasa

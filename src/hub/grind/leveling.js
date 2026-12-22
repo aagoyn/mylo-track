@@ -244,12 +244,12 @@ function fmt(n) {
   return Math.round(n).toLocaleString("en-US");
 }
 
-// Sisa sesi minggu ini biar "streak safe" (minimal STREAK_GYM gym + STREAK_RUN run), bukan target mentahnya.
+// Sisa sesi minggu ini biar "streak safe" (minimum 75%: STREAK_GYM gym + STREAK_RUN run).
 function streakNeedLabel(w) {
   const gym = Math.max(0, STREAK_GYM - w.gymDays);
   const run = Math.max(0, STREAK_RUN - w.runDays);
   const parts = [gym ? `${gym} gym` : "", run ? `${run} run` : ""].filter(Boolean);
-  return `${parts.join(" + ")} more for streak`;
+  return `Streak: ${parts.join(" · ")}`;
 }
 
 // Kartu level gaya "RPG status window" - sengaja selalu gelap (nggak ikut light theme) biar kerasa

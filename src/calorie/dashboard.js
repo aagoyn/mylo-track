@@ -412,6 +412,93 @@ const CALORIE_TCG_CSS = `
   .wt-delta { font-family: var(--fx-serif); font-weight: 700; }
   .flash { border-radius: 10px; }
 
+  /* ===== Elemen khas TCG ===== */
+  /* Meja kartu: spotlight di tengah atas */
+  body {
+    --gradient-mesh:
+      radial-gradient(ellipse 80% 45% at 50% 0%, color-mix(in srgb, var(--tc-gold) 16%, transparent), transparent 70%),
+      repeating-linear-gradient(45deg, var(--tc-pat) 0 1px, transparent 1px 22px),
+      repeating-linear-gradient(-45deg, var(--tc-pat) 0 1px, transparent 1px 22px);
+  }
+  /* Judul section = pita banner nama kartu */
+  h2 {
+    display: inline-flex; align-items: center; gap: 6px; width: fit-content;
+    padding: 5px 20px 5px 16px; color: #fff8ea !important;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--tc-frame) 82%, #fff), var(--tc-frame));
+    border-top: 1.5px solid var(--tc-gold-2); border-bottom: 1.5px solid var(--tc-gold-2);
+    clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 50%, 100% 100%, 0 100%, 8px 50%);
+    text-shadow: 0 1px 0 rgba(0, 0, 0, .3);
+  }
+  h2 .svg-icon { color: var(--tc-gold-2) !important; }
+
+  /* Name bar kartu hero + rarity */
+  .tc-namebar {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    margin: -4px -4px 12px; padding: 6px 12px; border-radius: 8px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--tc-frame) 80%, #fff), var(--tc-frame));
+    border: 1.5px solid var(--tc-gold-2); color: #fff8ea; position: relative; z-index: 1;
+  }
+  .tc-namebar b { font: 800 16px/1.1 var(--fx-serif); letter-spacing: .01em; text-shadow: 0 1px 0 rgba(0, 0, 0, .3); }
+  .tc-rarity {
+    font: 700 11.5px/1 var(--fx-sc); letter-spacing: .04em; white-space: nowrap;
+    padding: 4px 9px; border-radius: 999px; background: rgba(0, 0, 0, .25); color: #f3cd78;
+  }
+  .tc-r-rare .tc-rarity { background: linear-gradient(90deg, #f3cd78, #fff1c2, #f3cd78); color: #4a2a10; box-shadow: 0 0 10px rgba(243, 205, 120, .6); }
+  .tc-r-cursed .tc-rarity { background: #2a0f14; color: #ff8a7a; box-shadow: 0 0 10px rgba(239, 107, 94, .5); }
+  .tc-r-blank .tc-rarity { color: rgba(255, 248, 234, .7); }
+  .tc-r-cursed.cal-hero.glass-card { background: linear-gradient(var(--tc-card), var(--tc-card)) padding-box, linear-gradient(135deg, #5b1520, #ef6b5e, #2a0f14, #ef6b5e) border-box !important; }
+
+  /* Type line + flavor text di kaki kartu */
+  .tc-typeline {
+    margin-top: 12px; padding-top: 9px; border-top: 1.5px solid color-mix(in srgb, var(--tc-gold) 55%, transparent);
+    display: flex; flex-direction: column; gap: 3px; position: relative; z-index: 1;
+  }
+  .tc-typeline span { font: 700 12px/1.2 var(--fx-sc); color: var(--tc-frame); letter-spacing: .04em; }
+  .tc-typeline i { font: italic 500 13px/1.35 var(--fx-serif); color: var(--tc-dim); }
+
+  /* Kilau holo bergerak di kartu hero */
+  .cal-hero { isolation: isolate; }
+  .cal-hero > * { position: relative; z-index: 1; }
+  .cal-hero.hub-card::after {
+    display: block; content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+    background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, .22) 45%, rgba(180, 220, 255, .18) 50%, rgba(255, 190, 220, .16) 55%, transparent 65%);
+    background-size: 250% 100%; mix-blend-mode: soft-light;
+    animation: tc-holo 5s ease-in-out infinite;
+  }
+  .tc-r-rare.cal-hero.hub-card::after { mix-blend-mode: overlay; animation-duration: 3.2s; }
+  @keyframes tc-holo { 0% { background-position: 130% 0; } 60%, 100% { background-position: -30% 0; } }
+
+  /* Stat = kotak stat dengan gem ikon di atas */
+  .cal-stat { position: relative; padding-top: 16px; overflow: visible; }
+  .cal-stat::before {
+    position: absolute; top: -10px; left: 50%; transform: translateX(-50%);
+    width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+    font: 700 11px/1 var(--fx-serif); color: #fff8ea;
+    background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--tc-frame) 55%, #fff), var(--tc-frame) 65%);
+    box-shadow: 0 0 0 1.5px var(--tc-gold-2), 0 2px 4px rgba(0, 0, 0, .25);
+  }
+  .cal-stats { margin-top: 18px; }
+  .cal-stat:nth-child(1)::before { content: "⚔"; }
+  .cal-stat:nth-child(2)::before { content: "◎"; }
+  .cal-stat:nth-child(3)::before { content: "♥"; }
+
+  /* Log = kartu mini: kcal jadi gem cost */
+  .cal-log-kcal {
+    padding: 3px 9px; border-radius: 999px; color: #fff8ea !important; white-space: nowrap;
+    background: radial-gradient(circle at 35% 25%, color-mix(in srgb, var(--tc-frame) 60%, #fff), var(--tc-frame) 70%);
+    box-shadow: 0 0 0 1.5px var(--tc-gold-2);
+  }
+  .cal-log-kcal small { color: inherit; opacity: .8; }
+  .cal-group-head span:first-child::before { content: "◆ "; color: var(--tc-gold); }
+
+  /* Kartu terangkat sedikit saat disentuh */
+  .glass-card:not(.bottom-nav) { transition: transform .18s ease, box-shadow .18s ease; }
+  @media (hover: hover) { .glass-card:not(.bottom-nav):hover { transform: translateY(-2px); } }
+  @media (prefers-reduced-motion: reduce) {
+    .cal-hero.hub-card::after { animation: none; }
+    .glass-card:not(.bottom-nav):hover { transform: none; }
+  }
+
   /* Bottom nav = binder gelap dengan list emas (kedua tema) */
   .bottom-nav, .bottom-nav.glass-card {
     background: #241b2c !important; border: 1.5px solid #b0802a !important; border-radius: 16px !important;
@@ -544,6 +631,17 @@ function macroRowHtml(name, color, current, target) {
   </div>`;
 }
 
+// Rarity kartu hero dari % target harian (flavor tema TCG)
+function heroRarity(total, target) {
+  if (!total) return { key: "blank", stars: "☆", label: "Blank", flavor: "An empty deck. Draw your first meal." };
+  if (target == null) return { key: "common", stars: "★", label: "Common", flavor: "Set a target to reveal its true rarity." };
+  const p = (total / target) * 100;
+  if (p > 105) return { key: "cursed", stars: "✦", label: "Cursed", flavor: "Too much loot. The pack grows heavy." };
+  if (p >= 85) return { key: "rare", stars: "★★★", label: "Rare", flavor: "Every gram in its place. A perfect draw." };
+  if (p >= 50) return { key: "uncommon", stars: "★★", label: "Uncommon", flavor: "Fueled up, but the hunger still lingers." };
+  return { key: "common", stars: "★", label: "Common", flavor: "A light hand so far. Keep drawing." };
+}
+
 function heroCardHtml({ target, total, macroTargets, todayMacros, mealCount, weekAvg, latestWeight, isToday, dateLabel }) {
   const remaining = target != null ? target - total : null;
   const over = remaining != null && remaining < 0;
@@ -560,7 +658,9 @@ function heroCardHtml({ target, total, macroTargets, todayMacros, mealCount, wee
          </div>`
       : `<div class="hub-bar-meta" style="margin-top:10px;"><span>Set a daily target to see what's left.</span></div>`;
 
-  return `<div class="card glass-card hub-card cal-hero" style="--fa:var(--c-cal)">
+  const rarity = heroRarity(total, target);
+  return `<div class="card glass-card hub-card cal-hero tc-r-${rarity.key}" style="--fa:var(--c-cal)">
+    <div class="tc-namebar"><b>Daily Ration</b><span class="tc-rarity">${rarity.stars} ${rarity.label}</span></div>
     <div class="cal-hero-top">
       <div>
         <div class="cal-hero-label"><span class="hub-ico">${svgIcon("flame", { size: 15 })}</span>${isToday ? "Eaten today" : `Eaten · ${escapeHtml(dateLabel)}`}</div>
@@ -586,6 +686,7 @@ function heroCardHtml({ target, total, macroTargets, todayMacros, mealCount, wee
       <div class="cal-stat"><b>${target != null ? fmt(target) : "–"}</b><span>daily target</span></div>
       <div class="cal-stat"><b>${latestWeight != null ? `${latestWeight} kg` : "–"}</b><span>weight</span></div>
     </div>
+    <div class="tc-typeline"><span>Food Card · ${mealCount} meal${mealCount === 1 ? "" : "s"}</span><i>“${rarity.flavor}”</i></div>
   </div>`;
 }
 

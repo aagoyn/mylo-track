@@ -11,6 +11,7 @@ import {
   bottomNavHtml,
   navHeader,
 } from "../shared/dashboard-layout.js";
+import { paymentSelect } from "../hub/vault/accounts.js";
 
 function formatRupiah(amount) {
   return `Rp${Math.round(amount).toLocaleString("id-ID")}`;
@@ -159,6 +160,7 @@ const SPENDING_PAGE_CSS = `
     background: color-mix(in srgb, var(--c-spend) 14%, transparent);
   }
   .txn-edit-btn { width: 26px; height: 26px; margin-right: -4px; }
+  .spend-log-row + select { margin: 8px 0 0; }
   .txn-edit-form { display: flex; flex-direction: column; gap: 10px; }
   .txn-edit-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
   .txn-delete-form { margin-top: 10px; }
@@ -323,8 +325,8 @@ const SPENDING_ARCADE_CSS = `
 
   /* Form & tombol */
   .glass-card form input[type="text"], .glass-card form input[type="number"], .glass-card form input[type="date"],
-  .log-expense-date, .txn-filter input, .modal-dialog input {
-    border-radius: 0 !important; border: 2px solid var(--ar-line) !important; background: var(--ar-bg) !important;
+  .log-expense-date, .txn-filter input, .modal-dialog input, .glass-card form select[name="account_id"] {
+    border-radius: 0 !important; border: 2px solid var(--ar-line) !important; background-color: var(--ar-bg) !important;
   }
   .glass-card form input:focus, .txn-filter input:focus, .log-expense-date:focus { outline: 2px solid var(--ar-cyan); outline-offset: 1px; }
   .glass-card form button, .inline-toggle-body button {
@@ -708,6 +710,13 @@ function txnEditDialogScript() {
         form.elements.amount.value = btn.getAttribute("data-amount");
         form.elements.date.value = btn.getAttribute("data-date");
         form.elements.orig_date.value = btn.getAttribute("data-date");
+        // topup & transfer nggak punya "Paid with"; select disabled nggak ikut terkirim
+        var pay = form.elements.account_id;
+        if (pay) {
+          pay.value = btn.getAttribute("data-account") || "";
+          pay.disabled = btn.getAttribute("data-type") !== "Expense" || pay.selectedIndex < 0;
+          pay.hidden = pay.disabled;
+        }
         armed = false;
         delBtn.classList.remove("armed");
         delBtn.innerHTML = delLabel;
@@ -794,6 +803,7 @@ export function renderSpendingDashboard({
   weekChartData,
   transactionItemsHtml,
   frequentExpenses = [],
+  accounts = null,
   balance = null,
   flash,
 }) {
@@ -847,6 +857,7 @@ ${faviconLink("spending")}
               <input type="text" name="text" placeholder="e.g. kopi 25k, parkir 5k" required>
               <button type="submit">Save</button>
             </div>
+            ${paymentSelect(accounts)}
           </form>
           ${frequentChipsHtml(frequentExpenses)}
           <details class="inline-toggle" style="margin-top:10px;">
@@ -854,6 +865,7 @@ ${faviconLink("spending")}
             <div class="inline-toggle-body">
               <form method="POST" action="/dashboard/spending/expense-photo" enctype="multipart/form-data" id="expense-photo-form">
                 <input type="file" name="photo" accept="image/*" required>
+                ${paymentSelect(accounts)}
                 <button type="submit" id="expense-photo-submit">Save</button>
                 <div class="upload-progress" id="expense-photo-progress" hidden>
                   <div class="upload-progress-bar"></div>
@@ -916,6 +928,7 @@ ${faviconLink("spending")}
         <label>Description<input type="text" name="description" required></label>
         <label>Amount (Rp)<input type="number" name="amount" min="1" inputmode="numeric" required></label>
         <label>Date<input type="date" name="date" max="${todayDateKey}" required></label>
+        ${paymentSelect(accounts)}
         <input type="hidden" name="orig_date">
         <button type="submit">Save changes</button>
       </form>

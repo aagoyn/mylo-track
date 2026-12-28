@@ -177,6 +177,40 @@ create table if not exists vault_allocations (
 );
 alter table vault_allocations enable row level security;
 
+-- Rekening di Vault. kind: 'main' (gaji masuk ke sini) | 'regular' (bank lain / cash)
+-- | 'spending' (saldonya = saldo Spending) | 'savings' (saldonya = total Savings)
+create table if not exists vault_accounts (
+  id uuid primary key default gen_random_uuid(),
+  phone text not null,
+  name text not null,
+  kind text not null,
+  starting_balance numeric not null default 0,
+  created_at timestamptz not null default now()
+);
+create unique index if not exists vault_accounts_single_kind on vault_accounts (phone, kind) where kind <> 'regular';
+alter table vault_accounts enable row level security;
+
+-- Pindah uang antar rekening main/regular. Ke GoPay dicatat sebagai topup (expense_logs),
+-- ke/dari tabungan sebagai savings_logs.
+create table if not exists vault_transfers (
+  id uuid primary key default gen_random_uuid(),
+  phone text not null,
+  from_account_id uuid not null,
+  to_account_id uuid not null,
+  amount numeric not null,
+  note text,
+  created_at timestamptz not null default now()
+);
+alter table vault_transfers enable row level security;
+
+-- Sengaja bukan FK: kalau rekeningnya dihapus, histori tetap utuh
+alter table income_logs add column if not exists account_id uuid;
+alter table savings_logs add column if not exists account_id uuid;
+alter table bill_payments add column if not exists account_id uuid;
+alter table misc_expense_logs add column if not exists account_id uuid;
+alter table expense_logs add column if not exists account_id uuid;
+alter table vault_allocations add column if not exists account_id uuid;
+
 create table if not exists skincare_products (
   id uuid primary key default gen_random_uuid(),
   phone text not null,

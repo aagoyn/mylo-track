@@ -1,12 +1,12 @@
 import { supabase } from "../../shared/supabase-client.js";
-import { getMonthBoundsWib as getCurrentMonthBoundsWib } from "../../spending/supabase.js";
+import { getMonthBoundsWib as getCurrentMonthBoundsWib, getLastBalance } from "../../spending/supabase.js";
 
 const SAVINGS_TYPES = ["deposit", "withdrawal", "opening_balance"];
 
 // ===== Income =====
 
-export async function saveIncome(phone, amount, note) {
-  const { error } = await supabase.from("income_logs").insert({ phone, amount, note: note || null });
+export async function saveIncome(phone, amount, note, accountId) {
+  const { error } = await supabase.from("income_logs").insert({ phone, amount, note: note || null, ...(accountId ? { account_id: accountId } : {}) });
   if (error) throw error;
 }
 
@@ -41,11 +41,11 @@ export async function getAllTimeIncomeTotal(phone) {
 
 // ===== Savings =====
 
-export async function saveSavingsEntry(phone, amount, type, note) {
+export async function saveSavingsEntry(phone, amount, type, note, accountId) {
   if (!SAVINGS_TYPES.includes(type)) {
     throw new Error(`Tipe savings tidak valid: "${type}"`);
   }
-  const { error } = await supabase.from("savings_logs").insert({ phone, amount, type, note: note || null });
+  const { error } = await supabase.from("savings_logs").insert({ phone, amount, type, note: note || null, ...(accountId ? { account_id: accountId } : {}) });
   if (error) throw error;
 }
 
@@ -161,8 +161,8 @@ export async function deleteBillTemplate(phone, id) {
   if (error) throw error;
 }
 
-export async function payBill(phone, name, amount) {
-  const { error } = await supabase.from("bill_payments").insert({ phone, name, amount });
+export async function payBill(phone, name, amount, accountId) {
+  const { error } = await supabase.from("bill_payments").insert({ phone, name, amount, ...(accountId ? { account_id: accountId } : {}) });
   if (error) throw error;
 }
 
@@ -186,8 +186,8 @@ export async function getAllTimeBillsPaidTotal(phone) {
 
 // ===== Other (one-off) expenses =====
 
-export async function saveMiscExpense(phone, amount, note) {
-  const { error } = await supabase.from("misc_expense_logs").insert({ phone, amount, note: note || null });
+export async function saveMiscExpense(phone, amount, note, accountId) {
+  const { error } = await supabase.from("misc_expense_logs").insert({ phone, amount, note: note || null, ...(accountId ? { account_id: accountId } : {}) });
   if (error) throw error;
 }
 
@@ -224,30 +224,36 @@ export async function getRecentMiscExpenses(phone, limit = 10) {
 
 export const ALLOCATION_SOURCES = ["bills", "topups", "misc", "savings", "buffer"];
 
+function isMissingTable(error) {
+  return error.code === "PGRST205" || error.code === "42P01";
+}
+
 // Return null kalau tabelnya belum dibuat di Supabase, biar halaman Vault tetap kebuka.
+// select("*") biar tetap jalan walau kolom account_id belum ditambahkan.
 export async function getAllocations(phone) {
   const { data, error } = await supabase
     .from("vault_allocations")
-    .select("id, name, amount, source")
+    .select("*")
     .eq("phone", phone)
     .order("created_at", { ascending: true });
   if (error) {
-    if (error.code === "PGRST205" || error.code === "42P01") return null;
+    if (isMissingTable(error)) return null;
     throw error;
   }
   return data;
 }
 
-export async function createAllocation(phone, { name, amount, source }) {
-  const { error } = await supabase.from("vault_allocations").insert({ phone, name, amount, source });
+export async function createAllocation(phone, { name, amount, source, accountId }) {
+  const { error } = await supabase.from("vault_allocations").insert({ phone, name, amount, source, ...(accountId ? { account_id: accountId } : {}) });
   if (error) throw error;
 }
 
 // update & delete return false kalau id-nya nggak ada / bukan punya user ini
-export async function updateAllocation(phone, id, { name, amount, source }) {
+// accountId undefined = fitur rekening belum aktif, null = labelnya dikosongkan
+export async function updateAllocation(phone, id, { name, amount, source, accountId }) {
   const { data, error } = await supabase
     .from("vault_allocations")
-    .update({ name, amount, source })
+    .update({ name, amount, source, ...(accountId !== undefined ? { account_id: accountId } : {}) })
     .eq("phone", phone)
     .eq("id", id)
     .select("id");
@@ -262,6 +268,144 @@ export async function deleteAllocation(phone, id) {
     .eq("phone", phone)
     .eq("id", id)
     .select("id");
+  if (error) throw error;
+  return data.length > 0;
+}
+
+// ===== Accounts (saldo per rekening) =====
+
+export const ACCOUNT_KINDS = ["main", "regular", "spending", "savings"];
+
+// Return null kalau tabelnya belum dibuat di Supabase
+export async function getAccounts(phone) {
+  const { data, error } = await supabase
+    .from("vault_accounts")
+    .select("id, name, kind, starting_balance, created_at")
+    .eq("phone", phone)
+    .order("created_at", { ascending: true });
+  if (error) {
+    if (isMissingTable(error)) return null;
+    throw error;
+  }
+  return data;
+}
+
+async function getAccountRows(phone, table, columns) {
+  const { data, error } = await supabase.from(table).select(columns).eq("phone", phone).not("account_id", "is", null);
+  if (error) throw error;
+  return data;
+}
+
+// Saldo main/regular = saldo awal + semua catatan yang ditandai rekening itu. Saldo spending &
+// savings nggak dihitung ulang, langsung ikut saldo Spending dan total Savings.
+export async function getAccountsWithBalance(phone) {
+  const accounts = await getAccounts(phone);
+  if (!accounts || !accounts.length) return accounts;
+
+  const main = accounts.find((a) => a.kind === "main");
+  const [income, bills, misc, savings, topups, transfers, savingsTotal, spendingBalance] = await Promise.all([
+    getAccountRows(phone, "income_logs", "amount, account_id"),
+    getAccountRows(phone, "bill_payments", "amount, account_id"),
+    getAccountRows(phone, "misc_expense_logs", "amount, account_id"),
+    getAccountRows(phone, "savings_logs", "amount, type, account_id"),
+    getTopupRows(phone, accounts[0].created_at),
+    getTransfers(phone),
+    getSavingsTotal(phone),
+    getLastBalance(phone),
+  ]);
+
+  const balances = new Map(accounts.map((a) => [a.id, Number(a.starting_balance) || 0]));
+  const add = (id, amount) => {
+    if (balances.has(id)) balances.set(id, balances.get(id) + (Number(amount) || 0));
+  };
+  income.forEach((r) => add(r.account_id, r.amount));
+  bills.forEach((r) => add(r.account_id, -r.amount));
+  misc.forEach((r) => add(r.account_id, -r.amount));
+  savings.forEach((r) => add(r.account_id, r.type === "withdrawal" ? r.amount : -r.amount));
+  transfers.forEach((r) => {
+    add(r.from_account_id, -r.amount);
+    add(r.to_account_id, r.amount);
+  });
+  // Belanja di Spending yang dibayar dari rekening ini juga ikut di sini (selalu punya account_id).
+  // Topup dari halaman Spending / Telegram nggak punya rekening asal, jadi dianggap dari main.
+  // Yang tercatat sebelum rekening main dibuat sudah termasuk di saldo awalnya.
+  topups.forEach((r) => {
+    if (r.type === "Transfer") add(r.account_id, r.amount);
+    else if (r.account_id) add(r.account_id, -r.amount);
+    else if (main && new Date(r.created_at) >= new Date(main.created_at)) add(main.id, -r.amount);
+  });
+
+  return accounts.map((a) => ({
+    ...a,
+    balance: a.kind === "spending" ? spendingBalance : a.kind === "savings" ? savingsTotal : balances.get(a.id),
+  }));
+}
+
+// Semua yang keluar ke / balik dari Spending: topup sejak rekening dibuat + semua baris yang ditandai rekening
+async function getTopupRows(phone, sinceISO) {
+  const since = new Date(sinceISO).toISOString();
+  const { data, error } = await supabase
+    .from("expense_logs")
+    .select("amount, type, account_id, created_at")
+    .eq("phone", phone)
+    .or(`account_id.not.is.null,and(type.eq.Income,category.eq.Topup,created_at.gte."${since}")`);
+  if (error) throw error;
+  return data;
+}
+
+async function getTransfers(phone) {
+  const { data, error } = await supabase
+    .from("vault_transfers")
+    .select("from_account_id, to_account_id, amount")
+    .eq("phone", phone);
+  if (error) throw error;
+  return data;
+}
+
+export async function getRecentTransfers(phone, limit = 10) {
+  const { data, error } = await supabase
+    .from("vault_transfers")
+    .select("from_account_id, to_account_id, amount, note, created_at")
+    .eq("phone", phone)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) {
+    if (isMissingTable(error)) return [];
+    throw error;
+  }
+  return data;
+}
+
+export async function saveTransfer(phone, fromId, toId, amount, note, createdAt) {
+  const { error } = await supabase
+    .from("vault_transfers")
+    .insert({
+      phone,
+      from_account_id: fromId,
+      to_account_id: toId,
+      amount,
+      note: note || null,
+      ...(createdAt ? { created_at: createdAt } : {}),
+    });
+  if (error) throw error;
+}
+
+export async function createAccount(phone, { name, kind, balance }) {
+  const { error } = await supabase.from("vault_accounts").insert({ phone, name, kind, starting_balance: balance });
+  if (error) throw error;
+}
+
+export async function updateAccount(phone, id, { name, startingBalance }) {
+  const { error } = await supabase
+    .from("vault_accounts")
+    .update({ name, starting_balance: startingBalance })
+    .eq("phone", phone)
+    .eq("id", id);
+  if (error) throw error;
+}
+
+export async function deleteAccount(phone, id) {
+  const { data, error } = await supabase.from("vault_accounts").delete().eq("phone", phone).eq("id", id).select("id");
   if (error) throw error;
   return data.length > 0;
 }

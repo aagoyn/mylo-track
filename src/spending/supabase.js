@@ -134,10 +134,18 @@ export async function getLastBalance(phone) {
 // `.select()` dibalikin sekalian (rows) buat caller yang butuh render item baru tanpa query lagi
 // (lihat POST /hub/quick-expense) - caller lama yang cuma butuh balanceAfter nggak kepengaruh,
 // cuma nambah 1 field di return value.
+// Belanja yang dibayar dari rekening lain (account_id keisi) nggak motong saldo Spending/GoPay.
+// Transfer = uang keluar dari GoPay ke rekening account_id (mis. tarik tunai), bukan pengeluaran.
+function balanceDelta(type, amount, accountId) {
+  if (type === "Income") return amount;
+  if (type === "Transfer") return -amount;
+  return accountId ? 0 : -amount;
+}
+
 export async function saveExpenseLogsBatch(phone, dtos) {
   let balance = await getLastBalance(phone);
   const rows = dtos.map((dto) => {
-    balance = dto.type === "Income" ? balance + dto.amount : balance - dto.amount;
+    balance += balanceDelta(dto.type, dto.amount, dto.accountId);
     return {
       phone,
       description: dto.description,
@@ -149,6 +157,8 @@ export async function saveExpenseLogsBatch(phone, dtos) {
       // dto.createdAt dipakai buat "Log for a past date" (Log Expense di /dashboard/spending) -
       // kalau nggak diisi, kolom ini dilepas sama sekali biar jatuh ke default now() di DB.
       ...(dto.createdAt ? { created_at: dto.createdAt } : {}),
+      // rekening asal topup ("Move money" di Vault) atau rekening yang dipakai bayar ("Paid with")
+      ...(dto.accountId ? { account_id: dto.accountId } : {}),
     };
   });
 
@@ -246,7 +256,7 @@ async function recomputeBalancesFrom(phone, fromSeq) {
   const changed = [];
   for (const r of rows || []) {
     const amount = Number(r.amount) || 0;
-    balance = r.type === "Income" ? balance + amount : balance - amount;
+    balance += balanceDelta(r.type, amount, r.account_id);
     if (Number(r.balance_after) !== balance) changed.push({ ...r, balance_after: balance });
   }
   for (let i = 0; i < changed.length; i += 500) {
@@ -259,8 +269,10 @@ async function recomputeBalancesFrom(phone, fromSeq) {
 
 // Edit transaksi dari web (deskripsi, nominal, tanggal). Tanggal cuma ganti created_at - urutan
 // running balance tetap ikut seq (urutan input), sama kayak "Log for a past date".
-export async function updateExpenseLog(phone, id, { description, amount, createdAt }) {
+// accountId: undefined = nggak diubah, null = balik ke saldo Spending.
+export async function updateExpenseLog(phone, id, { description, amount, createdAt, accountId }) {
   const patch = { description, amount };
+  if (accountId !== undefined) patch.account_id = accountId;
   if (createdAt) patch.created_at = createdAt;
 
   const { data, error } = await supabase
@@ -301,10 +313,12 @@ export async function getCategoryOverrides(phone) {
   return data || [];
 }
 
+// total = semua belanja. budgetSpent = cuma yang motong saldo Spending/GoPay (tanpa "Paid with"
+// rekening lain), ini yang dibandingin sama budget mingguan.
 export async function getAggregatedExpenses(phone, startISO, endISO) {
   const { data, error } = await supabase
     .from("expense_logs")
-    .select("amount, category")
+    .select("*") // account_id ikut kalau kolomnya sudah ada
     .eq("phone", phone)
     .eq("type", "Expense")
     .gte("created_at", startISO)
@@ -313,12 +327,14 @@ export async function getAggregatedExpenses(phone, startISO, endISO) {
 
   const categories = {};
   let total = 0;
+  let budgetSpent = 0;
   for (const row of data) {
     const amount = Number(row.amount) || 0;
     total += amount;
+    if (!row.account_id) budgetSpent += amount;
     categories[row.category] = (categories[row.category] || 0) + amount;
   }
-  return { total, categories, count: data.length };
+  return { total, budgetSpent, categories, count: data.length };
 }
 
 export async function getWeekExpenseLogs(phone) {
@@ -337,7 +353,7 @@ export async function getWeekExpenseLogs(phone) {
 export async function getRecentExpenseLogs(phone, limit = 20) {
   const { data, error } = await supabase
     .from("expense_logs")
-    .select("id, description, category, amount, type, balance_after, created_at")
+    .select("*") // account_id ikut kalau kolomnya sudah ada
     .eq("phone", phone)
     .order("created_at", { ascending: false })
     .limit(limit);
@@ -381,7 +397,7 @@ export async function searchTransactions(phone, keyword, days = 30, limit = 50) 
   const sinceISO = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
   const { data, error } = await supabase
     .from("expense_logs")
-    .select("id, description, category, amount, type, created_at")
+    .select("*")
     .eq("phone", phone)
     .gte("created_at", sinceISO)
     .or(`description.ilike.%${keyword}%,category.ilike.%${keyword}%`)
@@ -422,37 +438,36 @@ export function safeToSpendPerDayFrom(budget, spentThisWeek, now) {
 // minggu demi minggu sejak awal - dengan derivasi ini nggak ada state anchor yang bisa basi/korup
 export async function getWeeklyBudget(phone) {
   const { startISO, endISO } = getWeekBoundsWib();
-  const [balance, { total: spentThisWeek }] = await Promise.all([
+  const [balance, { budgetSpent }] = await Promise.all([
     getLastBalance(phone),
     getAggregatedExpenses(phone, startISO, endISO),
   ]);
-  return balance + spentThisWeek;
+  return balance + budgetSpent;
 }
 
-// total topup (transfer ke GoPay) dalam rentang tanggal - dipakai Vault buat ngitung berapa
-// dari monthly pool yang udah dialokasikan ke spending mingguan bulan ini
-export async function getTopupTotal(phone, startISO, endISO) {
-  const { data, error } = await supabase
-    .from("expense_logs")
-    .select("amount")
-    .eq("phone", phone)
-    .eq("type", "Income")
-    .eq("category", "Topup")
-    .gte("created_at", startISO)
-    .lte("created_at", endISO);
+// Total uang yang keluar dari pool Vault buat belanja harian: topup ke GoPay + belanja di Spending
+// yang dibayar langsung dari rekening lain. Belanja dari GoPay nggak dihitung, uangnya sudah
+// keluar waktu topup. Transfer dari GoPay ke rekening lain balik lagi ke pool, jadi dikurangi.
+async function sumTopups(phone, applyRange = (query) => query) {
+  const base = () => applyRange(supabase.from("expense_logs").select("amount, type").eq("phone", phone));
+  let { data, error } = await base().or(
+    "and(type.eq.Income,category.eq.Topup),type.eq.Transfer,and(type.eq.Expense,account_id.not.is.null)"
+  );
+  // kolom account_id belum ditambahkan di Supabase
+  if (error?.code === "42703") ({ data, error } = await base().eq("type", "Income").eq("category", "Topup"));
   if (error) throw error;
-  return data.reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
+  return data.reduce((sum, row) => {
+    const amount = Number(row.amount) || 0;
+    return row.type === "Transfer" ? sum - amount : sum + amount;
+  }, 0);
+}
+
+export async function getTopupTotal(phone, startISO, endISO) {
+  return sumTopups(phone, (query) => query.gte("created_at", startISO).lte("created_at", endISO));
 }
 
 // Versi all-time dari getTopupTotal (tanpa filter tanggal) - dipakai Vault buat running balance
 // yang nge-carry defisit/surplus antar-cycle, bukan cuma cycle aktif.
 export async function getTopupTotalAllTime(phone) {
-  const { data, error } = await supabase
-    .from("expense_logs")
-    .select("amount")
-    .eq("phone", phone)
-    .eq("type", "Income")
-    .eq("category", "Topup");
-  if (error) throw error;
-  return data.reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
+  return sumTopups(phone);
 }

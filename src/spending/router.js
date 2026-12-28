@@ -7,6 +7,8 @@ import { parseExpenseInputs } from "./parse.js";
 import { requireAuth } from "../shared/auth.js";
 import { svgIcon } from "../shared/dashboard-layout.js";
 import { getAllowedChatIds } from "../shared/users.js";
+import { getAccounts } from "../hub/vault/supabase.js";
+import { resolveAccount, getLedgerAccounts, saveSpendingEntries } from "../hub/vault/accounts.js";
 import { renderSpendingDashboard, categoryColor } from "./dashboard.js";
 import {
   saveExpenseLogsBatch,
@@ -145,7 +147,7 @@ async function reportText(chatId, period) {
 
 async function budgetText(chatId) {
   const weekBounds = getWeekBoundsWib();
-  const [budget, { total: spent }] = await Promise.all([
+  const [budget, { budgetSpent: spent }] = await Promise.all([
     getWeeklyBudget(chatId),
     getAggregatedExpenses(chatId, weekBounds.startISO, weekBounds.endISO),
   ]);
@@ -215,8 +217,8 @@ async function saveDtosAndReport(chatId, dtos) {
 }
 
 async function handleSpend(chatId, text) {
-  const overrides = await getCategoryOverrides(chatId);
-  const dtos = parseExpenseInputs(text, overrides);
+  const [overrides, accounts] = await Promise.all([getCategoryOverrides(chatId), getLedgerAccounts(chatId)]);
+  const dtos = parseExpenseInputs(text, overrides, accounts);
   if (dtos.length === 0) {
     await sendText(chatId, "❌ Format tidak valid.");
     return;
@@ -402,13 +404,14 @@ function categoryPillHtml(r) {
 
 // Satu baris transaksi - titik warna kategori (sama kayak chart/breakdown) + deskripsi + jam,
 // nominal & pill kategori di kanan. Dirender di dalam grup per hari (transactionListHtml).
-function transactionItemHtml(r) {
+function transactionItemHtml(r, accountNames) {
   const income = r.type === "Income";
+  const paidWith = r.type === "Expense" && r.account_id ? ` · ${escapeHtml(accountNames.get(r.account_id) || "Deleted account")}` : "";
   return `<div class="txn-item" style="--cat:${income ? "var(--c-spend)" : categoryColor(r.category)}">
     <span class="txn-dot" aria-hidden="true"></span>
     <div class="txn-main">
       <div class="txn-title">${escapeHtml(r.description)}</div>
-      <div class="txn-date">${formatTimeWib(r.created_at)}</div>
+      <div class="txn-date">${formatTimeWib(r.created_at)}${paidWith}</div>
     </div>
     <div class="txn-side">
       <div class="txn-amount${income ? " txn-income" : ""}">${income ? "+" : "-"}${formatRupiah(r.amount)}</div>
@@ -416,7 +419,7 @@ function transactionItemHtml(r) {
     </div>
     <button type="button" class="icon-btn txn-edit-btn" aria-label="Edit transaction"
       data-id="${r.id}" data-desc="${attr(r.description)}" data-amount="${Number(r.amount) || 0}"
-      data-date="${toWibDateKey(r.created_at)}">${svgIcon("edit", { size: 14 })}</button>
+      data-date="${toWibDateKey(r.created_at)}" data-type="${r.type}" data-account="${r.account_id || ""}">${svgIcon("edit", { size: 14 })}</button>
   </div>`;
 }
 
@@ -440,8 +443,9 @@ function englishDayLabel(dateKey) {
   return `${wd}, ${d.getUTCDate()} ${mo}`;
 }
 
-function transactionListHtml(rows) {
+function transactionListHtml(rows, accounts) {
   if (!rows.length) return "";
+  const accountNames = new Map((accounts || []).map((a) => [a.id, a.name]));
   const todayKey = todayDateKeyWib();
   const yesterdayKey = new Date(Date.parse(`${todayKey}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
   const groups = [];
@@ -460,7 +464,7 @@ function transactionListHtml(rows) {
       const spent = g.rows.filter((r) => r.type === "Expense").reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
       return `<div class="txn-group">
         <div class="txn-group-head"><span>${label}</span>${spent ? `<span>-${formatRupiah(spent)}</span>` : ""}</div>
-        <div class="txn-group-card">${g.rows.map(transactionItemHtml).join("")}</div>
+        <div class="txn-group-card">${g.rows.map((r) => transactionItemHtml(r, accountNames)).join("")}</div>
       </div>`;
     })
     .join("");
@@ -484,7 +488,7 @@ router.get("/dashboard/spending", requireAuth, async (req, res) => {
     const monthKey = /^\d{4}-\d{2}$/.test(req.query.month || "") ? req.query.month : currentCalendarMonthKeyWib();
     const monthBounds = getCalendarMonthBoundsFor(monthKey);
 
-    const [balance, weeklyBudget, today, week, month, transactions, weekLogs, frequentExpenses] = await Promise.all([
+    const [balance, weeklyBudget, today, week, month, transactions, weekLogs, frequentExpenses, accounts] = await Promise.all([
       getLastBalance(chatId),
       getWeeklyBudget(chatId),
       getAggregatedExpenses(chatId, dayBounds.startISO, dayBounds.endISO),
@@ -493,9 +497,10 @@ router.get("/dashboard/spending", requireAuth, async (req, res) => {
       getRecentExpenseLogs(chatId, 30),
       getWeekExpenseLogs(chatId),
       getFrequentExpenses(chatId, 30, 6),
+      getAccounts(chatId),
     ]);
 
-    const transactionItemsHtml = transactionListHtml(transactions);
+    const transactionItemsHtml = transactionListHtml(transactions, accounts);
 
     const byDay = {};
     for (const row of weekLogs) {
@@ -527,14 +532,15 @@ router.get("/dashboard/spending", requireAuth, async (req, res) => {
         monthLabel: monthLabelFromKey(monthKey),
         todayDateKey: todayDateKeyWib(),
         weeklyBudget,
-        weekSpent: week.total,
-        safeToSpendPerDay: safeToSpendPerDayFrom(weeklyBudget, week.total, new Date(Date.now() + 7 * 60 * 60 * 1000)),
+        weekSpent: week.budgetSpent,
+        safeToSpendPerDay: safeToSpendPerDayFrom(weeklyBudget, week.budgetSpent, new Date(Date.now() + 7 * 60 * 60 * 1000)),
         today,
         week,
         month,
         weekChartData,
         transactionItemsHtml,
         frequentExpenses,
+        accounts,
         balance,
         flash,
       })
@@ -552,8 +558,8 @@ router.get("/dashboard/spending/search", requireAuth, async (req, res) => {
     const chatId = req.user.phone;
     const q = (req.query.q || "").trim();
     if (!q) return res.json({ html: "" });
-    const results = await searchTransactions(chatId, q, 30, 50);
-    const html = transactionListHtml(results) || `<div class="empty-state">No transactions found.</div>`;
+    const [results, accounts] = await Promise.all([searchTransactions(chatId, q, 30, 50), getAccounts(chatId)]);
+    const html = transactionListHtml(results, accounts) || `<div class="empty-state">No transactions found.</div>`;
     res.json({ html });
   } catch (err) {
     console.error(err);
@@ -577,11 +583,16 @@ router.post("/dashboard/spending/expense-text", requireAuth, async (req, res) =>
   }
 
   try {
-    const overrides = await getCategoryOverrides(req.user.phone);
-    const dtos = parseExpenseInputs(text, overrides);
+    const [overrides, accounts] = await Promise.all([
+      getCategoryOverrides(req.user.phone),
+      getLedgerAccounts(req.user.phone),
+    ]);
+    const dtos = parseExpenseInputs(text, overrides, accounts);
     if (dtos.length === 0) return res.redirect("/dashboard/spending?err=Format tidak valid.");
 
-    await saveExpenseLogsBatch(req.user.phone, createdAt ? dtos.map((dto) => ({ ...dto, createdAt })) : dtos);
+    const account = await resolveAccount(req.user.phone, req.body.account_id);
+    if (account.error) return redirectWithError(res, "/dashboard/spending", account.error);
+    await saveSpendingEntries(req.user.phone, dtos, { paidFromId: account.id, createdAt });
     res.redirect("/dashboard/spending?ok=1");
   } catch (err) {
     console.error(err);
@@ -597,6 +608,8 @@ router.post(
     if (!req.file) return res.redirect("/dashboard/spending?err=Foto belum dipilih.");
 
     try {
+      const account = await resolveAccount(req.user.phone, req.body.account_id);
+      if (account.error) return redirectWithError(res, "/dashboard/spending", account.error);
       const { amount, description } = await analyzeReceiptImage(req.file.buffer, req.file.mimetype);
       if (!amount || amount <= 0) {
         return res.redirect("/dashboard/spending?err=Nggak berhasil baca total di struk ini.");
@@ -610,6 +623,7 @@ router.post(
         category: detectCategory(description, overrides),
         type: "Expense",
         imageUrl,
+        accountId: account.id,
       };
       await saveExpenseLogsBatch(req.user.phone, [dto]);
       res.redirect("/dashboard/spending?ok=1");
@@ -651,7 +665,11 @@ router.post("/dashboard/spending/log/:id/update", requireAuth, async (req, res) 
   }
 
   try {
-    const ok = await updateExpenseLog(req.user.phone, req.params.id, { description, amount, createdAt });
+    const account = await resolveAccount(req.user.phone, req.body.account_id);
+    if (account.error) return redirectWithError(res, "/dashboard/spending", account.error);
+    // select-nya di-disable buat topup & nggak ada kalau belum punya rekening -> jangan diubah
+    const accountId = req.body.account_id === undefined ? undefined : account.id || null;
+    const ok = await updateExpenseLog(req.user.phone, req.params.id, { description, amount, createdAt, accountId });
     if (!ok) return res.redirect("/dashboard/spending?err=Transaksi tidak ditemukan.");
     res.redirect("/dashboard/spending?ok=1");
   } catch (err) {

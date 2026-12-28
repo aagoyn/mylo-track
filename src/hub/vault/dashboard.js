@@ -1,4 +1,5 @@
 import { DASHBOARD_CSS, escapeHtml, navHeader, faviconLink, svgIcon, bottomNavHtml } from "../../shared/dashboard-layout.js";
+import { isLedgerAccount, accountSelect } from "./accounts.js";
 
 function formatRupiah(amount) {
   return `Rp${Math.round(amount).toLocaleString("id-ID")}`;
@@ -117,9 +118,16 @@ const VAULT_PAGE_CSS = `
   .alloc-item > summary .svg-icon { margin: 0; color: var(--text-muted); }
   .alloc-item .nm { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .alloc-item .amt { font-variant-numeric: tabular-nums; }
-  .glass-card .vault-section-alloc form select {
-    width: 100%; box-sizing: border-box; padding: 10px 12px; margin-bottom: 8px; font: inherit; font-size: 14px;
-    background: var(--surface-hover); color: var(--text); border: 1.5px solid var(--border); border-radius: 6px;
+  .acct-kind { display: block; font-size: 12px; color: var(--text-muted); }
+  .acct-item .amt.neg { color: var(--danger); }
+  .plan-moves { margin: 8px 0 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; }
+  .plan-moves div { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; }
+  .plan-moves .amt { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .glass-card .bill-pay { flex-wrap: wrap; }
+  .glass-card .bill-pay select { margin-bottom: 0; }
+  .glass-card.vault-section form select {
+    width: 100%; box-sizing: border-box; padding: 10px 30px 10px 12px; margin-bottom: 8px; font: inherit; font-size: 14px;
+    background-color: var(--surface-hover); color: var(--text); border: 1.5px solid var(--border); border-radius: 6px;
   }
 `;
 
@@ -444,7 +452,9 @@ function savingsRow(entry) {
   });
 }
 
-function billRowHtml(bill) {
+const attr = (value) => escapeHtml(String(value ?? "")).replace(/"/g, "&quot;");
+
+function billRowHtml(bill, accounts) {
   const status = bill.paid
     ? `<span class="bill-pill bill-pill-paid">${svgIcon("check", { size: 12 })}Paid</span>`
     : `<span class="bill-pill bill-pill-due">${svgIcon("alertCircle", { size: 12 })}Unpaid</span>`;
@@ -456,6 +466,7 @@ function billRowHtml(bill) {
   const payForm = !bill.paid
     ? `<form class="bill-pay" method="POST" action="/hub/vault/bills/${bill.id}/pay">
          <input type="number" id="pay-${bill.id}" name="amount" aria-label="Amount paid (Rp)" placeholder="Amount paid, e.g. ${bill.defaultAmount ?? "0"}">
+         ${accountSelect(accounts, { label: "Pay from" })}
          <button type="submit">Mark paid</button>
        </form>`
     : "";
@@ -498,7 +509,7 @@ function addToggle(label, innerHtml) {
 function breakdownHtml({ monthlyIncome, monthlySavingsNet, monthlyTopupTotal, monthlyBillsPaidTotal, monthlyMiscExpenseTotal, remainingBalance }) {
   const items = [
     { key: "savings", label: monthlySavingsNet < 0 ? "Taken from savings" : "Moved to savings", value: monthlySavingsNet },
-    { key: "topups", label: "Top-ups to Spending", value: monthlyTopupTotal },
+    { key: "topups", label: "Daily spending", value: monthlyTopupTotal },
     { key: "bills", label: "Bills paid", value: monthlyBillsPaidTotal },
     { key: "other", label: "Other expenses", value: monthlyMiscExpenseTotal },
   ];
@@ -542,7 +553,7 @@ function breakdownHtml({ monthlyIncome, monthlySavingsNet, monthlyTopupTotal, mo
 // sumbernya sama digabung di satu progress bar.
 const ALLOCATION_GROUPS = [
   { source: "bills", label: "Bills", option: "Bills", seg: "bills", verb: "paid" },
-  { source: "topups", label: "Daily needs", option: "Daily needs (top-ups to Spending)", seg: "topups", verb: "topped up" },
+  { source: "topups", label: "Daily needs", option: "Daily needs (Spending)", seg: "topups", verb: "topped up" },
   { source: "misc", label: "Fun & other", option: "Fun & other (Other expenses)", seg: "other", verb: "spent" },
   { source: "savings", label: "Savings", option: "Savings", seg: "savings", verb: "saved" },
   { source: "buffer", label: "Buffer", option: "Buffer (covers overspending)", seg: "left", verb: "used" },
@@ -553,20 +564,21 @@ function formatProgress(actual, planned) {
   return `${formatRupiahSigned(actual)} / ${Math.round(planned).toLocaleString("id-ID")}`;
 }
 
-function allocationFields(item = {}) {
+function allocationFields(accounts, item = {}) {
   const name = escapeHtml(item.name ?? "").replace(/"/g, "&quot;");
   return `<input type="text" name="name" aria-label="Allocation name" placeholder="Name, e.g. Food" value="${name}" required>
     <input type="number" name="amount" aria-label="Planned amount (Rp)" placeholder="Planned amount" min="1" step="any" value="${item.amount ?? ""}" required>
     <select name="source" aria-label="Tracked against">${ALLOCATION_GROUPS.map(
       (g) => `<option value="${g.source}"${g.source === item.source ? " selected" : ""}>${g.option}</option>`
-    ).join("")}</select>`;
+    ).join("")}</select>
+    ${accountSelect(accounts, { label: "Keep in", none: "No account", selected: item.account_id ?? "", filter: () => true })}`;
 }
 
-function allocationItemHtml(item) {
+function allocationItemHtml(item, accounts) {
   return `<details class="alloc-item">
     <summary><span class="nm">${escapeHtml(item.name)}</span><span class="amt">${formatRupiah(item.amount)}</span>${svgIcon("edit", { size: 12 })}</summary>
     <form method="POST" action="/hub/vault/allocations/${item.id}/update">
-      ${allocationFields(item)}
+      ${allocationFields(accounts, item)}
       <button type="submit">Save</button>
     </form>
     <form class="bill-delete" method="POST" action="/hub/vault/allocations/${item.id}/delete">
@@ -575,7 +587,7 @@ function allocationItemHtml(item) {
   </details>`;
 }
 
-function allocationGroupHtml(group, items, actual, withdrawn = 0) {
+function allocationGroupHtml(group, items, actual, withdrawn, accounts) {
   const planned = items.reduce((sum, i) => sum + Number(i.amount), 0);
   const pct = Math.min(100, Math.max(0, (actual / planned) * 100));
   const diff = planned - actual;
@@ -594,12 +606,110 @@ function allocationGroupHtml(group, items, actual, withdrawn = 0) {
     ${progress}
     <details class="vault-more">
       <summary>${items.length === 1 ? escapeHtml(items[0].name) : `${items.length} items`} · view or edit</summary>
-      ${items.map(allocationItemHtml).join("")}
+      ${items.map((i) => allocationItemHtml(i, accounts)).join("")}
     </details>
   </div>`;
 }
 
-function allocationSectionHtml(allocations, monthlyIncome, actuals, savingsWithdrawn) {
+// Daftar transfer tiap gajian: total rencana per rekening, di luar rekening main
+function paydayMovesHtml(allocations, accounts) {
+  const main = (accounts || []).find((a) => a.kind === "main");
+  if (!main) return "";
+  const moves = accounts
+    .filter((a) => a.id !== main.id)
+    .map((a) => ({
+      name: a.name,
+      total: allocations.filter((i) => i.account_id === a.id).reduce((sum, i) => sum + Number(i.amount), 0),
+    }))
+    .filter((m) => m.total > 0);
+  if (!moves.length) return "";
+  return `<div class="plan-moves">
+    <strong>On payday, move from ${escapeHtml(main.name)}</strong>
+    ${moves.map((m) => `<div><span>To ${escapeHtml(m.name)}</span><span class="amt">${formatRupiah(m.total)}</span></div>`).join("")}
+  </div>`;
+}
+
+const ACCOUNT_KIND_META = {
+  main: { hint: "Main account", option: "Main (salary comes in here)" },
+  regular: { hint: "", option: "Other bank or cash" },
+  spending: { hint: "Same as Spending balance", option: "Daily spending, e.g. GoPay (uses Spending balance)" },
+  savings: { hint: "Same as total savings", option: "Savings (uses total savings)" },
+};
+
+function accountItemHtml(account) {
+  const { hint } = ACCOUNT_KIND_META[account.kind];
+  return `<details class="alloc-item acct-item">
+    <summary><span class="nm">${escapeHtml(account.name)}${hint ? `<span class="acct-kind">${hint}</span>` : ""}</span><span class="amt${account.balance < 0 ? " neg" : ""}">${formatRupiahSigned(account.balance)}</span>${svgIcon("edit", { size: 12 })}</summary>
+    <form method="POST" action="/hub/vault/accounts/${account.id}/update">
+      <input type="text" name="name" aria-label="Account name" value="${attr(account.name)}" required>
+      ${isLedgerAccount(account) ? `<input type="number" name="balance" step="any" aria-label="Real balance (Rp)" placeholder="Real balance, if different">` : ""}
+      <button type="submit">Save</button>
+    </form>
+    <form class="bill-delete" method="POST" action="/hub/vault/accounts/${account.id}/delete" onsubmit="return confirm('Delete this account? Its balance tracking will be lost.')">
+      <button type="submit">Delete account</button>
+    </form>
+  </details>`;
+}
+
+function accountsSectionHtml(accounts, remainingBalance, transfersHtml) {
+  let sub = "Balance per account";
+  let body;
+  if (!accounts) {
+    body = `<div class="empty-state">Table vault_accounts is missing. Run supabase/schema.sql in Supabase first.</div>`;
+  } else {
+    const usedKinds = new Set(accounts.map((a) => a.kind));
+    const kinds = Object.entries(ACCOUNT_KIND_META).filter(([kind]) => kind === "regular" || !usedKinds.has(kind));
+    const ledger = accounts.filter(isLedgerAccount);
+    if (accounts.length) sub = `${formatRupiahSigned(accounts.reduce((sum, a) => sum + a.balance, 0))} total`;
+
+    // Kalau semua tercatat, jumlah rekening main + regular = Cash left
+    const diff = Math.round(ledger.reduce((sum, a) => sum + a.balance, 0) - remainingBalance);
+    const diffNote = ledger.length && diff
+      ? `<div class="alloc-status">${ledger.map((a) => escapeHtml(a.name)).join(" + ")} is ${formatRupiah(Math.abs(diff))} ${diff > 0 ? "more" : "less"} than Cash left</div>`
+      : "";
+
+    const move = ledger.length && accounts.length > 1
+      ? addToggle(
+          "Move money",
+          `<form method="POST" action="/hub/vault/accounts/move">
+            ${accountSelect(accounts, { name: "from", label: "From", filter: () => true })}
+            ${accountSelect(accounts, { name: "to", label: "To", selected: accounts.find((a) => a.kind !== "main")?.id, filter: () => true })}
+            <input type="number" name="amount" aria-label="Amount (Rp)" placeholder="Amount" min="1" step="any" required>
+            <input type="text" name="note" aria-label="Note" placeholder="Note (optional)">
+            <button type="submit">Move</button>
+          </form>`
+        )
+      : "";
+
+    body = `${move}
+      ${accounts.map(accountItemHtml).join("") || `<div class="empty-state">No accounts yet. Start with the one your salary goes into.</div>`}
+      ${diffNote}
+      ${transfersHtml}
+      ${addToggle(
+        "Add an account",
+        `<form method="POST" action="/hub/vault/accounts">
+          <input type="text" name="name" aria-label="Account name" placeholder="Name, e.g. BCA" required>
+          <select name="kind" aria-label="Account type">${kinds.map(([kind, m]) => `<option value="${kind}">${m.option}</option>`).join("")}</select>
+          <input type="number" name="balance" step="any" aria-label="Balance now (Rp)" placeholder="Balance now (main, bank or cash only)">
+          <button type="submit">Save</button>
+        </form>`
+      )}`;
+  }
+
+  return `<section class="glass-card vault-section" id="accounts">
+    <div class="vault-section-head">
+      ${badge("wallet")}
+      <div>
+        <div class="vault-section-title">Accounts</div>
+        <div class="vault-section-sub">${sub}</div>
+      </div>
+      ${guideButton("accounts")}
+    </div>
+    ${body}
+  </section>`;
+}
+
+function allocationSectionHtml(allocations, monthlyIncome, actuals, savingsWithdrawn, accounts) {
   let sub = "Plan this month's money";
   let body;
 
@@ -627,7 +737,7 @@ function allocationSectionHtml(allocations, monthlyIncome, actuals, savingsWithd
     const actualFor = { ...actuals, buffer: bufferUsed };
     const groups = ALLOCATION_GROUPS.map((g) => {
       const items = allocations.filter((a) => a.source === g.source);
-      return items.length ? allocationGroupHtml(g, items, actualFor[g.source] || 0, g.source === "savings" ? savingsWithdrawn : 0) : "";
+      return items.length ? allocationGroupHtml(g, items, actualFor[g.source] || 0, g.source === "savings" ? savingsWithdrawn : 0, accounts) : "";
     }).join("");
 
     body = `<p class="vault-help">Each bar shows how much of the plan is done this month.</p>
@@ -635,11 +745,12 @@ function allocationSectionHtml(allocations, monthlyIncome, actuals, savingsWithd
       ${addToggle(
         "Add to plan",
         `<form method="POST" action="/hub/vault/allocations">
-          ${allocationFields()}
+          ${allocationFields(accounts)}
           <button type="submit">Save</button>
         </form>`
       )}
       ${free}
+      ${paydayMovesHtml(allocations, accounts)}
       ${groups || `<div class="empty-state">No plan yet. Add how much you want to spend or save each month.</div>`}`;
   }
 
@@ -661,13 +772,28 @@ function allocationSectionHtml(allocations, monthlyIncome, actuals, savingsWithd
 // Panduan per section. Sengaja bahasa Indonesia (beda dari UI lain) biar gampang dimengerti,
 // nama tombol tetap ditulis persis kayak yang tampil di halaman.
 const VAULT_GUIDES = {
+  accounts: {
+    icon: "wallet",
+    title: "Cara pakai Accounts",
+    items: [
+      ["Untuk apa?", "Melihat saldo tiap rekening, dan mencocokkannya dengan saldo asli.", ""],
+      ["Mulai", "Add an account untuk tiap rekening, isi saldo aslinya saat ini.", "Rekening gaji pilih Main. GoPay pilih Daily spending dan tabungan pilih Savings, saldonya terisi otomatis."],
+      ["Move money", "Catat setiap kali kamu transfer antar-rekening, isi GoPay, menabung, atau tarik tunai.", "Ke GoPay otomatis jadi top-up di Spending, ke tabungan otomatis masuk Savings. Jangan dicatat lagi di sana."],
+      ["Tarik tunai dari GoPay", "Di Spending, ketik “100k to cash”.", "GoPay turun, Cash naik, dan tidak dihitung sebagai pengeluaran. Berlaku juga untuk rekening lain, misalnya “100k to bca”."],
+      ["Bayar tagihan, belanja, dan gaji", "Pilih rekeningnya di form masing-masing.", "Saldo rekening itu langsung ikut berubah."],
+      ["Belanja harian", "Catat di Spending, lalu pilih Paid with.", "GoPay memotong saldo Spending. Rekening lain atau cash memotong saldo rekening itu."],
+      ["Saldo tidak cocok", "Klik rekeningnya, isi Real balance dengan saldo asli.", "Ini hanya membetulkan saldo rekening, Cash left tidak berubah."],
+      ["“more / less than Cash left”", "Selisih antara saldo rekening dan catatan Cash left.", "Kalau “less”, catat selisihnya di Other expenses dengan pilihan No account. Kalau “more”, catat di Income dengan No account."],
+    ],
+    notes: ["Top-up dari halaman Spending atau Telegram dianggap diambil dari rekening Main."],
+  },
   plan: {
     icon: "target",
     title: "Cara pakai Monthly plan",
     items: [
       ["Untuk apa?", "Membagi gaji ke beberapa jatah, lalu melihat jatah mana yang masih sisa atau sudah lewat.", "Ini cuma rencana. Mengubahnya tidak mengurangi uangmu."],
       ["Cara baca angkanya", "Angka sebelum “/” = yang sudah tercatat bulan ini, sesudahnya = yang direncanakan.", "“left” = sisa jatah. “over plan” = sudah lewat dari rencana. Di Savings, “to go” = yang masih harus ditabung."],
-      ["Angkanya dari mana?", "Terisi otomatis dari catatanmu.", "Bills dari tagihan yang dibayar, Daily needs dari top-up ke Spending, Fun & other dari Other expenses, Savings dari Add (uang yang diambil ditulis terpisah). Buffer dari total yang “over plan” di bagian lain."],
+      ["Angkanya dari mana?", "Terisi otomatis dari catatanmu.", "Bills dari tagihan yang dibayar, Daily needs dari top-up ke Spending ditambah belanja di Spending yang dibayar dari rekening lain, Fun & other dari Other expenses, Savings dari Add (uang yang diambil ditulis terpisah). Buffer dari total yang “over plan” di bagian lain."],
       ["Buffer itu apa?", "Uang jaga-jaga untuk kejutan kecil, misalnya ban bocor atau obat. Bukan untuk belanja keinginan.", "Catat pengeluarannya seperti biasa, nanti Buffer terpakai otomatis kalau ada jatah yang lewat. Kalau akhir bulan masih sisa, pindahkan ke Savings lewat Add."],
       ["Mengubah jatah", "Klik “view or edit” di bawah bar, lalu pilih posnya.", "Untuk pos baru, pakai Add to plan."],
     ],
@@ -705,7 +831,7 @@ const VAULT_GUIDES = {
     title: "Cara pakai Other expenses",
     items: [
       ["Catat di sini", "Belanja yang dibayar langsung dari rekening dan bukan tagihan bulanan, misalnya baju, skincare, atau tiket.", "Cash left turun."],
-      ["Jangan catat di sini", "Belanja yang dibayar dari saldo Spending, misalnya makan dan transport.", "Uangnya sudah dipotong waktu top-up. Kalau dicatat lagi di sini, jadi terhitung dua kali."],
+      ["Jangan catat di sini", "Belanja yang sudah dicatat di Spending, misalnya makan dan transport.", "Kalau dicatat lagi di sini, jadi terhitung dua kali."],
       ["Tagihan bulanan", "Bayar lewat Bills, bukan di sini.", ""],
       ["Uang hilang jejak", "Kalau Cash left lebih besar dari uang aslimu, catat selisihnya di sini dengan catatan “Lost Track”.", "Cek seminggu sekali supaya selisihnya tidak menumpuk."],
     ],
@@ -745,6 +871,8 @@ export function renderVaultPage({
   savingsTotal,
   bills,
   allocations,
+  accounts,
+  recentTransfers,
   periodLabel,
   recentIncome,
   recentSavings,
@@ -780,8 +908,16 @@ export function renderVaultPage({
     : "None set up";
 
   const billRows = bills.length
-    ? `<div>${sortedBills.map(billRowHtml).join("")}</div>`
+    ? `<div>${sortedBills.map((b) => billRowHtml(b, accounts)).join("")}</div>`
     : `<div class="empty-state">No bills set up yet.</div>`;
+
+  const accountName = (id) => escapeHtml((accounts || []).find((a) => a.id === id)?.name || "Deleted account");
+  const transferRow = (t) => rowHtml({
+    icon: "arrowUpRight",
+    title: `${formatRupiah(t.amount)} <span style="color:var(--text-muted);font-weight:400;">· ${accountName(t.from_account_id)} → ${accountName(t.to_account_id)}</span>`,
+    note: t.note,
+    dateLabel: t.dateLabel,
+  });
 
   return `<!doctype html>
 <html lang="en">
@@ -843,12 +979,14 @@ ${faviconLink("vault")}
       </div>
     </div>
 
+    ${accountsSectionHtml(accounts, remainingBalance, recentTransfers.length ? history(recentTransfers, transferRow, "") : "")}
+
     ${allocationSectionHtml(allocations, monthlyIncome, {
       bills: monthlyBillsPaidTotal,
       topups: monthlyTopupTotal,
       misc: monthlyMiscExpenseTotal,
       savings: monthlySavingsDeposited,
-    }, monthlySavingsDeposited - monthlySavingsNet)}
+    }, monthlySavingsDeposited - monthlySavingsNet, accounts)}
 
     <section class="glass-card vault-section" id="bills">
       ${sectionHead("receipt", "Bills", billsSub, guideButton("bills"))}
@@ -872,6 +1010,7 @@ ${faviconLink("vault")}
         `<form method="POST" action="/hub/vault/savings">
           <input type="number" name="amount" placeholder="Amount" required>
           <input type="text" name="note" placeholder="Note (optional)">
+          ${accountSelect(accounts, { label: "Account", none: "No account" })}
           <div class="vault-btn-row">
             <button type="submit" name="type" value="deposit">Add</button>
             <button type="submit" name="type" value="withdrawal" class="vault-btn-ghost">Withdraw</button>
@@ -898,6 +1037,7 @@ ${faviconLink("vault")}
         `<form method="POST" action="/hub/vault/expenses">
           <input type="number" name="amount" placeholder="Amount" required>
           <input type="text" name="note" placeholder="Note, e.g. New shoes">
+          ${accountSelect(accounts, { label: "Paid from", none: "No account" })}
           <button type="submit">Save</button>
         </form>`
       )}
@@ -911,6 +1051,7 @@ ${faviconLink("vault")}
         `<form method="POST" action="/hub/vault/income">
           <input type="number" name="amount" placeholder="Amount, e.g. 9500000" required>
           <input type="text" name="note" placeholder="Note, e.g. Salary September">
+          ${accountSelect(accounts, { label: "Goes into", none: "No account" })}
           <button type="submit">Save</button>
         </form>`
       )}

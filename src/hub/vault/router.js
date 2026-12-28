@@ -4,6 +4,7 @@ import {
   getTopupTotal,
   getTopupTotalAllTime,
   getMonthBoundsWib as currentMonthBoundsWib,
+  saveExpenseLogsBatch,
 } from "../../spending/supabase.js";
 import {
   saveIncome,
@@ -33,7 +34,16 @@ import {
   createAllocation,
   updateAllocation,
   deleteAllocation,
+  ACCOUNT_KINDS,
+  getAccounts,
+  getAccountsWithBalance,
+  getRecentTransfers,
+  saveTransfer,
+  createAccount,
+  updateAccount,
+  deleteAccount,
 } from "./supabase.js";
+import { isLedgerAccount, resolveAccount } from "./accounts.js";
 import { renderVaultPage } from "./dashboard.js";
 
 const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
@@ -74,6 +84,8 @@ router.get("/hub/vault", requireAuth, async (req, res) => {
       allTimeMiscExpenseTotal,
       allocations,
       monthlySavingsDeposited,
+      accounts,
+      recentTransfers,
     ] = await Promise.all([
       getMonthlyIncomeTotal(phone),
       getMonthlySavingsNet(phone),
@@ -92,6 +104,8 @@ router.get("/hub/vault", requireAuth, async (req, res) => {
       getAllTimeMiscExpenseTotal(phone),
       getAllocations(phone),
       getMonthlySavingsDeposited(phone),
+      getAccountsWithBalance(phone),
+      getRecentTransfers(phone, 10),
     ]);
 
     const paidByName = new Map(billPaymentsThisMonth.map((p) => [p.name, p]));
@@ -131,6 +145,8 @@ router.get("/hub/vault", requireAuth, async (req, res) => {
         savingsTotal,
         bills,
         allocations,
+        accounts,
+        recentTransfers: recentTransfers.map((r) => ({ ...r, dateLabel: toWibDateLabel(r.created_at) })),
         periodLabel: `${toWibDateLabel(startISO)} – ${toWibDateLabel(endISO)}`,
         recentIncome: recentIncome.map((r) => ({ ...r, dateLabel: toWibDateLabel(r.created_at) })),
         recentSavings: recentSavings.map((r) => ({ ...r, dateLabel: toWibDateLabel(r.created_at) })),
@@ -152,7 +168,9 @@ router.post("/hub/vault/income", requireAuth, async (req, res) => {
   }
 
   try {
-    await saveIncome(req.user.phone, amount, note);
+    const account = await resolveAccount(req.user.phone, req.body.account_id);
+    if (account.error) return redirectWithError(res, "/hub/vault", account.error);
+    await saveIncome(req.user.phone, amount, note, account.id);
     res.redirect("/hub/vault?ok=1");
   } catch (err) {
     console.error(err);
@@ -168,7 +186,9 @@ router.post("/hub/vault/expenses", requireAuth, async (req, res) => {
   }
 
   try {
-    await saveMiscExpense(req.user.phone, amount, note);
+    const account = await resolveAccount(req.user.phone, req.body.account_id);
+    if (account.error) return redirectWithError(res, "/hub/vault", account.error);
+    await saveMiscExpense(req.user.phone, amount, note, account.id);
     res.redirect("/hub/vault?ok=1");
   } catch (err) {
     console.error(err);
@@ -196,7 +216,9 @@ router.post("/hub/vault/savings", requireAuth, async (req, res) => {
         );
       }
     }
-    await saveSavingsEntry(req.user.phone, amount, type, note);
+    const account = await resolveAccount(req.user.phone, req.body.account_id);
+    if (account.error) return redirectWithError(res, "/hub/vault", account.error);
+    await saveSavingsEntry(req.user.phone, amount, type, note, type === "opening_balance" ? undefined : account.id);
     res.redirect("/hub/vault?ok=1");
   } catch (err) {
     console.error(err);
@@ -264,13 +286,24 @@ router.post("/hub/vault/bills/:id/pay", requireAuth, async (req, res) => {
       return redirectWithError(res, "/hub/vault", "Invalid payment amount.");
     }
 
-    await payBill(req.user.phone, existing.name, amount);
+    const account = await resolveAccount(req.user.phone, req.body.account_id);
+    if (account.error) return redirectWithError(res, "/hub/vault", account.error);
+    await payBill(req.user.phone, existing.name, amount, account.id);
     res.redirect("/hub/vault?ok=1");
   } catch (err) {
     console.error(err);
     redirectWithError(res, "/hub/vault", `Gagal catat pembayaran: ${err.message}`);
   }
 });
+
+// Isi account.accountId buat label rekening di plan. Beda dari resolveAccount: semua jenis
+// rekening boleh. undefined kalau fitur rekening belum aktif.
+async function resolvePlanAccount(phone, accountId) {
+  const accounts = await getAccounts(phone);
+  if (!accounts) return {};
+  if (!accountId) return { accountId: null };
+  return accounts.some((a) => a.id === accountId) ? { accountId } : { error: "Account not found." };
+}
 
 // return { error } kalau input nggak valid
 function parseAllocation(body) {
@@ -288,7 +321,9 @@ router.post("/hub/vault/allocations", requireAuth, async (req, res) => {
   if (allocation.error) return redirectWithError(res, "/hub/vault", allocation.error);
 
   try {
-    await createAllocation(req.user.phone, allocation);
+    const label = await resolvePlanAccount(req.user.phone, req.body.account_id);
+    if (label.error) return redirectWithError(res, "/hub/vault", label.error);
+    await createAllocation(req.user.phone, { ...allocation, ...label });
     res.redirect("/hub/vault?ok=1");
   } catch (err) {
     console.error(err);
@@ -301,7 +336,9 @@ router.post("/hub/vault/allocations/:id/update", requireAuth, async (req, res) =
   if (allocation.error) return redirectWithError(res, "/hub/vault", allocation.error);
 
   try {
-    const found = await updateAllocation(req.user.phone, req.params.id, allocation);
+    const label = await resolvePlanAccount(req.user.phone, req.body.account_id);
+    if (label.error) return redirectWithError(res, "/hub/vault", label.error);
+    const found = await updateAllocation(req.user.phone, req.params.id, { ...allocation, ...label });
     if (!found) return redirectWithError(res, "/hub/vault", "Allocation not found.");
     res.redirect("/hub/vault?ok=1");
   } catch (err) {
@@ -318,5 +355,101 @@ router.post("/hub/vault/allocations/:id/delete", requireAuth, async (req, res) =
   } catch (err) {
     console.error(err);
     redirectWithError(res, "/hub/vault", `Gagal hapus alokasi: ${err.message}`);
+  }
+});
+
+// ===== Accounts =====
+
+router.post("/hub/vault/accounts", requireAuth, async (req, res) => {
+  const name = (req.body.name || "").trim();
+  const kind = req.body.kind;
+  const balance = req.body.balance ? Number(req.body.balance) : 0;
+  if (!name) return redirectWithError(res, "/hub/vault", "Account name can't be empty.");
+  if (!ACCOUNT_KINDS.includes(kind)) return redirectWithError(res, "/hub/vault", "Invalid account type.");
+  if (!Number.isFinite(balance)) return redirectWithError(res, "/hub/vault", "Invalid balance.");
+
+  try {
+    await createAccount(req.user.phone, { name, kind, balance: isLedgerAccount({ kind }) ? balance : 0 });
+    res.redirect("/hub/vault?ok=1");
+  } catch (err) {
+    if (err.code === "23505") return redirectWithError(res, "/hub/vault", "You already have an account of that type.");
+    console.error(err);
+    redirectWithError(res, "/hub/vault", `Gagal simpan rekening: ${err.message}`);
+  }
+});
+
+// Literal "move" didaftarkan sebelum route :id
+router.post("/hub/vault/accounts/move", requireAuth, async (req, res) => {
+  const phone = req.user.phone;
+  const amount = Number(req.body.amount);
+  const note = (req.body.note || "").trim();
+  if (!Number.isFinite(amount) || amount <= 0) return redirectWithError(res, "/hub/vault", "Invalid amount.");
+
+  try {
+    const accounts = (await getAccounts(phone)) || [];
+    const from = accounts.find((a) => a.id === req.body.from);
+    const to = accounts.find((a) => a.id === req.body.to);
+    if (!from || !to) return redirectWithError(res, "/hub/vault", "Account not found.");
+    if (from.id === to.id) return redirectWithError(res, "/hub/vault", "Pick two different accounts.");
+    // GoPay <-> tabungan nggak langsung, harus lewat rekening main/regular
+    if (!isLedgerAccount(from) && !isLedgerAccount(to)) {
+      return redirectWithError(res, "/hub/vault", `Move it to your main account first, then to ${to.name}.`);
+    }
+
+    if (from.kind === "spending") {
+      await saveExpenseLogsBatch(phone, [
+        { description: note || `To ${to.name}`, category: "Transfer", amount, type: "Transfer", accountId: to.id },
+      ]);
+    } else if (from.kind === "savings") {
+      if (amount > (await getSavingsTotal(phone))) {
+        return redirectWithError(res, "/hub/vault", "Can't move more than your current savings.");
+      }
+      await saveSavingsEntry(phone, amount, "withdrawal", note, to.id);
+    } else if (to.kind === "savings") {
+      await saveSavingsEntry(phone, amount, "deposit", note, from.id);
+    } else if (to.kind === "spending") {
+      await saveExpenseLogsBatch(phone, [
+        { description: note || "Weekly Topup", category: "Topup", amount, type: "Income", accountId: from.id },
+      ]);
+    } else {
+      await saveTransfer(phone, from.id, to.id, amount, note);
+    }
+    res.redirect("/hub/vault?ok=1");
+  } catch (err) {
+    console.error(err);
+    redirectWithError(res, "/hub/vault", `Gagal pindah uang: ${err.message}`);
+  }
+});
+
+// Ganti nama dan/atau cocokkan saldo dengan saldo asli. Koreksinya masuk ke starting_balance,
+// jadi Cash left nggak ikut berubah.
+router.post("/hub/vault/accounts/:id/update", requireAuth, async (req, res) => {
+  const name = (req.body.name || "").trim();
+  const balanceRaw = (req.body.balance || "").trim();
+  if (!name) return redirectWithError(res, "/hub/vault", "Account name can't be empty.");
+  if (balanceRaw && !Number.isFinite(Number(balanceRaw))) return redirectWithError(res, "/hub/vault", "Invalid balance.");
+
+  try {
+    const account = ((await getAccountsWithBalance(req.user.phone)) || []).find((a) => a.id === req.params.id);
+    if (!account) return redirectWithError(res, "/hub/vault", "Account not found.");
+
+    let startingBalance = Number(account.starting_balance) || 0;
+    if (balanceRaw && isLedgerAccount(account)) startingBalance += Number(balanceRaw) - account.balance;
+    await updateAccount(req.user.phone, account.id, { name, startingBalance });
+    res.redirect("/hub/vault?ok=1");
+  } catch (err) {
+    console.error(err);
+    redirectWithError(res, "/hub/vault", `Gagal update rekening: ${err.message}`);
+  }
+});
+
+router.post("/hub/vault/accounts/:id/delete", requireAuth, async (req, res) => {
+  try {
+    const found = await deleteAccount(req.user.phone, req.params.id);
+    if (!found) return redirectWithError(res, "/hub/vault", "Account not found.");
+    res.redirect("/hub/vault?ok=1");
+  } catch (err) {
+    console.error(err);
+    redirectWithError(res, "/hub/vault", `Gagal hapus rekening: ${err.message}`);
   }
 });

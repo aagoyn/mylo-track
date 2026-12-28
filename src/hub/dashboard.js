@@ -1,4 +1,5 @@
 import { DASHBOARD_CSS, escapeHtml, navHeader, faviconLink, svgIcon, svgIconLabel, themeToggleHtml, bottomNavHtml } from "../shared/dashboard-layout.js";
+import { paymentSelect } from "./vault/accounts.js";
 import { clockedHubCardHtml } from "./clocked/dashboard.js";
 import { grindHubCardHtml, raceCountdownInfo } from "./grind/dashboard.js";
 import { grindHubLevelStripHtml, grindLevelScript, GRIND_LEVEL_CSS, GRIND_HUB_LEVEL_CSS } from "./grind/leveling.js";
@@ -554,7 +555,7 @@ const HUB_PAGE_CSS = `
 // Dialog Quick Expense + wiring-nya: FAB buka dialog (autofocus input), chip 1-tap langsung
 // submit, form submit fetch ke POST /hub/quick-expense (JSON) tanpa reload - sukses update card
 // Spending & list Recent in-place, gagal nampilin pesan error di dalam dialog.
-function quickExpenseDialogHtml(frequentExpenses) {
+function quickExpenseDialogHtml(frequentExpenses, accounts) {
   return `<button type="button" class="hub-fab fab-btn" id="quick-expense-fab" aria-label="Quick Expense">+ Rp</button>
   <dialog class="qe-dialog" id="quick-expense-dialog">
     <div class="qe-dialog-body">
@@ -565,6 +566,7 @@ function quickExpenseDialogHtml(frequentExpenses) {
       ${frequentChipsHtml(frequentExpenses)}
       <form id="quick-expense-form">
         <input type="text" id="quick-expense-input" placeholder="kopi 25k, parkir 5k..." autocomplete="off" required>
+        ${paymentSelect(accounts)}
         <div class="card-sub text-danger-soft" id="quick-expense-error" hidden></div>
         <button type="submit">Add</button>
       </form>
@@ -637,7 +639,7 @@ function quickExpenseScript() {
         fetch("/hub/quick-expense", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: text }),
+          body: JSON.stringify({ text: text, account_id: form.elements.account_id ? form.elements.account_id.value : "" }),
         })
           .then(function (r) { return r.json().then(function (data) { return { httpOk: r.ok, data: data }; }); })
           .then(function (result) {
@@ -798,6 +800,7 @@ export function renderHubDashboard({
   todayKey,
   recentActivity,
   frequentExpenses = [],
+  accounts = null,
   moodToday = null,
 }) {
   const { html: clockedCard, script: clockedScript } = clockedHubCardHtml(clockedToday);
@@ -897,7 +900,7 @@ ${faviconLink("hub")}
     </div>
   </div>
   ${bottomNavHtml("/hub")}
-  ${quickExpenseDialogHtml(frequentExpenses)}
+  ${quickExpenseDialogHtml(frequentExpenses, accounts)}
   ${clockedScript}
   ${quickExpenseScript()}
   ${grindLevelScript()}

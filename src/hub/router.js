@@ -8,7 +8,6 @@ import {
   getWeeklyBudget,
   getFrequentExpenses,
   getCategoryOverrides,
-  saveExpenseLogsBatch,
   safeToSpendPerDayFrom,
 } from "../spending/supabase.js";
 import { parseExpenseInputs } from "../spending/parse.js";
@@ -23,7 +22,9 @@ import {
   getAllTimeBillsPaidTotal,
   getAllTimeMiscExpenseTotal,
   getBillTemplates,
+  getAccounts,
 } from "./vault/supabase.js";
+import { resolveAccount, getLedgerAccounts, saveSpendingEntries } from "./vault/accounts.js";
 import { getTodayClockLog } from "./clocked/supabase.js";
 import {
   getSessionsByDate,
@@ -294,6 +295,7 @@ router.get("/hub", requireAuth, async (req, res) => {
     grindResult,
     weekGrindResult,
     frequentExpensesResult,
+    accountsResult,
   ] = await Promise.allSettled([
     (async () => {
       const { startISO, endISO } = getSpendingDayBoundsWib();
@@ -301,11 +303,11 @@ router.get("/hub", requireAuth, async (req, res) => {
     })(),
     (async () => {
       const { startISO, endISO } = getSpendingWeekBoundsWib();
-      const [budget, { total: spentThisWeek }] = await Promise.all([
+      const [budget, { total: spentThisWeek, budgetSpent }] = await Promise.all([
         getWeeklyBudget(phone),
         getAggregatedExpenses(phone, startISO, endISO),
       ]);
-      return { budget, spentThisWeek };
+      return { budget, spentThisWeek, budgetSpent };
     })(),
     Promise.all([getTodayCalories(phone), getTodayMacros(phone), getDailyTarget(phone).catch(() => null)]),
     getRecentExpenseLogs(phone, 20),
@@ -369,6 +371,7 @@ router.get("/hub", requireAuth, async (req, res) => {
       return { startKey, endKey, weekPlans, weekSessions };
     })(),
     getFrequentExpenses(phone, 30, 5),
+    getAccounts(phone),
   ]);
 
   const spendingTotalToday = spendingResult.status === "fulfilled" ? spendingResult.value.total : null;
@@ -379,7 +382,7 @@ router.get("/hub", requireAuth, async (req, res) => {
 
   const safeToSpendPerDay =
     weeklyBudgetResult.status === "fulfilled"
-      ? safeToSpendPerDayFrom(weeklyBudgetResult.value.budget, weeklyBudgetResult.value.spentThisWeek, now)
+      ? safeToSpendPerDayFrom(weeklyBudgetResult.value.budget, weeklyBudgetResult.value.budgetSpent, now)
       : null;
 
   const spendingToday =
@@ -507,6 +510,7 @@ router.get("/hub", requireAuth, async (req, res) => {
       todayKey,
       recentActivity: recentActivity.slice(0, 4).map((a) => ({ ...a, time: toWibTime(a.timestamp) })),
       frequentExpenses,
+      accounts: accountsResult.status === "fulfilled" ? accountsResult.value : null,
       moodToday,
     })
   );
@@ -521,18 +525,21 @@ router.post("/hub/quick-expense", requireAuth, async (req, res) => {
 
   try {
     const phone = req.user.phone;
-    const overrides = await getCategoryOverrides(phone);
-    const dtos = parseExpenseInputs(text, overrides);
+    const [overrides, accounts] = await Promise.all([getCategoryOverrides(phone), getLedgerAccounts(phone)]);
+    const dtos = parseExpenseInputs(text, overrides, accounts);
     if (!dtos.length) return res.status(400).json({ ok: false, error: "Format tidak dikenali." });
 
-    const { rows } = await saveExpenseLogsBatch(phone, dtos);
+    const account = await resolveAccount(phone, req.body.account_id);
+    if (account.error) return res.status(400).json({ ok: false, error: account.error });
+
+    const rows = await saveSpendingEntries(phone, dtos, { paidFromId: account.id });
 
     const now = wibNow();
     const todayKey = now.toISOString().slice(0, 10);
     const { startISO: dayStart, endISO: dayEnd } = getSpendingDayBoundsWib();
     const { startISO: weekStart, endISO: weekEnd } = getSpendingWeekBoundsWib();
 
-    const [{ total: todayTotal }, budget, { total: spentThisWeek }, recentLogs] = await Promise.all([
+    const [{ total: todayTotal }, budget, { budgetSpent }, recentLogs] = await Promise.all([
       getAggregatedExpenses(phone, dayStart, dayEnd),
       getWeeklyBudget(phone),
       getAggregatedExpenses(phone, weekStart, weekEnd),
@@ -550,7 +557,7 @@ router.post("/hub/quick-expense", requireAuth, async (req, res) => {
       })),
       todayTotal,
       todayCount,
-      safeToSpend: safeToSpendPerDayFrom(budget, spentThisWeek, now),
+      safeToSpend: safeToSpendPerDayFrom(budget, budgetSpent, now),
     });
   } catch (err) {
     console.error(err);

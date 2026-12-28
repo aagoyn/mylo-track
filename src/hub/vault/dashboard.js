@@ -808,7 +808,7 @@ const VAULT_GUIDES = {
       ["Move money", "Catat setiap kali kamu transfer antar-rekening, isi GoPay, menabung, atau tarik tunai.", "Ke GoPay otomatis jadi top-up di Spending, ke tabungan otomatis masuk Savings. Jangan dicatat lagi di sana."],
       ["Tarik tunai dari GoPay", "Di Spending, ketik “100k to cash”.", "GoPay turun, Cash naik, dan tidak dihitung sebagai pengeluaran. Berlaku juga untuk rekening lain, misalnya “100k to bca”."],
       ["Bayar tagihan, belanja, dan gaji", "Pilih rekeningnya di form masing-masing.", "Saldo rekening itu langsung ikut berubah."],
-      ["Belanja harian", "Catat di Spending, lalu pilih Paid with.", "GoPay memotong saldo Spending. Rekening lain atau cash memotong saldo rekening itu."],
+      ["Belanja harian", "Catat di Spending, lalu pilih Paid with atau tulis di belakangnya, misalnya “10k parkir cash” atau “10k parkir gp”.", "GoPay memotong saldo Spending. Rekening lain atau cash memotong saldo rekening itu."],
       ["Saldo tidak cocok", "Klik rekeningnya, isi Real balance dengan saldo asli.", "Ini hanya membetulkan saldo rekening, Cash left tidak berubah."],
       ["“more / less than Cash left”", "Selisih antara saldo rekening dan catatan Cash left.", "Kalau “less”, catat selisihnya di Other expenses dengan pilihan No account. Kalau “more”, catat di Income dengan No account."],
     ],

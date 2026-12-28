@@ -190,7 +190,8 @@ async function handleSearch(chatId, keyword) {
 }
 
 async function saveDtosAndReport(chatId, dtos) {
-  const { balanceAfter } = await saveExpenseLogsBatch(chatId, dtos);
+  await saveSpendingEntries(chatId, dtos);
+  const balanceAfter = await getLastBalance(chatId);
 
   const weekBounds = getWeekBoundsWib();
   const { total: weeklyTotal } = await getAggregatedExpenses(

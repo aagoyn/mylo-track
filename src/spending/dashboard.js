@@ -854,7 +854,7 @@ ${faviconLink("spending")}
           </div>
           <form method="POST" action="/dashboard/spending/expense-text" id="log-expense-form">
             <div class="spend-log-row">
-              <input type="text" name="text" placeholder="e.g. kopi 25k, parkir 5k" required>
+              <input type="text" name="text" placeholder="e.g. kopi 25k, parkir 5k cash" required>
               <button type="submit">Save</button>
             </div>
             ${paymentSelect(accounts)}

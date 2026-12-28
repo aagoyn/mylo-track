@@ -21,18 +21,20 @@ export async function getLedgerAccounts(phone) {
   return ((await getAccounts(phone)) || []).filter(isLedgerAccount);
 }
 
-// Simpan hasil parseExpenseInputs dengan pilihan "Paid with". paidFromId kosong = dari GoPay.
+// Simpan hasil parseExpenseInputs. paidFromId = pilihan "Paid with" di form (kosong = GoPay),
+// kalah sama cara bayar yang diketik di teksnya (dto.payFrom).
 // Transfer yang asalnya bukan GoPay nggak nyentuh Spending, jadi masuk vault_transfers.
 export async function saveSpendingEntries(phone, dtos, { paidFromId, createdAt } = {}) {
-  const viaVault = (dto) => dto.type === "Transfer" && paidFromId;
-  const transfers = dtos.filter(viaVault);
-  if (transfers.some((dto) => dto.accountId === paidFromId)) throw new Error("Rekening asal dan tujuan sama.");
+  const entries = dtos.map((dto) => ({ dto, fromId: dto.payFrom === undefined ? paidFromId : dto.payFrom }));
+  const viaVault = ({ dto, fromId }) => dto.type === "Transfer" && fromId;
+  const transfers = entries.filter(viaVault);
+  if (transfers.some(({ dto, fromId }) => dto.accountId === fromId)) throw new Error("Rekening asal dan tujuan sama.");
 
-  const logs = dtos.filter((dto) => !viaVault(dto));
+  const logs = entries.filter((entry) => !viaVault(entry));
   const rows = logs.length
-    ? (await saveExpenseLogsBatch(phone, logs.map((dto) => ({ ...dto, createdAt, accountId: dto.accountId || paidFromId })))).rows
+    ? (await saveExpenseLogsBatch(phone, logs.map(({ dto, fromId }) => ({ ...dto, createdAt, accountId: dto.accountId || fromId })))).rows
     : [];
-  for (const dto of transfers) await saveTransfer(phone, paidFromId, dto.accountId, dto.amount, null, createdAt);
+  for (const { dto, fromId } of transfers) await saveTransfer(phone, fromId, dto.accountId, dto.amount, null, createdAt);
   return rows;
 }
 

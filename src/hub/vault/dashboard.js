@@ -107,7 +107,7 @@ const VAULT_PAGE_CSS = `
   .alloc-warn { font-size: 13px; color: var(--danger); margin-bottom: 10px; }
   .alloc-group { padding: 12px 0; border-top: 1px dashed var(--border); }
   .alloc-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 14px; font-weight: 600; }
-  .alloc-head .amt { font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; }
+  .alloc-head .amt { font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; }
   .alloc-track { height: 8px; border-radius: 4px; overflow: hidden; background: var(--glass-list-border); margin: 8px 0 5px; }
   .alloc-track > span { display: block; height: 100%; }
   .alloc-status { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
@@ -548,6 +548,11 @@ const ALLOCATION_GROUPS = [
   { source: "buffer", label: "Buffer", option: "Buffer (covers overspending)", seg: "left", verb: "used" },
 ];
 
+// "Rp1.177.000 / 1.500.000" - Rp cukup sekali biar muat sebaris di HP
+function formatProgress(actual, planned) {
+  return `${formatRupiahSigned(actual)} / ${Math.round(planned).toLocaleString("id-ID")}`;
+}
+
 function allocationFields(item = {}) {
   const name = escapeHtml(item.name ?? "").replace(/"/g, "&quot;");
   return `<input type="text" name="name" aria-label="Allocation name" placeholder="Name, e.g. Food" value="${name}" required>
@@ -577,12 +582,12 @@ function allocationGroupHtml(group, items, actual, withdrawn = 0) {
   // nabung lebih dari rencana itu bagus, bukan "over budget"
   const over = diff < 0 && group.source !== "savings";
   const status = diff > 0
-    ? `${formatRupiah(diff)} ${group.source === "savings" ? "left to save" : "left"}`
+    ? `${formatRupiah(diff)} ${group.source === "savings" ? "to go" : "left"}`
     : diff === 0 ? "Right on plan" : `${formatRupiah(-diff)} over plan`;
-  const amounts = `${formatRupiah(actual)} ${group.verb} of ${formatRupiah(planned)}`;
+  const amounts = formatProgress(actual, planned);
   const progress = `<div class="alloc-track" role="img" aria-label="${Math.round(pct)}% of plan ${group.verb}"><span class="seg-${group.seg}" style="width:${pct.toFixed(2)}%"></span></div>
     <div class="alloc-status${over ? " over" : ""}">${status}</div>
-    ${withdrawn > 0 ? `<div class="alloc-status">${formatRupiah(withdrawn)} taken out of savings this month</div>` : ""}`;
+    ${withdrawn > 0 ? `<div class="alloc-status">${formatRupiah(withdrawn)} taken out</div>` : ""}`;
 
   return `<div class="alloc-group">
     <div class="alloc-head"><span>${group.label}</span><span class="amt">${amounts}</span></div>
@@ -605,7 +610,7 @@ function allocationSectionHtml(allocations, monthlyIncome, actuals, savingsWithd
     const unallocated = monthlyIncome - total;
     if (allocations.length) {
       sub = monthlyIncome > 0
-        ? `${formatRupiah(total)} of ${formatRupiah(monthlyIncome)} income planned`
+        ? `${formatProgress(total, monthlyIncome)} planned`
         : `${formatRupiah(total)} planned · no income logged yet`;
     }
     const warning = monthlyIncome > 0 && unallocated < 0
@@ -661,7 +666,7 @@ const VAULT_GUIDES = {
     title: "Cara pakai Monthly plan",
     items: [
       ["Untuk apa?", "Membagi gaji ke beberapa jatah, lalu melihat jatah mana yang masih sisa atau sudah lewat.", "Ini cuma rencana. Mengubahnya tidak mengurangi uangmu."],
-      ["Cara baca angkanya", "Angka sebelum “of” = yang sudah tercatat bulan ini, sesudahnya = yang direncanakan.", "“left” = sisa jatah. “over plan” = sudah lewat dari rencana. Di Savings, “left to save” = yang masih harus ditabung."],
+      ["Cara baca angkanya", "Angka sebelum “/” = yang sudah tercatat bulan ini, sesudahnya = yang direncanakan.", "“left” = sisa jatah. “over plan” = sudah lewat dari rencana. Di Savings, “to go” = yang masih harus ditabung."],
       ["Angkanya dari mana?", "Terisi otomatis dari catatanmu.", "Bills dari tagihan yang dibayar, Daily needs dari top-up ke Spending, Fun & other dari Other expenses, Savings dari Add (uang yang diambil ditulis terpisah). Buffer dari total yang “over plan” di bagian lain."],
       ["Buffer itu apa?", "Uang jaga-jaga untuk kejutan kecil, misalnya ban bocor atau obat. Bukan untuk belanja keinginan.", "Catat pengeluarannya seperti biasa, nanti Buffer terpakai otomatis kalau ada jatah yang lewat. Kalau akhir bulan masih sisa, pindahkan ke Savings lewat Add."],
       ["Mengubah jatah", "Klik “view or edit” di bawah bar, lalu pilih posnya.", "Untuk pos baru, pakai Add to plan."],

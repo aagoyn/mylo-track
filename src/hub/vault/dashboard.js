@@ -197,7 +197,7 @@ const VAULT_HEIST_CSS = `
     backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
   }
 
-  #savings-help { background: var(--hx-card) !important; border: 1.5px solid var(--hx-edge) !important; }
+  .glass-card.vault-guide-dialog:not(.bottom-nav) { background: var(--hx-card) !important; border: 1.5px solid var(--hx-edge) !important; }
 
   /* Masuk berurutan dari bawah */
   .container > * { animation: hx-rise .6s cubic-bezier(.2, .8, .2, 1) both; }
@@ -647,32 +647,84 @@ function allocationSectionHtml(allocations, monthlyIncome, actuals) {
           <div class="vault-section-title">Monthly plan</div>
           <div class="vault-section-sub">${sub}</div>
         </div>
+        ${guideButton("plan")}
       </div>
       ${body}
     </div>
   </section>`;
 }
 
-const SAVINGS_HELP_BUTTON = `<button type="button" class="vault-help-btn" aria-haspopup="dialog" onclick="document.getElementById('savings-help').showModal()">${svgIcon("helpCircle", { size: 15 })}How to use</button>`;
+// Panduan per section. Sengaja bahasa Indonesia (beda dari UI lain) biar gampang dimengerti,
+// nama tombol tetap ditulis persis kayak yang tampil di halaman.
+const VAULT_GUIDES = {
+  plan: {
+    icon: "target",
+    title: "Cara pakai Monthly plan",
+    items: [
+      ["Untuk apa?", "Membagi gaji ke beberapa jatah, lalu melihat jatah mana yang masih sisa atau sudah lewat.", "Ini cuma rencana. Mengubahnya tidak mengurangi uangmu."],
+      ["Cara baca angkanya", "Kiri = yang sudah terpakai, kanan = yang direncanakan.", "“left” = sisa jatah. “over plan” = sudah lewat dari rencana. Di Savings, “to go” = yang masih harus ditabung."],
+      ["Angkanya dari mana?", "Terisi otomatis dari catatanmu.", "Bills dari tagihan yang dibayar, Daily needs dari top-up ke Spending, Fun & other dari Other expenses, Savings dari Add dikurangi Withdraw. Buffer tidak dihitung otomatis."],
+      ["Mengubah jatah", "Klik “view or edit” di bawah bar, lalu pilih posnya.", "Untuk pos baru, pakai Add to plan."],
+    ],
+    notes: ["Hitungannya mulai dari nol lagi tiap gajian (hari kerja terakhir tiap bulan). Rencananya tetap tersimpan."],
+  },
+  bills: {
+    icon: "receipt",
+    title: "Cara pakai Bills",
+    items: [
+      ["Untuk apa?", "Tagihan yang dibayar tiap bulan, seperti kost, listrik, atau kiriman ke orang tua.", ""],
+      ["Mark paid", "Klik setelah kamu benar-benar membayar.", "Cash left turun. Kolom nominal boleh dikosongkan kalau jumlahnya sama seperti biasa."],
+      ["Edit", "Ganti nama atau nominal biasa, misalnya saat harga kost naik.", "Pembayaran yang sudah tercatat tidak ikut berubah."],
+      ["Delete bill", "Hapus tagihan yang sudah tidak ada, misalnya cicilan yang lunas.", "Catatan pembayaran lamanya tetap dihitung."],
+    ],
+    notes: [
+      "Tiap gajian, semua tagihan kembali jadi Unpaid.",
+      "Pembayaran tidak bisa dibatalkan, jadi cek nominalnya sebelum klik Mark paid.",
+    ],
+  },
+  savings: {
+    icon: "piggyBank",
+    title: "Cara pakai Savings",
+    items: [
+      ["Add", "Saat kamu menabung, atau mengembalikan uang yang dipinjam dari tabungan.", "Tabungan naik, Cash left turun."],
+      ["Withdraw", "Saat kamu mengambil uang dari tabungan.", "Tabungan turun, Cash left naik. Kalau uangnya dibelanjakan, catat juga di Other expenses."],
+      ["Add existing savings", "Untuk tabungan lama yang belum pernah dicatat di sini.", "Tabungan naik, Cash left tetap. Nominalnya ditambahkan ke total, bukan menggantikan."],
+    ],
+    notes: [
+      "Contoh: pinjam tabungan Rp500.000 untuk beli sepatu. Withdraw 500000, lalu catat 500000 di Other expenses. Saat mengembalikan, pakai Add.",
+      "Catatan tidak bisa diedit atau dihapus, jadi cek nominalnya sebelum simpan.",
+    ],
+  },
+  expenses: {
+    icon: "wallet",
+    title: "Cara pakai Other expenses",
+    items: [
+      ["Catat di sini", "Belanja yang dibayar langsung dari rekening dan bukan tagihan bulanan, misalnya baju, skincare, atau tiket.", "Cash left turun."],
+      ["Jangan catat di sini", "Belanja yang dibayar dari saldo Spending, misalnya makan dan transport.", "Uangnya sudah dipotong waktu top-up. Kalau dicatat lagi di sini, jadi terhitung dua kali."],
+      ["Tagihan bulanan", "Bayar lewat Bills, bukan di sini.", ""],
+      ["Uang hilang jejak", "Kalau Cash left lebih besar dari uang aslimu, catat selisihnya di sini dengan catatan “Lost Track”.", "Cek seminggu sekali supaya selisihnya tidak menumpuk."],
+    ],
+    notes: ["Catatan tidak bisa diedit atau dihapus, jadi cek nominalnya sebelum simpan."],
+  },
+};
+
+function guideButton(key) {
+  return `<button type="button" class="vault-help-btn" aria-haspopup="dialog" aria-label="${VAULT_GUIDES[key].title}" onclick="document.getElementById('guide-${key}').showModal()">${svgIcon("helpCircle", { size: 15 })}Cara pakai</button>`;
+}
 
 // klik di backdrop (di luar .modal-dialog-body) ikut nutup dialog
-function savingsHelpDialogHtml() {
-  return `<dialog id="savings-help" class="modal-dialog glass-card" aria-labelledby="savings-help-title" onclick="if (event.target === this) this.close()">
+function guideDialogHtml([key, guide]) {
+  const items = guide.items
+    .map(([term, text, effect]) => `<dt>${term}</dt><dd>${text}${effect ? `<span>${effect}</span>` : ""}</dd>`)
+    .join("");
+  return `<dialog id="guide-${key}" lang="id" class="modal-dialog glass-card vault-guide-dialog" aria-labelledby="guide-${key}-title" onclick="if (event.target === this) this.close()">
     <div class="modal-dialog-body">
       <div class="modal-dialog-header">
-        <h3 id="savings-help-title">${svgIcon("piggyBank", { size: 17 })}How to use Savings</h3>
-        <button type="button" class="modal-close-btn" aria-label="Close" onclick="this.closest('dialog').close()">${svgIcon("close", { size: 16 })}</button>
+        <h3 id="guide-${key}-title">${svgIcon(guide.icon, { size: 17 })}${guide.title}</h3>
+        <button type="button" class="modal-close-btn" aria-label="Tutup" onclick="this.closest('dialog').close()">${svgIcon("close", { size: 16 })}</button>
       </div>
-      <dl class="vault-guide">
-        <dt>Add</dt>
-        <dd>Use it when you set money aside, or pay back what you borrowed from savings.<span>Savings go up, cash left goes down.</span></dd>
-        <dt>Withdraw</dt>
-        <dd>Use it when you take money out of savings.<span>Savings go down, cash left goes up. If you spend that money, log it in Other expenses too.</span></dd>
-        <dt>Add existing savings</dt>
-        <dd>Use it for older savings that were never recorded here.<span>Savings go up, cash left stays the same. It adds to your total, it doesn't replace it.</span></dd>
-      </dl>
-      <p class="modal-dialog-caption">Example: you borrow Rp500.000 for shoes. Withdraw 500000, then log 500000 in Other expenses. When you pay it back, use Add.</p>
-      <p class="modal-dialog-caption">Entries can't be edited or deleted, so check the amount before saving.</p>
+      <dl class="vault-guide">${items}</dl>
+      ${guide.notes.map((n) => `<p class="modal-dialog-caption">${n}</p>`).join("")}
     </div>
   </dialog>`;
 }
@@ -793,7 +845,7 @@ ${faviconLink("vault")}
     })}
 
     <section class="glass-card vault-section" id="bills">
-      ${sectionHead("receipt", "Bills", billsSub)}
+      ${sectionHead("receipt", "Bills", billsSub, guideButton("bills"))}
       <p class="vault-help">Things you pay every month. Leave the amount empty to use the usual one.</p>
       ${billRows}
       ${addToggle(
@@ -807,7 +859,7 @@ ${faviconLink("vault")}
     </section>
 
     <section class="glass-card vault-section" id="savings">
-      ${sectionHead("piggyBank", "Savings", `${formatRupiah(savingsTotal)} total`, SAVINGS_HELP_BUTTON)}
+      ${sectionHead("piggyBank", "Savings", `${formatRupiah(savingsTotal)} total`, guideButton("savings"))}
       <p class="vault-help">Money you set aside. Adding lowers your cash left, withdrawing raises it.</p>
       ${addToggle(
         "Add or withdraw savings",
@@ -833,7 +885,7 @@ ${faviconLink("vault")}
     </section>
 
     <section class="glass-card vault-section" id="expenses">
-      ${sectionHead("wallet", "Other expenses", `${formatRupiah(monthlyMiscExpenseTotal)} this month`)}
+      ${sectionHead("wallet", "Other expenses", `${formatRupiah(monthlyMiscExpenseTotal)} this month`, guideButton("expenses"))}
       <p class="vault-help">Paid straight from your account: not a monthly bill, not from your Spending balance.</p>
       ${addToggle(
         "Add an expense",
@@ -859,7 +911,7 @@ ${faviconLink("vault")}
       ${history(recentIncome, incomeRow, "No income logged yet.")}
     </section>
   </div>
-  ${savingsHelpDialogHtml()}
+  ${Object.entries(VAULT_GUIDES).map(guideDialogHtml).join("")}
   ${bottomNavHtml("/hub/vault")}
   <script>
     // Tombol cepat: lompat ke section-nya + langsung buka form (Bills nggak perlu, tombol bayarnya kelihatan)

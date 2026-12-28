@@ -93,8 +93,7 @@ const VAULT_PAGE_CSS = `
   .vault-section { scroll-margin-top: 12px; }
   .bill-row:last-child { margin-bottom: 14px; }
   .vault-help { font-size: 13px; color: var(--text-muted); margin: 0 0 12px; line-height: 1.45; }
-  .vault-help-btn { margin-left: auto; flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 10px; border: 1.5px solid var(--border); border-radius: 8px; background: transparent; color: var(--accent-light); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
-  .vault-help-btn .svg-icon { margin: 0; }
+  .vault-help-btn { margin-left: auto; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 1.5px solid var(--border); border-radius: 8px; background: transparent; color: var(--accent-light); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
   .vault-guide { margin: 0; font-size: 13px; line-height: 1.5; }
   .vault-guide dt { font-weight: 700; color: var(--accent-light); }
   .vault-guide dd { margin: 2px 0 12px; color: var(--text); }
@@ -546,7 +545,7 @@ const ALLOCATION_GROUPS = [
   { source: "topups", label: "Daily needs", option: "Daily needs (top-ups to Spending)", seg: "topups", verb: "topped up" },
   { source: "misc", label: "Fun & other", option: "Fun & other (Other expenses)", seg: "other", verb: "spent" },
   { source: "savings", label: "Savings", option: "Savings", seg: "savings", verb: "saved" },
-  { source: "buffer", label: "Buffer", option: "Buffer (not tracked)", seg: "left" },
+  { source: "buffer", label: "Buffer", option: "Buffer (covers overspending)", seg: "left", verb: "used" },
 ];
 
 function allocationFields(item = {}) {
@@ -571,25 +570,19 @@ function allocationItemHtml(item) {
   </details>`;
 }
 
-function allocationGroupHtml(group, items, actual) {
+function allocationGroupHtml(group, items, actual, withdrawn = 0) {
   const planned = items.reduce((sum, i) => sum + Number(i.amount), 0);
-  let progress = `<div class="alloc-status">Set aside, not tracked</div>`;
-  let amounts = formatRupiah(planned);
-
-  if (group.source !== "buffer") {
-    const pct = Math.min(100, Math.max(0, (actual / planned) * 100));
-    const diff = planned - actual;
-    // nabung lebih dari rencana itu bagus, bukan "over budget"
-    const over = diff < 0 && group.source !== "savings";
-    const status = actual < 0
-      ? `${formatRupiah(-actual)} more taken out than saved`
-      : diff > 0
-      ? `${formatRupiah(diff)} ${group.source === "savings" ? "to go" : "left"}`
-      : diff === 0 ? "Right on plan" : `${formatRupiah(-diff)} over plan`;
-    amounts = `${formatRupiahSigned(actual)} / ${formatRupiah(planned)}`;
-    progress = `<div class="alloc-track" role="img" aria-label="${Math.round(pct)}% of plan ${group.verb}"><span class="seg-${group.seg}" style="width:${pct.toFixed(2)}%"></span></div>
-      <div class="alloc-status${over ? " over" : ""}">${status}</div>`;
-  }
+  const pct = Math.min(100, Math.max(0, (actual / planned) * 100));
+  const diff = planned - actual;
+  // nabung lebih dari rencana itu bagus, bukan "over budget"
+  const over = diff < 0 && group.source !== "savings";
+  const status = diff > 0
+    ? `${formatRupiah(diff)} ${group.source === "savings" ? "left to save" : "left"}`
+    : diff === 0 ? "Right on plan" : `${formatRupiah(-diff)} over plan`;
+  const amounts = `${formatRupiah(actual)} ${group.verb} of ${formatRupiah(planned)}`;
+  const progress = `<div class="alloc-track" role="img" aria-label="${Math.round(pct)}% of plan ${group.verb}"><span class="seg-${group.seg}" style="width:${pct.toFixed(2)}%"></span></div>
+    <div class="alloc-status${over ? " over" : ""}">${status}</div>
+    ${withdrawn > 0 ? `<div class="alloc-status">${formatRupiah(withdrawn)} taken out of savings this month</div>` : ""}`;
 
   return `<div class="alloc-group">
     <div class="alloc-head"><span>${group.label}</span><span class="amt">${amounts}</span></div>
@@ -601,7 +594,7 @@ function allocationGroupHtml(group, items, actual) {
   </div>`;
 }
 
-function allocationSectionHtml(allocations, monthlyIncome, actuals) {
+function allocationSectionHtml(allocations, monthlyIncome, actuals, savingsWithdrawn) {
   let sub = "Plan this month's money";
   let body;
 
@@ -621,12 +614,18 @@ function allocationSectionHtml(allocations, monthlyIncome, actuals) {
     const free = monthlyIncome > 0 && unallocated > 0 && allocations.length
       ? `<div class="alloc-status">${formatRupiah(unallocated)} not allocated yet</div>`
       : "";
+    // Buffer kepake = total yang lewat dari rencana di Bills, Daily needs, dan Fun & other
+    const bufferUsed = ["bills", "topups", "misc"].reduce((sum, source) => {
+      const planned = allocations.filter((a) => a.source === source).reduce((t, a) => t + Number(a.amount), 0);
+      return sum + Math.max(0, (actuals[source] || 0) - planned);
+    }, 0);
+    const actualFor = { ...actuals, buffer: bufferUsed };
     const groups = ALLOCATION_GROUPS.map((g) => {
       const items = allocations.filter((a) => a.source === g.source);
-      return items.length ? allocationGroupHtml(g, items, actuals[g.source] || 0) : "";
+      return items.length ? allocationGroupHtml(g, items, actualFor[g.source] || 0, g.source === "savings" ? savingsWithdrawn : 0) : "";
     }).join("");
 
-    body = `<p class="vault-help">Each bar shows what you've used so far / what you planned.</p>
+    body = `<p class="vault-help">Each bar shows how much of the plan is done this month.</p>
       ${warning}
       ${addToggle(
         "Add to plan",
@@ -662,8 +661,9 @@ const VAULT_GUIDES = {
     title: "Cara pakai Monthly plan",
     items: [
       ["Untuk apa?", "Membagi gaji ke beberapa jatah, lalu melihat jatah mana yang masih sisa atau sudah lewat.", "Ini cuma rencana. Mengubahnya tidak mengurangi uangmu."],
-      ["Cara baca angkanya", "Kiri = yang sudah terpakai, kanan = yang direncanakan.", "“left” = sisa jatah. “over plan” = sudah lewat dari rencana. Di Savings, “to go” = yang masih harus ditabung."],
-      ["Angkanya dari mana?", "Terisi otomatis dari catatanmu.", "Bills dari tagihan yang dibayar, Daily needs dari top-up ke Spending, Fun & other dari Other expenses, Savings dari Add dikurangi Withdraw. Buffer tidak dihitung otomatis."],
+      ["Cara baca angkanya", "Angka sebelum “of” = yang sudah tercatat bulan ini, sesudahnya = yang direncanakan.", "“left” = sisa jatah. “over plan” = sudah lewat dari rencana. Di Savings, “left to save” = yang masih harus ditabung."],
+      ["Angkanya dari mana?", "Terisi otomatis dari catatanmu.", "Bills dari tagihan yang dibayar, Daily needs dari top-up ke Spending, Fun & other dari Other expenses, Savings dari Add (uang yang diambil ditulis terpisah). Buffer dari total yang “over plan” di bagian lain."],
+      ["Buffer itu apa?", "Uang jaga-jaga untuk kejutan kecil, misalnya ban bocor atau obat. Bukan untuk belanja keinginan.", "Catat pengeluarannya seperti biasa, nanti Buffer terpakai otomatis kalau ada jatah yang lewat. Kalau akhir bulan masih sisa, pindahkan ke Savings lewat Add."],
       ["Mengubah jatah", "Klik “view or edit” di bawah bar, lalu pilih posnya.", "Untuk pos baru, pakai Add to plan."],
     ],
     notes: ["Hitungannya mulai dari nol lagi tiap gajian (hari kerja terakhir tiap bulan). Rencananya tetap tersimpan."],
@@ -709,7 +709,7 @@ const VAULT_GUIDES = {
 };
 
 function guideButton(key) {
-  return `<button type="button" class="vault-help-btn" aria-haspopup="dialog" aria-label="${VAULT_GUIDES[key].title}" onclick="document.getElementById('guide-${key}').showModal()">${svgIcon("helpCircle", { size: 15 })}Cara pakai</button>`;
+  return `<button type="button" class="vault-help-btn" aria-haspopup="dialog" aria-label="${VAULT_GUIDES[key].title}" title="${VAULT_GUIDES[key].title}" onclick="document.getElementById('guide-${key}').showModal()"><span aria-hidden="true">?</span></button>`;
 }
 
 // klik di backdrop (di luar .modal-dialog-body) ikut nutup dialog
@@ -732,6 +732,7 @@ function guideDialogHtml([key, guide]) {
 export function renderVaultPage({
   monthlyIncome,
   monthlySavingsNet,
+  monthlySavingsDeposited,
   monthlyTopupTotal,
   monthlyBillsPaidTotal,
   monthlyMiscExpenseTotal,
@@ -841,8 +842,8 @@ ${faviconLink("vault")}
       bills: monthlyBillsPaidTotal,
       topups: monthlyTopupTotal,
       misc: monthlyMiscExpenseTotal,
-      savings: monthlySavingsNet,
-    })}
+      savings: monthlySavingsDeposited,
+    }, monthlySavingsDeposited - monthlySavingsNet)}
 
     <section class="glass-card vault-section" id="bills">
       ${sectionHead("receipt", "Bills", billsSub, guideButton("bills"))}

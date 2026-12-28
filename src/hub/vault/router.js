@@ -13,6 +13,7 @@ import {
   saveSavingsEntry,
   getSavingsTotal,
   getMonthlySavingsNet,
+  getMonthlySavingsDeposited,
   getAllTimeSavingsNet,
   getRecentSavingsLogs,
   getBillTemplates,
@@ -72,6 +73,7 @@ router.get("/hub/vault", requireAuth, async (req, res) => {
       allTimeBillsPaidTotal,
       allTimeMiscExpenseTotal,
       allocations,
+      monthlySavingsDeposited,
     ] = await Promise.all([
       getMonthlyIncomeTotal(phone),
       getMonthlySavingsNet(phone),
@@ -89,6 +91,7 @@ router.get("/hub/vault", requireAuth, async (req, res) => {
       getAllTimeBillsPaidTotal(phone),
       getAllTimeMiscExpenseTotal(phone),
       getAllocations(phone),
+      getMonthlySavingsDeposited(phone),
     ]);
 
     const paidByName = new Map(billPaymentsThisMonth.map((p) => [p.name, p]));
@@ -120,6 +123,7 @@ router.get("/hub/vault", requireAuth, async (req, res) => {
       renderVaultPage({
         monthlyIncome,
         monthlySavingsNet,
+        monthlySavingsDeposited,
         monthlyTopupTotal,
         monthlyBillsPaidTotal,
         monthlyMiscExpenseTotal,

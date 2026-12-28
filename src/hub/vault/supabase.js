@@ -77,6 +77,20 @@ export async function getMonthlySavingsNet(phone) {
   return netSavings(data);
 }
 
+// Cuma uang yang ditabung (tanpa dikurangi withdrawal) - buat progress Savings di Monthly plan
+export async function getMonthlySavingsDeposited(phone) {
+  const { startISO, endISO } = getCurrentMonthBoundsWib();
+  const { data, error } = await supabase
+    .from("savings_logs")
+    .select("amount, type")
+    .eq("phone", phone)
+    .eq("type", "deposit")
+    .gte("created_at", startISO)
+    .lte("created_at", endISO);
+  if (error) throw error;
+  return netSavings(data);
+}
+
 // Sama alasannya kayak getMonthlySavingsNet - opening_balance itu saldo tabungan lama (BUKAN
 // hasil dari allTimeIncome yang ke-log), jadi harus dikecualikan dari running balance biar nggak
 // bikin defisit palsu sebesar opening_balance yang pernah di-set.

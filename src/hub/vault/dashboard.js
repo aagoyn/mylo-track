@@ -93,6 +93,12 @@ const VAULT_PAGE_CSS = `
   .vault-section { scroll-margin-top: 12px; }
   .bill-row:last-child { margin-bottom: 14px; }
   .vault-help { font-size: 13px; color: var(--text-muted); margin: 0 0 12px; line-height: 1.45; }
+  .vault-help-btn { margin-left: auto; flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 10px; border: 1.5px solid var(--border); border-radius: 8px; background: transparent; color: var(--accent-light); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .vault-help-btn .svg-icon { margin: 0; }
+  .vault-guide { margin: 0; font-size: 13px; line-height: 1.5; }
+  .vault-guide dt { font-weight: 700; color: var(--accent-light); }
+  .vault-guide dd { margin: 2px 0 12px; color: var(--text); }
+  .vault-guide dd span { display: block; color: var(--text-muted); }
   .vault-more > summary { list-style: none; cursor: pointer; padding: 8px 0; font-size: 13px; color: var(--text-muted); }
   .vault-more > summary::-webkit-details-marker { display: none; }
   .vault-more > summary::before { content: "▸ "; }
@@ -190,6 +196,8 @@ const VAULT_HEIST_CSS = `
     box-shadow: 0 12px 26px -16px rgba(0, 0, 0, .55) !important;
     backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
   }
+
+  #savings-help { background: var(--hx-card) !important; border: 1.5px solid var(--hx-edge) !important; }
 
   /* Masuk berurutan dari bawah */
   .container > * { animation: hx-rise .6s cubic-bezier(.2, .8, .2, 1) both; }
@@ -645,6 +653,30 @@ function allocationSectionHtml(allocations, monthlyIncome, actuals) {
   </section>`;
 }
 
+const SAVINGS_HELP_BUTTON = `<button type="button" class="vault-help-btn" aria-haspopup="dialog" onclick="document.getElementById('savings-help').showModal()">${svgIcon("helpCircle", { size: 15 })}How to use</button>`;
+
+// klik di backdrop (di luar .modal-dialog-body) ikut nutup dialog
+function savingsHelpDialogHtml() {
+  return `<dialog id="savings-help" class="modal-dialog glass-card" aria-labelledby="savings-help-title" onclick="if (event.target === this) this.close()">
+    <div class="modal-dialog-body">
+      <div class="modal-dialog-header">
+        <h3 id="savings-help-title">${svgIcon("piggyBank", { size: 17 })}How to use Savings</h3>
+        <button type="button" class="modal-close-btn" aria-label="Close" onclick="this.closest('dialog').close()">${svgIcon("close", { size: 16 })}</button>
+      </div>
+      <dl class="vault-guide">
+        <dt>Add</dt>
+        <dd>Use it when you set money aside, or pay back what you borrowed from savings.<span>Savings go up, cash left goes down.</span></dd>
+        <dt>Withdraw</dt>
+        <dd>Use it when you take money out of savings.<span>Savings go down, cash left goes up. If you spend that money, log it in Other expenses too.</span></dd>
+        <dt>Add existing savings</dt>
+        <dd>Use it for older savings that were never recorded here.<span>Savings go up, cash left stays the same. It adds to your total, it doesn't replace it.</span></dd>
+      </dl>
+      <p class="modal-dialog-caption">Example: you borrow Rp500.000 for shoes. Withdraw 500000, then log 500000 in Other expenses. When you pay it back, use Add.</p>
+      <p class="modal-dialog-caption">Entries can't be edited or deleted, so check the amount before saving.</p>
+    </div>
+  </dialog>`;
+}
+
 export function renderVaultPage({
   monthlyIncome,
   monthlySavingsNet,
@@ -668,12 +700,13 @@ export function renderVaultPage({
         </details>`
       : `<div class="empty-state">${emptyText}</div>`;
 
-  const sectionHead = (icon, title, sub) => `<div class="vault-section-head">
+  const sectionHead = (icon, title, sub, extra = "") => `<div class="vault-section-head">
         ${badge(icon)}
         <div>
           <div class="vault-section-title">${title}</div>
           <div class="vault-section-sub">${sub}</div>
         </div>
+        ${extra}
       </div>`;
 
   const action = (target, icon, label) =>
@@ -774,7 +807,7 @@ ${faviconLink("vault")}
     </section>
 
     <section class="glass-card vault-section" id="savings">
-      ${sectionHead("piggyBank", "Savings", `${formatRupiah(savingsTotal)} total`)}
+      ${sectionHead("piggyBank", "Savings", `${formatRupiah(savingsTotal)} total`, SAVINGS_HELP_BUTTON)}
       <p class="vault-help">Money you set aside. Adding lowers your cash left, withdrawing raises it.</p>
       ${addToggle(
         "Add or withdraw savings",
@@ -826,6 +859,7 @@ ${faviconLink("vault")}
       ${history(recentIncome, incomeRow, "No income logged yet.")}
     </section>
   </div>
+  ${savingsHelpDialogHtml()}
   ${bottomNavHtml("/hub/vault")}
   <script>
     // Tombol cepat: lompat ke section-nya + langsung buka form (Bills nggak perlu, tombol bayarnya kelihatan)

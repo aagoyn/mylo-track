@@ -1,5 +1,6 @@
 import { DASHBOARD_CSS, escapeHtml, navHeader, faviconLink, svgIcon, bottomNavHtml } from "../../shared/dashboard-layout.js";
 import { isLedgerAccount, accountSelect } from "./accounts.js";
+import { ACCOUNT_KINDS } from "./supabase.js";
 
 function formatRupiah(amount) {
   return `Rp${Math.round(amount).toLocaleString("id-ID")}`;
@@ -32,7 +33,11 @@ const VAULT_PAGE_CSS = `
   .seg-left { background: #23905a; }
 
   .vault-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px; }
-  .vault-stat { padding: 14px; border-radius: 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .vault-stat { padding: 14px; border-radius: 16px; display: flex; align-items: center; gap: 12px; min-width: 0; color: var(--text); text-decoration: none; }
+  .vault-stat > div { min-width: 0; }
+  .vault-stat .icon-badge { flex-shrink: 0; }
+  .vault-stat-sub { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  a.vault-stat:hover { border-color: var(--border-hover) !important; }
   .vault-stat .icon-badge { width: 32px; height: 32px; border-radius: 10px; }
   .vault-stat-label { font-size: 12px; color: var(--text-muted); }
   .vault-stat-value { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
@@ -118,8 +123,23 @@ const VAULT_PAGE_CSS = `
   .alloc-item > summary .svg-icon { margin: 0; color: var(--text-muted); }
   .alloc-item .nm { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .alloc-item .amt { font-variant-numeric: tabular-nums; }
-  .acct-kind { display: block; font-size: 12px; color: var(--text-muted); }
-  .acct-item .amt.neg { color: var(--danger); }
+  .acct-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+  .acct-item { min-width: 0; border: 1.5px solid var(--border); border-radius: 8px; background: var(--surface-hover); }
+  .acct-item.is-main, .acct-item[open] { grid-column: 1 / -1; }
+  .acct-item.is-main, .acct-item[open], .acct-item:hover { border-color: var(--border-hover); }
+  .acct-item > summary { list-style: none; cursor: pointer; padding: 12px; }
+  .acct-item > summary::-webkit-details-marker { display: none; }
+  .acct-item .svg-icon { margin: 0; }
+  .acct-top { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+  .acct-top > .svg-icon:first-child { color: var(--accent-light); flex-shrink: 0; }
+  .acct-top .nm { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .acct-top > .svg-icon:last-child { color: var(--text-muted); flex-shrink: 0; }
+  .acct-amt { margin-top: 8px; font-family: var(--hx-title); font-size: 22px; line-height: 1.1; letter-spacing: .03em; overflow-wrap: anywhere; }
+  .acct-item.is-main .acct-amt { font-size: 30px; color: var(--accent-light); }
+  .acct-item .acct-amt.neg { color: var(--danger); }
+  .acct-kind { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+  .acct-edit { padding: 0 12px 12px; }
+  .acct-diff { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid var(--border-hover); background: var(--surface-hover); font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
   .plan-moves { margin: 8px 0 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; }
   .plan-moves div { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; }
   .plan-moves .amt { font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -630,16 +650,21 @@ function paydayMovesHtml(allocations, accounts) {
 }
 
 const ACCOUNT_KIND_META = {
-  main: { hint: "Main account", option: "Main (salary comes in here)" },
-  regular: { hint: "", option: "Other bank or cash" },
-  spending: { hint: "Same as Spending balance", option: "Daily spending, e.g. GoPay (uses Spending balance)" },
-  savings: { hint: "Same as total savings", option: "Savings (uses total savings)" },
+  main: { icon: "banknote", hint: "Main account", option: "Main (salary comes in here)" },
+  regular: { icon: "wallet", hint: "Bank or cash", option: "Other bank or cash" },
+  spending: { icon: "arrowUpRight", hint: "From Spending", option: "Daily spending, e.g. GoPay (uses Spending balance)" },
+  savings: { icon: "piggyBank", hint: "From Savings", option: "Savings (uses total savings)" },
 };
 
 function accountItemHtml(account) {
-  const { hint } = ACCOUNT_KIND_META[account.kind];
-  return `<details class="alloc-item acct-item">
-    <summary><span class="nm">${escapeHtml(account.name)}${hint ? `<span class="acct-kind">${hint}</span>` : ""}</span><span class="amt${account.balance < 0 ? " neg" : ""}">${formatRupiahSigned(account.balance)}</span>${svgIcon("edit", { size: 12 })}</summary>
+  const { icon, hint } = ACCOUNT_KIND_META[account.kind];
+  return `<details class="acct-item${account.kind === "main" ? " is-main" : ""}">
+    <summary>
+      <div class="acct-top">${svgIcon(icon, { size: 16 })}<span class="nm">${escapeHtml(account.name)}</span>${svgIcon("edit", { size: 12 })}</div>
+      <div class="acct-amt${account.balance < 0 ? " neg" : ""}">${formatRupiahSigned(account.balance)}</div>
+      <div class="acct-kind">${hint}</div>
+    </summary>
+    <div class="acct-edit">
     <form method="POST" action="/hub/vault/accounts/${account.id}/update">
       <input type="text" name="name" aria-label="Account name" value="${attr(account.name)}" required>
       ${isLedgerAccount(account) ? `<input type="number" name="balance" step="any" aria-label="Real balance (Rp)" placeholder="Real balance, if different">` : ""}
@@ -648,6 +673,7 @@ function accountItemHtml(account) {
     <form class="bill-delete" method="POST" action="/hub/vault/accounts/${account.id}/delete" onsubmit="return confirm('Delete this account? Its balance tracking will be lost.')">
       <button type="submit">Delete account</button>
     </form>
+    </div>
   </details>`;
 }
 
@@ -660,12 +686,13 @@ function accountsSectionHtml(accounts, remainingBalance, transfersHtml) {
     const usedKinds = new Set(accounts.map((a) => a.kind));
     const kinds = Object.entries(ACCOUNT_KIND_META).filter(([kind]) => kind === "regular" || !usedKinds.has(kind));
     const ledger = accounts.filter(isLedgerAccount);
+    const sorted = ACCOUNT_KINDS.flatMap((kind) => accounts.filter((a) => a.kind === kind));
     if (accounts.length) sub = `${formatRupiahSigned(accounts.reduce((sum, a) => sum + a.balance, 0))} total`;
 
     // Kalau semua tercatat, jumlah rekening main + regular = Cash left
     const diff = Math.round(ledger.reduce((sum, a) => sum + a.balance, 0) - remainingBalance);
     const diffNote = ledger.length && diff
-      ? `<div class="alloc-status">${ledger.map((a) => escapeHtml(a.name)).join(" + ")} is ${formatRupiah(Math.abs(diff))} ${diff > 0 ? "more" : "less"} than Cash left</div>`
+      ? `<div class="acct-diff">${ledger.map((a) => escapeHtml(a.name)).join(" + ")} is ${formatRupiah(Math.abs(diff))} ${diff > 0 ? "more" : "less"} than Cash left</div>`
       : "";
 
     const move = ledger.length && accounts.length > 1
@@ -682,7 +709,7 @@ function accountsSectionHtml(accounts, remainingBalance, transfersHtml) {
       : "";
 
     body = `${move}
-      ${accounts.map(accountItemHtml).join("") || `<div class="empty-state">No accounts yet. Start with the one your salary goes into.</div>`}
+      ${accounts.length ? `<div class="acct-grid">${sorted.map(accountItemHtml).join("")}</div>` : `<div class="empty-state">No accounts yet. Start with the one your salary goes into.</div>`}
       ${diffNote}
       ${transfersHtml}
       ${addToggle(
@@ -901,6 +928,7 @@ export function renderVaultPage({
   // yang belum dibayar ditaruh di atas
   const sortedBills = [...bills].sort((a, b) => Number(!!a.paid) - Number(!!b.paid));
   const unpaidCount = bills.filter((b) => !b.paid).length;
+  const unpaidTotal = bills.reduce((sum, b) => sum + (b.paid ? 0 : Number(b.defaultAmount) || 0), 0);
   const billsSub = bills.length
     ? unpaidCount
       ? `${unpaidCount} of ${bills.length} not paid yet`
@@ -963,20 +991,22 @@ ${faviconLink("vault")}
     </nav>
 
     <div class="vault-stats">
-      <div class="glass-card vault-stat">
+      <a class="glass-card vault-stat" href="#savings">
         ${badge("piggyBank")}
         <div>
           <div class="vault-stat-label">Total savings</div>
           <div class="vault-stat-value" data-count="${savingsTotal}">${formatRupiah(savingsTotal)}</div>
+          <div class="vault-stat-sub">${monthlySavingsNet > 0 ? "+" : ""}${formatRupiahSigned(monthlySavingsNet)} this month</div>
         </div>
-      </div>
-      <div class="glass-card vault-stat">
+      </a>
+      <a class="glass-card vault-stat" href="#bills">
         ${badge("receipt")}
         <div>
           <div class="vault-stat-label">Bills</div>
           <div class="vault-stat-value">${bills.length ? (unpaidCount ? `${unpaidCount} unpaid` : "All paid") : "None"}</div>
+          <div class="vault-stat-sub">${unpaidTotal > 0 ? `${formatRupiah(unpaidTotal)} to pay` : `${formatRupiah(monthlyBillsPaidTotal)} paid`}</div>
         </div>
-      </div>
+      </a>
     </div>
 
     ${accountsSectionHtml(accounts, remainingBalance, recentTransfers.length ? history(recentTransfers, transferRow, "") : "")}

@@ -165,6 +165,18 @@ create table if not exists misc_expense_logs (
 );
 alter table misc_expense_logs enable row level security;
 
+-- Rencana alokasi bulanan di Vault. source = realisasinya dibandingin sama total yang mana:
+-- 'bills' | 'topups' | 'misc' | 'savings' | 'buffer' (buffer nggak ada realisasinya)
+create table if not exists vault_allocations (
+  id uuid primary key default gen_random_uuid(),
+  phone text not null,
+  name text not null,
+  amount numeric not null,
+  source text not null,
+  created_at timestamptz not null default now()
+);
+alter table vault_allocations enable row level security;
+
 create table if not exists skincare_products (
   id uuid primary key default gen_random_uuid(),
   phone text not null,

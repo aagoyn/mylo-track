@@ -205,3 +205,49 @@ export async function getRecentMiscExpenses(phone, limit = 10) {
   if (error) throw error;
   return data;
 }
+
+// ===== Allocations (rencana bulanan) =====
+
+export const ALLOCATION_SOURCES = ["bills", "topups", "misc", "savings", "buffer"];
+
+// Return null kalau tabelnya belum dibuat di Supabase, biar halaman Vault tetap kebuka.
+export async function getAllocations(phone) {
+  const { data, error } = await supabase
+    .from("vault_allocations")
+    .select("id, name, amount, source")
+    .eq("phone", phone)
+    .order("created_at", { ascending: true });
+  if (error) {
+    if (error.code === "PGRST205" || error.code === "42P01") return null;
+    throw error;
+  }
+  return data;
+}
+
+export async function createAllocation(phone, { name, amount, source }) {
+  const { error } = await supabase.from("vault_allocations").insert({ phone, name, amount, source });
+  if (error) throw error;
+}
+
+// update & delete return false kalau id-nya nggak ada / bukan punya user ini
+export async function updateAllocation(phone, id, { name, amount, source }) {
+  const { data, error } = await supabase
+    .from("vault_allocations")
+    .update({ name, amount, source })
+    .eq("phone", phone)
+    .eq("id", id)
+    .select("id");
+  if (error) throw error;
+  return data.length > 0;
+}
+
+export async function deleteAllocation(phone, id) {
+  const { data, error } = await supabase
+    .from("vault_allocations")
+    .delete()
+    .eq("phone", phone)
+    .eq("id", id)
+    .select("id");
+  if (error) throw error;
+  return data.length > 0;
+}

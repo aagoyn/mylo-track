@@ -86,6 +86,24 @@ const VAULT_PAGE_CSS = `
   .bill-edit-body { margin-top: 8px; }
   .glass-card .bill-delete button { background: transparent; border: 1px solid var(--danger-light); color: var(--danger); font-weight: 500; margin-top: 6px; }
   .glass-card .bill-delete button:hover { background: var(--danger-bg); filter: none; }
+
+  .alloc-warn { font-size: 13px; color: var(--danger); margin-bottom: 10px; }
+  .alloc-group { padding: 12px 0; border-top: 1px dashed var(--border); }
+  .alloc-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 14px; font-weight: 600; }
+  .alloc-head .amt { font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; }
+  .alloc-track { height: 8px; border-radius: 4px; overflow: hidden; background: var(--glass-list-border); margin: 8px 0 5px; }
+  .alloc-track > span { display: block; height: 100%; }
+  .alloc-status { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .alloc-status.over { color: var(--danger); }
+  .alloc-item > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 7px 0; font-size: 13px; }
+  .alloc-item > summary::-webkit-details-marker { display: none; }
+  .alloc-item > summary .svg-icon { margin: 0; color: var(--text-muted); }
+  .alloc-item .nm { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .alloc-item .amt { font-variant-numeric: tabular-nums; }
+  .glass-card .vault-section-alloc form select {
+    width: 100%; box-sizing: border-box; padding: 10px 12px; margin-bottom: 8px; font: inherit; font-size: 14px;
+    background: var(--surface-hover); color: var(--text); border: 1.5px solid var(--border); border-radius: 6px;
+  }
 `;
 
 // Skin "Heist / Safe-Cracker": noir, emas, merah alarm. Hero = pintu brankas (selalu gelap,
@@ -172,6 +190,7 @@ const VAULT_HEIST_CSS = `
   .container > *:nth-child(6) { animation-delay: .40s; }
   .container > *:nth-child(7) { animation-delay: .48s; }
   .container > *:nth-child(8) { animation-delay: .56s; }
+  .container > *:nth-child(9) { animation-delay: .64s; }
 
   /* HERO = pintu brankas (gelap di kedua tema) */
   .vault-hero { position: relative; overflow: hidden; }
@@ -497,6 +516,114 @@ function breakdownHtml({ monthlyIncome, monthlySavingsNet, monthlyTopupTotal, mo
   return `${bar}<div class="vault-breakdown">${rows}</div>`;
 }
 
+// Realisasi cuma ada per sumber (Vault nggak nyatet pengeluaran per pos), jadi pos yang
+// sumbernya sama digabung di satu progress bar.
+const ALLOCATION_GROUPS = [
+  { source: "bills", label: "Bills", option: "Bills (Targets)", seg: "bills", verb: "paid" },
+  { source: "topups", label: "Daily needs", option: "Daily needs (Spending top-ups)", seg: "topups", verb: "topped up" },
+  { source: "misc", label: "Fun & other", option: "Fun & other (Getaway Costs)", seg: "other", verb: "spent" },
+  { source: "savings", label: "Savings", option: "Savings (The Stash)", seg: "savings", verb: "saved" },
+  { source: "buffer", label: "Buffer", option: "Buffer (not tracked)", seg: "left" },
+];
+
+function allocationFields(item = {}) {
+  const name = escapeHtml(item.name ?? "").replace(/"/g, "&quot;");
+  return `<input type="text" name="name" aria-label="Allocation name" placeholder="Name, e.g. Food" value="${name}" required>
+    <input type="number" name="amount" aria-label="Planned amount (Rp)" placeholder="Planned amount" min="1" step="any" value="${item.amount ?? ""}" required>
+    <select name="source" aria-label="Tracked against">${ALLOCATION_GROUPS.map(
+      (g) => `<option value="${g.source}"${g.source === item.source ? " selected" : ""}>${g.option}</option>`
+    ).join("")}</select>`;
+}
+
+function allocationItemHtml(item) {
+  return `<details class="alloc-item">
+    <summary><span class="nm">${escapeHtml(item.name)}</span><span class="amt">${formatRupiah(item.amount)}</span>${svgIcon("edit", { size: 12 })}</summary>
+    <form method="POST" action="/hub/vault/allocations/${item.id}/update">
+      ${allocationFields(item)}
+      <button type="submit">Save</button>
+    </form>
+    <form class="bill-delete" method="POST" action="/hub/vault/allocations/${item.id}/delete">
+      <button type="submit">Delete allocation</button>
+    </form>
+  </details>`;
+}
+
+function allocationGroupHtml(group, items, actual) {
+  const planned = items.reduce((sum, i) => sum + Number(i.amount), 0);
+  let progress = `<div class="alloc-status">Set aside, not tracked</div>`;
+  let amounts = formatRupiah(planned);
+
+  if (group.source !== "buffer") {
+    const pct = Math.min(100, Math.max(0, (actual / planned) * 100));
+    const diff = planned - actual;
+    // nabung lebih dari rencana itu bagus, bukan "over budget"
+    const over = diff < 0 && group.source !== "savings";
+    const status = diff > 0
+      ? `${formatRupiah(diff)} ${group.source === "savings" ? "to go" : "left"}`
+      : diff === 0 ? "Right on plan" : `${formatRupiah(-diff)} over plan`;
+    amounts = `${formatRupiahSigned(actual)} / ${formatRupiah(planned)}`;
+    progress = `<div class="alloc-track" role="img" aria-label="${Math.round(pct)}% of plan ${group.verb}"><span class="seg-${group.seg}" style="width:${pct.toFixed(2)}%"></span></div>
+      <div class="alloc-status${over ? " over" : ""}">${status}</div>`;
+  }
+
+  return `<div class="alloc-group">
+    <div class="alloc-head"><span>${group.label}</span><span class="amt">${amounts}</span></div>
+    ${progress}
+    ${items.map(allocationItemHtml).join("")}
+  </div>`;
+}
+
+function allocationSectionHtml(allocations, monthlyIncome, actuals) {
+  let sub = "Plan this month's money";
+  let body;
+
+  if (!allocations) {
+    body = `<div class="empty-state">Table vault_allocations is missing. Run supabase/schema.sql in Supabase first.</div>`;
+  } else {
+    const total = allocations.reduce((sum, a) => sum + Number(a.amount), 0);
+    const unallocated = monthlyIncome - total;
+    if (allocations.length) {
+      sub = monthlyIncome > 0
+        ? `${formatRupiah(total)} of ${formatRupiah(monthlyIncome)} income planned`
+        : `${formatRupiah(total)} planned · no income logged yet`;
+    }
+    const warning = monthlyIncome > 0 && unallocated < 0
+      ? `<div class="alloc-warn" role="alert">Plan is ${formatRupiah(-unallocated)} over this month's income.</div>`
+      : "";
+    const free = monthlyIncome > 0 && unallocated > 0 && allocations.length
+      ? `<div class="alloc-status">${formatRupiah(unallocated)} not allocated yet</div>`
+      : "";
+    const groups = ALLOCATION_GROUPS.map((g) => {
+      const items = allocations.filter((a) => a.source === g.source);
+      return items.length ? allocationGroupHtml(g, items, actuals[g.source] || 0) : "";
+    }).join("");
+
+    body = `${warning}
+      ${addToggle(
+        "Add allocation",
+        `<form method="POST" action="/hub/vault/allocations">
+          ${allocationFields()}
+          <button type="submit">Save</button>
+        </form>`
+      )}
+      ${free}
+      ${groups || `<div class="empty-state">No allocations yet.</div>`}`;
+  }
+
+  return `<section class="glass-card vault-section">
+    <div class="vault-section-alloc">
+      <div class="vault-section-head">
+        ${badge("target")}
+        <div>
+          <div class="vault-section-title">Allocation</div>
+          <div class="vault-section-sub">${sub}</div>
+        </div>
+      </div>
+      ${body}
+    </div>
+  </section>`;
+}
+
 export function renderVaultPage({
   monthlyIncome,
   monthlySavingsNet,
@@ -506,6 +633,7 @@ export function renderVaultPage({
   remainingBalance,
   savingsTotal,
   bills,
+  allocations,
   recentIncome,
   recentSavings,
   recentMiscExpenses,
@@ -578,6 +706,13 @@ ${faviconLink("vault")}
         </div>
       </div>
     </div>
+
+    ${allocationSectionHtml(allocations, monthlyIncome, {
+      bills: monthlyBillsPaidTotal,
+      topups: monthlyTopupTotal,
+      misc: monthlyMiscExpenseTotal,
+      savings: monthlySavingsNet,
+    })}
 
     <section class="glass-card vault-section">
       <div class="vault-section-head">

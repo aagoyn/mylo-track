@@ -27,6 +27,11 @@ import {
   getMonthlyMiscExpenseTotal,
   getAllTimeMiscExpenseTotal,
   getRecentMiscExpenses,
+  ALLOCATION_SOURCES,
+  getAllocations,
+  createAllocation,
+  updateAllocation,
+  deleteAllocation,
 } from "./supabase.js";
 import { renderVaultPage } from "./dashboard.js";
 
@@ -66,6 +71,7 @@ router.get("/hub/vault", requireAuth, async (req, res) => {
       allTimeTopupTotal,
       allTimeBillsPaidTotal,
       allTimeMiscExpenseTotal,
+      allocations,
     ] = await Promise.all([
       getMonthlyIncomeTotal(phone),
       getMonthlySavingsNet(phone),
@@ -82,6 +88,7 @@ router.get("/hub/vault", requireAuth, async (req, res) => {
       getTopupTotalAllTime(phone),
       getAllTimeBillsPaidTotal(phone),
       getAllTimeMiscExpenseTotal(phone),
+      getAllocations(phone),
     ]);
 
     const paidByName = new Map(billPaymentsThisMonth.map((p) => [p.name, p]));
@@ -119,6 +126,7 @@ router.get("/hub/vault", requireAuth, async (req, res) => {
         remainingBalance,
         savingsTotal,
         bills,
+        allocations,
         recentIncome: recentIncome.map((r) => ({ ...r, dateLabel: toWibDateLabel(r.created_at) })),
         recentSavings: recentSavings.map((r) => ({ ...r, dateLabel: toWibDateLabel(r.created_at) })),
         recentMiscExpenses: recentMiscExpenses.map((r) => ({ ...r, dateLabel: toWibDateLabel(r.created_at) })),
@@ -256,5 +264,54 @@ router.post("/hub/vault/bills/:id/pay", requireAuth, async (req, res) => {
   } catch (err) {
     console.error(err);
     redirectWithError(res, "/hub/vault", `Gagal catat pembayaran: ${err.message}`);
+  }
+});
+
+// return { error } kalau input nggak valid
+function parseAllocation(body) {
+  const name = (body.name || "").trim();
+  const amount = parseFloat(body.amount);
+  const source = body.source;
+  if (!name) return { error: "Allocation name can't be empty." };
+  if (!Number.isFinite(amount) || amount <= 0) return { error: "Invalid allocation amount." };
+  if (!ALLOCATION_SOURCES.includes(source)) return { error: "Invalid allocation type." };
+  return { name, amount, source };
+}
+
+router.post("/hub/vault/allocations", requireAuth, async (req, res) => {
+  const allocation = parseAllocation(req.body);
+  if (allocation.error) return redirectWithError(res, "/hub/vault", allocation.error);
+
+  try {
+    await createAllocation(req.user.phone, allocation);
+    res.redirect("/hub/vault?ok=1");
+  } catch (err) {
+    console.error(err);
+    redirectWithError(res, "/hub/vault", `Gagal simpan alokasi: ${err.message}`);
+  }
+});
+
+router.post("/hub/vault/allocations/:id/update", requireAuth, async (req, res) => {
+  const allocation = parseAllocation(req.body);
+  if (allocation.error) return redirectWithError(res, "/hub/vault", allocation.error);
+
+  try {
+    const found = await updateAllocation(req.user.phone, req.params.id, allocation);
+    if (!found) return redirectWithError(res, "/hub/vault", "Allocation not found.");
+    res.redirect("/hub/vault?ok=1");
+  } catch (err) {
+    console.error(err);
+    redirectWithError(res, "/hub/vault", `Gagal update alokasi: ${err.message}`);
+  }
+});
+
+router.post("/hub/vault/allocations/:id/delete", requireAuth, async (req, res) => {
+  try {
+    const found = await deleteAllocation(req.user.phone, req.params.id);
+    if (!found) return redirectWithError(res, "/hub/vault", "Allocation not found.");
+    res.redirect("/hub/vault?ok=1");
+  } catch (err) {
+    console.error(err);
+    redirectWithError(res, "/hub/vault", `Gagal hapus alokasi: ${err.message}`);
   }
 });

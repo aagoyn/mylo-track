@@ -87,6 +87,18 @@ const VAULT_PAGE_CSS = `
   .glass-card .bill-delete button { background: transparent; border: 1px solid var(--danger-light); color: var(--danger); font-weight: 500; margin-top: 6px; }
   .glass-card .bill-delete button:hover { background: var(--danger-bg); filter: none; }
 
+  .vault-actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+  .vault-action { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px; text-decoration: none; color: var(--text); font-size: 12px; font-weight: 600; text-align: center; }
+  .vault-action .svg-icon { margin: 0; color: var(--accent-light); }
+  .vault-section { scroll-margin-top: 12px; }
+  .bill-row:last-child { margin-bottom: 14px; }
+  .vault-help { font-size: 13px; color: var(--text-muted); margin: 0 0 12px; line-height: 1.45; }
+  .vault-more > summary { list-style: none; cursor: pointer; padding: 8px 0; font-size: 13px; color: var(--text-muted); }
+  .vault-more > summary::-webkit-details-marker { display: none; }
+  .vault-more > summary::before { content: "▸ "; }
+  .vault-more[open] > summary::before { content: "▾ "; }
+  .vault-breakdown-total { border-top: 1px solid rgba(255, 255, 255, .15); padding-top: 8px; margin-top: 2px; }
+
   .alloc-warn { font-size: 13px; color: var(--danger); margin-bottom: 10px; }
   .alloc-group { padding: 12px 0; border-top: 1px dashed var(--border); }
   .alloc-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 14px; font-weight: 600; }
@@ -107,7 +119,7 @@ const VAULT_PAGE_CSS = `
 `;
 
 // Skin "Heist / Safe-Cracker": noir, emas, merah alarm. Hero = pintu brankas (selalu gelap,
-// dial berputar + laser scan), kartu = panel baja berpaku, tagihan lunas = cap "Cracked".
+// dial berputar + laser scan), kartu = panel baja berpaku, tagihan lunas = cap "Paid". Temanya cuma visual, teks UI sengaja pakai istilah biasa.
 const VAULT_HEIST_CSS = `
   :root {
     --hx-bg: #e7ebf0; --hx-grid: rgba(38, 92, 168, .10); --hx-card: #f8f9fb; --hx-card-2: #eef1f5;
@@ -139,8 +151,6 @@ const VAULT_HEIST_CSS = `
       linear-gradient(var(--hx-grid) 1px, transparent 1px),
       linear-gradient(90deg, var(--hx-grid) 1px, transparent 1px);
     background-size: 26px 26px;
-
-    counter-reset: hxfile;
   }
 
   /* Header */
@@ -286,14 +296,8 @@ const VAULT_HEIST_CSS = `
   .vault-stat:nth-child(2) .icon-badge { animation-delay: -1.5s; }
 
   /* Section = berkas kasus */
-  .vault-section { counter-increment: hxfile; }
   .vault-section-title { font-family: var(--hx-title); font-weight: 400; font-size: 24px; letter-spacing: .06em; line-height: 1; }
   .vault-section-sub { font-family: var(--hx-type); }
-  .vault-section-head::after {
-    content: "FILE 0" counter(hxfile); margin-left: auto; align-self: flex-start;
-    font: 400 10px/1 var(--hx-type); letter-spacing: .1em; color: var(--hx-red);
-    border: 1.5px solid var(--hx-red); border-radius: 3px; padding: 4px 6px; transform: rotate(4deg); opacity: .85; white-space: nowrap;
-  }
 
   /* Toggle tambah */
   .vault-add { border: 1.5px dashed var(--hx-edge); border-radius: 8px; transition: border-color .2s; }
@@ -336,7 +340,7 @@ const VAULT_HEIST_CSS = `
   .recent-card-list .activity-row { transition: transform .2s ease; }
   .recent-card-list .activity-row:hover { transform: translateX(4px); }
 
-  /* Tagihan: Locked = alarm berkedip, Cracked = cap stempel */
+  /* Tagihan: Unpaid = alarm berkedip, Paid = cap stempel */
   .bill-name { font-family: var(--hx-title); font-weight: 400; font-size: 19px; letter-spacing: .05em; }
   .bill-pill { font-family: var(--hx-type); font-weight: 400; text-transform: uppercase; letter-spacing: .08em; }
   .bill-pill-due { background: color-mix(in srgb, var(--hx-red) 12%, transparent); color: var(--hx-red); border: 1.5px solid var(--hx-red); border-radius: 4px; }
@@ -435,12 +439,12 @@ function savingsRow(entry) {
 
 function billRowHtml(bill) {
   const status = bill.paid
-    ? `<span class="bill-pill bill-pill-paid">${svgIcon("check", { size: 12 })}Cracked</span>`
-    : `<span class="bill-pill bill-pill-due">${svgIcon("alertCircle", { size: 12 })}Locked</span>`;
+    ? `<span class="bill-pill bill-pill-paid">${svgIcon("check", { size: 12 })}Paid</span>`
+    : `<span class="bill-pill bill-pill-due">${svgIcon("alertCircle", { size: 12 })}Unpaid</span>`;
 
   const meta = bill.paid
     ? `Paid ${formatRupiah(bill.paid.amount)}`
-    : `Default ${bill.defaultAmount != null ? formatRupiah(bill.defaultAmount) : "—"}`;
+    : `Usually ${bill.defaultAmount != null ? formatRupiah(bill.defaultAmount) : "—"}`;
 
   const payForm = !bill.paid
     ? `<form class="bill-pay" method="POST" action="/hub/vault/bills/${bill.id}/pay">
@@ -486,11 +490,17 @@ function addToggle(label, innerHtml) {
 
 function breakdownHtml({ monthlyIncome, monthlySavingsNet, monthlyTopupTotal, monthlyBillsPaidTotal, monthlyMiscExpenseTotal, remainingBalance }) {
   const items = [
-    { key: "savings", label: "Savings (net)", value: monthlySavingsNet },
-    { key: "topups", label: "Weekly topups", value: monthlyTopupTotal },
+    { key: "savings", label: monthlySavingsNet < 0 ? "Taken from savings" : "Moved to savings", value: monthlySavingsNet },
+    { key: "topups", label: "Top-ups to Spending", value: monthlyTopupTotal },
     { key: "bills", label: "Bills paid", value: monthlyBillsPaidTotal },
     { key: "other", label: "Other expenses", value: monthlyMiscExpenseTotal },
   ];
+  // remainingBalance itu all-time, jadi selisihnya = sisa/minus bawaan siklus sebelumnya
+  const carriedOver = remainingBalance - (monthlyIncome - items.reduce((sum, i) => sum + i.value, 0));
+  const plainRow = (label, value, cls = "") => `<div class="vault-breakdown-row ${cls}">
+        <span class="lbl">${label}</span>
+        <span class="amt">${value > 0 ? "+" : ""}${formatRupiahSigned(value)}</span>
+      </div>`;
 
   // Bar proporsional terhadap income - savings net bisa negatif (net withdraw), di-clamp 0 buat bar.
   let bar = "";
@@ -513,16 +523,21 @@ function breakdownHtml({ monthlyIncome, monthlySavingsNet, monthlyTopupTotal, mo
     )
     .join("");
 
-  return `${bar}<div class="vault-breakdown">${rows}</div>`;
+  return `${bar}<div class="vault-breakdown">
+    ${carriedOver ? plainRow("Carried over from last month", carriedOver) : ""}
+    ${plainRow("Income", monthlyIncome)}
+    ${rows}
+    <div class="vault-breakdown-row vault-breakdown-total"><span class="lbl">Cash left</span><span class="amt">${formatRupiahSigned(remainingBalance)}</span></div>
+  </div>`;
 }
 
 // Realisasi cuma ada per sumber (Vault nggak nyatet pengeluaran per pos), jadi pos yang
 // sumbernya sama digabung di satu progress bar.
 const ALLOCATION_GROUPS = [
-  { source: "bills", label: "Bills", option: "Bills (Targets)", seg: "bills", verb: "paid" },
-  { source: "topups", label: "Daily needs", option: "Daily needs (Spending top-ups)", seg: "topups", verb: "topped up" },
-  { source: "misc", label: "Fun & other", option: "Fun & other (Getaway Costs)", seg: "other", verb: "spent" },
-  { source: "savings", label: "Savings", option: "Savings (The Stash)", seg: "savings", verb: "saved" },
+  { source: "bills", label: "Bills", option: "Bills", seg: "bills", verb: "paid" },
+  { source: "topups", label: "Daily needs", option: "Daily needs (top-ups to Spending)", seg: "topups", verb: "topped up" },
+  { source: "misc", label: "Fun & other", option: "Fun & other (Other expenses)", seg: "other", verb: "spent" },
+  { source: "savings", label: "Savings", option: "Savings", seg: "savings", verb: "saved" },
   { source: "buffer", label: "Buffer", option: "Buffer (not tracked)", seg: "left" },
 ];
 
@@ -543,7 +558,7 @@ function allocationItemHtml(item) {
       <button type="submit">Save</button>
     </form>
     <form class="bill-delete" method="POST" action="/hub/vault/allocations/${item.id}/delete">
-      <button type="submit">Delete allocation</button>
+      <button type="submit">Remove from plan</button>
     </form>
   </details>`;
 }
@@ -558,7 +573,9 @@ function allocationGroupHtml(group, items, actual) {
     const diff = planned - actual;
     // nabung lebih dari rencana itu bagus, bukan "over budget"
     const over = diff < 0 && group.source !== "savings";
-    const status = diff > 0
+    const status = actual < 0
+      ? `${formatRupiah(-actual)} more taken out than saved`
+      : diff > 0
       ? `${formatRupiah(diff)} ${group.source === "savings" ? "to go" : "left"}`
       : diff === 0 ? "Right on plan" : `${formatRupiah(-diff)} over plan`;
     amounts = `${formatRupiahSigned(actual)} / ${formatRupiah(planned)}`;
@@ -569,7 +586,10 @@ function allocationGroupHtml(group, items, actual) {
   return `<div class="alloc-group">
     <div class="alloc-head"><span>${group.label}</span><span class="amt">${amounts}</span></div>
     ${progress}
-    ${items.map(allocationItemHtml).join("")}
+    <details class="vault-more">
+      <summary>${items.length === 1 ? escapeHtml(items[0].name) : `${items.length} items`} · view or edit</summary>
+      ${items.map(allocationItemHtml).join("")}
+    </details>
   </div>`;
 }
 
@@ -598,16 +618,17 @@ function allocationSectionHtml(allocations, monthlyIncome, actuals) {
       return items.length ? allocationGroupHtml(g, items, actuals[g.source] || 0) : "";
     }).join("");
 
-    body = `${warning}
+    body = `<p class="vault-help">Each bar shows what you've used so far / what you planned.</p>
+      ${warning}
       ${addToggle(
-        "Add allocation",
+        "Add to plan",
         `<form method="POST" action="/hub/vault/allocations">
           ${allocationFields()}
           <button type="submit">Save</button>
         </form>`
       )}
       ${free}
-      ${groups || `<div class="empty-state">No allocations yet.</div>`}`;
+      ${groups || `<div class="empty-state">No plan yet. Add how much you want to spend or save each month.</div>`}`;
   }
 
   return `<section class="glass-card vault-section">
@@ -615,7 +636,7 @@ function allocationSectionHtml(allocations, monthlyIncome, actuals) {
       <div class="vault-section-head">
         ${badge("target")}
         <div>
-          <div class="vault-section-title">Allocation</div>
+          <div class="vault-section-title">Monthly plan</div>
           <div class="vault-section-sub">${sub}</div>
         </div>
       </div>
@@ -634,25 +655,41 @@ export function renderVaultPage({
   savingsTotal,
   bills,
   allocations,
+  periodLabel,
   recentIncome,
   recentSavings,
   recentMiscExpenses,
   flash,
 }) {
-  const listOrEmpty = (rows, mapFn, emptyText) =>
+  const history = (rows, mapFn, emptyText) =>
     rows.length
-      ? `<div class="activity-list recent-card-list vault-list">${rows.map(mapFn).join("")}</div>`
+      ? `<details class="vault-more"><summary>Recent history (${rows.length})</summary>
+          <div class="activity-list recent-card-list vault-list">${rows.map(mapFn).join("")}</div>
+        </details>`
       : `<div class="empty-state">${emptyText}</div>`;
 
+  const sectionHead = (icon, title, sub) => `<div class="vault-section-head">
+        ${badge(icon)}
+        <div>
+          <div class="vault-section-title">${title}</div>
+          <div class="vault-section-sub">${sub}</div>
+        </div>
+      </div>`;
+
+  const action = (target, icon, label) =>
+    `<a class="glass-card vault-action" href="#${target}" data-open="${target}">${svgIcon(icon, { size: 20 })}<span>${label}</span></a>`;
+
+  // yang belum dibayar ditaruh di atas
+  const sortedBills = [...bills].sort((a, b) => Number(!!a.paid) - Number(!!b.paid));
   const unpaidCount = bills.filter((b) => !b.paid).length;
   const billsSub = bills.length
     ? unpaidCount
-      ? `${unpaidCount} of ${bills.length} still locked this month`
-      : `All ${bills.length} cracked this month`
-    : "Recurring monthly bills";
+      ? `${unpaidCount} of ${bills.length} not paid yet`
+      : `All ${bills.length} paid`
+    : "None set up";
 
   const billRows = bills.length
-    ? `<div>${bills.map(billRowHtml).join("")}</div>`
+    ? `<div>${sortedBills.map(billRowHtml).join("")}</div>`
     : `<div class="empty-state">No bills set up yet.</div>`;
 
   return `<!doctype html>
@@ -681,28 +718,36 @@ ${faviconLink("vault")}
     <section class="glass-card vault-hero">
       <div class="vault-hero-top">
         <div class="vault-hero-main">
-          <div class="vault-hero-label">Cash left in the vault</div>
+          <div class="vault-hero-label">Cash left</div>
           <div class="vault-hero-value ${remainingBalance < 0 ? "text-danger-soft" : ""}" data-count="${remainingBalance}">${formatRupiahSigned(remainingBalance)}</div>
-          <div class="vault-hero-sub">from ${formatRupiah(monthlyIncome)} income this month</div>
+          <div class="vault-hero-sub">Not counting savings or Spending balance</div>
+          <div class="vault-hero-sub">${periodLabel || ""}</div>
         </div>
         <div class="vault-dial" aria-hidden="true"><span class="vault-dial-face"><i></i></span><span class="vault-dial-led"></span></div>
       </div>
       ${breakdownHtml({ monthlyIncome, monthlySavingsNet, monthlyTopupTotal, monthlyBillsPaidTotal, monthlyMiscExpenseTotal, remainingBalance })}
     </section>
 
+    <nav class="vault-actions" aria-label="Quick actions">
+      ${action("income", "arrowDownLeft", "Got paid")}
+      ${action("bills", "receipt", "Pay bill")}
+      ${action("savings", "piggyBank", "Save")}
+      ${action("expenses", "arrowUpRight", "Spent")}
+    </nav>
+
     <div class="vault-stats">
-      <div class="glass-card vault-stat">
-        ${badge("banknote")}
-        <div>
-          <div class="vault-stat-label">Loot this month</div>
-          <div class="vault-stat-value" data-count="${monthlyIncome}">${formatRupiah(monthlyIncome)}</div>
-        </div>
-      </div>
       <div class="glass-card vault-stat">
         ${badge("piggyBank")}
         <div>
-          <div class="vault-stat-label">The stash</div>
+          <div class="vault-stat-label">Total savings</div>
           <div class="vault-stat-value" data-count="${savingsTotal}">${formatRupiah(savingsTotal)}</div>
+        </div>
+      </div>
+      <div class="glass-card vault-stat">
+        ${badge("receipt")}
+        <div>
+          <div class="vault-stat-label">Bills</div>
+          <div class="vault-stat-value">${bills.length ? (unpaidCount ? `${unpaidCount} unpaid` : "All paid") : "None"}</div>
         </div>
       </div>
     </div>
@@ -714,35 +759,25 @@ ${faviconLink("vault")}
       savings: monthlySavingsNet,
     })}
 
-    <section class="glass-card vault-section">
-      <div class="vault-section-head">
-        ${badge("banknote")}
-        <div>
-          <div class="vault-section-title">Loot In</div>
-          <div class="vault-section-sub">${formatRupiah(monthlyIncome)} this month</div>
-        </div>
-      </div>
+    <section class="glass-card vault-section" id="bills">
+      ${sectionHead("receipt", "Bills", billsSub)}
+      <p class="vault-help">Things you pay every month. Leave the amount empty to use the usual one.</p>
+      ${billRows}
       ${addToggle(
-        "Log income",
-        `<form method="POST" action="/hub/vault/income">
-          <input type="number" name="amount" placeholder="Amount, e.g. 9500000" required>
-          <input type="text" name="note" placeholder="Note, e.g. Salary September">
+        "Add a monthly bill",
+        `<form method="POST" action="/hub/vault/bills">
+          <input type="text" name="name" placeholder="Name, e.g. Kos" required>
+          <input type="number" name="default_amount" placeholder="Usual amount (optional)">
           <button type="submit">Save</button>
         </form>`
       )}
-      ${listOrEmpty(recentIncome, incomeRow, "No income logged yet.")}
     </section>
 
-    <section class="glass-card vault-section">
-      <div class="vault-section-head">
-        ${badge("piggyBank")}
-        <div>
-          <div class="vault-section-title">The Stash</div>
-          <div class="vault-section-sub">${formatRupiah(savingsTotal)} total</div>
-        </div>
-      </div>
+    <section class="glass-card vault-section" id="savings">
+      ${sectionHead("piggyBank", "Savings", `${formatRupiah(savingsTotal)} total`)}
+      <p class="vault-help">Money you set aside. Adding lowers your cash left, withdrawing raises it.</p>
       ${addToggle(
-        "Add / withdraw",
+        "Add or withdraw savings",
         `<form method="POST" action="/hub/vault/savings">
           <input type="number" name="amount" placeholder="Amount" required>
           <input type="text" name="note" placeholder="Note (optional)">
@@ -752,58 +787,57 @@ ${faviconLink("vault")}
           </div>
         </form>
         <details class="vault-subtle-toggle">
-          <summary>Already have savings from before?</summary>
+          <summary>Have older savings not recorded here?</summary>
           <form method="POST" action="/hub/vault/savings">
             <input type="number" name="amount" placeholder="Existing savings amount" required>
             <input type="text" name="note" placeholder="e.g. Starting balance">
             <input type="hidden" name="type" value="opening_balance">
-            <button type="submit">Set starting balance</button>
+            <button type="submit">Add existing savings</button>
           </form>
         </details>`
       )}
-      ${listOrEmpty(recentSavings, savingsRow, "No savings activity yet.")}
+      ${history(recentSavings, savingsRow, "No savings activity yet.")}
     </section>
 
-    <section class="glass-card vault-section">
-      <div class="vault-section-head">
-        ${badge("receipt")}
-        <div>
-          <div class="vault-section-title">Targets</div>
-          <div class="vault-section-sub">${billsSub}</div>
-        </div>
-      </div>
+    <section class="glass-card vault-section" id="expenses">
+      ${sectionHead("wallet", "Other expenses", `${formatRupiah(monthlyMiscExpenseTotal)} this month`)}
+      <p class="vault-help">Paid straight from your account: not a monthly bill, not from your Spending balance.</p>
       ${addToggle(
-        "Add bill",
-        `<form method="POST" action="/hub/vault/bills">
-          <input type="text" name="name" placeholder="Name, e.g. Kos" required>
-          <input type="number" name="default_amount" placeholder="Default amount (optional)">
-          <button type="submit">Save</button>
-        </form>`
-      )}
-      ${billRows}
-    </section>
-
-    <section class="glass-card vault-section">
-      <div class="vault-section-head">
-        ${badge("wallet")}
-        <div>
-          <div class="vault-section-title">Getaway Costs</div>
-          <div class="vault-section-sub">${formatRupiah(monthlyMiscExpenseTotal)} this month</div>
-        </div>
-      </div>
-      ${addToggle(
-        "Log expense",
+        "Add an expense",
         `<form method="POST" action="/hub/vault/expenses">
           <input type="number" name="amount" placeholder="Amount" required>
-          <input type="text" name="note" placeholder="Note, e.g. One-off purchase">
+          <input type="text" name="note" placeholder="Note, e.g. New shoes">
           <button type="submit">Save</button>
         </form>`
       )}
-      ${listOrEmpty(recentMiscExpenses, expenseRow, "No other expenses logged yet.")}
+      ${history(recentMiscExpenses, expenseRow, "No other expenses logged yet.")}
+    </section>
+
+    <section class="glass-card vault-section" id="income">
+      ${sectionHead("banknote", "Income", `${formatRupiah(monthlyIncome)} this month`)}
+      ${addToggle(
+        "Add income",
+        `<form method="POST" action="/hub/vault/income">
+          <input type="number" name="amount" placeholder="Amount, e.g. 9500000" required>
+          <input type="text" name="note" placeholder="Note, e.g. Salary September">
+          <button type="submit">Save</button>
+        </form>`
+      )}
+      ${history(recentIncome, incomeRow, "No income logged yet.")}
     </section>
   </div>
   ${bottomNavHtml("/hub/vault")}
   <script>
+    // Tombol cepat: lompat ke section-nya + langsung buka form (Bills nggak perlu, tombol bayarnya kelihatan)
+    document.querySelectorAll("[data-open]").forEach(function (link) {
+      link.addEventListener("click", function () {
+        var id = link.getAttribute("data-open");
+        if (id === "bills") return;
+        var form = document.querySelector("#" + id + " .vault-add");
+        if (form) form.open = true;
+      });
+    });
+
     // Angka "dihitung" naik dari 0 kayak brankas dibuka (teks final sudah dirender server).
     (function () {
       if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;

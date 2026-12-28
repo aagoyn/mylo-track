@@ -127,6 +127,7 @@ router.get("/hub/vault", requireAuth, async (req, res) => {
         savingsTotal,
         bills,
         allocations,
+        periodLabel: `${toWibDateLabel(startISO)} – ${toWibDateLabel(endISO)}`,
         recentIncome: recentIncome.map((r) => ({ ...r, dateLabel: toWibDateLabel(r.created_at) })),
         recentSavings: recentSavings.map((r) => ({ ...r, dateLabel: toWibDateLabel(r.created_at) })),
         recentMiscExpenses: recentMiscExpenses.map((r) => ({ ...r, dateLabel: toWibDateLabel(r.created_at) })),

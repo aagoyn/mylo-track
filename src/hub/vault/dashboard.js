@@ -77,6 +77,10 @@ const VAULT_PAGE_CSS = `
   .bill-main { flex: 1; min-width: 0; }
   .bill-name { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
   .bill-meta { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .bill-installment { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .bill-installment label { font-size: 12px; color: var(--text-muted); }
+  .bill-installment input { margin-top: 4px; }
+  .bill-progress { margin-top: 10px; }
   .bill-pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
   .bill-pill .svg-icon { margin: 0; }
   .bill-pill-paid { background: var(--success-bg); color: var(--success-text); }
@@ -475,7 +479,9 @@ function savingsRow(entry) {
 const attr = (value) => escapeHtml(String(value ?? "")).replace(/"/g, "&quot;");
 
 function billRowHtml(bill, accounts) {
-  const status = bill.paid
+  const status = bill.paidOff
+    ? `<span class="bill-pill bill-pill-paid">${svgIcon("check", { size: 12 })}Paid off</span>`
+    : bill.paid
     ? `<span class="bill-pill bill-pill-paid">${svgIcon("check", { size: 12 })}Paid</span>`
     : `<span class="bill-pill bill-pill-due">${svgIcon("alertCircle", { size: 12 })}Unpaid</span>`;
 
@@ -483,7 +489,15 @@ function billRowHtml(bill, accounts) {
     ? `Paid ${formatRupiah(bill.paid.amount)}`
     : `Usually ${bill.defaultAmount != null ? formatRupiah(bill.defaultAmount) : "—"}`;
 
-  const payForm = !bill.paid
+  const left = bill.installmentTotal - bill.installmentPaid;
+  const progress = bill.installmentTotal
+    ? `<div class="bill-progress">
+        <div class="alloc-track" role="img" aria-label="${bill.installmentPaid} of ${bill.installmentTotal} payments made"><span class="seg-left" style="width:${((bill.installmentPaid / bill.installmentTotal) * 100).toFixed(2)}%"></span></div>
+        <div class="alloc-status">${bill.installmentPaid}/${bill.installmentTotal} paid${left > 0 ? ` · ${bill.defaultAmount ? `${formatRupiah(left * bill.defaultAmount)} left · ` : ""}${left} more month${left === 1 ? "" : "s"}` : ""}</div>
+      </div>`
+    : "";
+
+  const payForm = !bill.paid && !bill.paidOff
     ? `<form class="bill-pay" method="POST" action="/hub/vault/bills/${bill.id}/pay">
          ${accountSelect(accounts, { label: "Pay from" })}
          <input type="number" id="pay-${bill.id}" name="amount" aria-label="Amount paid (Rp)" placeholder="Amount paid, e.g. ${bill.defaultAmount ?? "0"}">
@@ -500,6 +514,7 @@ function billRowHtml(bill, accounts) {
       </div>
       ${status}
     </div>
+    ${progress}
     ${payForm}
     <div class="bill-actions">
       <details>
@@ -508,6 +523,10 @@ function billRowHtml(bill, accounts) {
           <form method="POST" action="/hub/vault/bills/${bill.id}/update">
             <input type="text" name="name" value="${escapeHtml(bill.name)}" required>
             <input type="number" name="default_amount" placeholder="Default amount" value="${bill.defaultAmount ?? ""}">
+            <div class="bill-installment">
+              <label>Total payments<input type="number" name="installment_total" min="1" step="1" aria-label="Total payments" placeholder="e.g. 15" value="${bill.installmentTotal ?? ""}"></label>
+              <label>Already paid<input type="number" name="installment_paid" min="0" step="1" aria-label="Payments already made" placeholder="e.g. 1" value="${bill.installmentTotal ? bill.installmentPaid : ""}"></label>
+            </div>
             <button type="submit">Save</button>
           </form>
           <form class="bill-delete" method="POST" action="/hub/vault/bills/${bill.id}/delete">
@@ -832,6 +851,7 @@ const VAULT_GUIDES = {
     items: [
       ["Untuk apa?", "Tagihan yang dibayar tiap bulan, seperti kost, listrik, atau kiriman ke orang tua.", ""],
       ["Mark paid", "Klik setelah kamu benar-benar membayar.", "Cash left turun. Kolom nominal boleh dikosongkan kalau jumlahnya sama seperti biasa."],
+      ["Cicilan atau utang", "Klik Edit, isi Total payments dan Already paid, misalnya 15 dan 1.", "Muncul “1/15 paid” beserta sisanya. Angkanya naik sendiri tiap Mark paid, dan tagihan berhenti muncul sebagai Unpaid setelah lunas."],
       ["Edit", "Ganti nama atau nominal biasa, misalnya saat harga kost naik.", "Pembayaran yang sudah tercatat tidak ikut berubah."],
       ["Delete bill", "Hapus tagihan yang sudah tidak ada, misalnya cicilan yang lunas.", "Catatan pembayaran lamanya tetap dihitung."],
     ],
@@ -925,10 +945,11 @@ export function renderVaultPage({
   const action = (target, icon, label) =>
     `<a class="glass-card vault-action" href="#${target}" data-open="${target}">${svgIcon(icon, { size: 20 })}<span>${label}</span></a>`;
 
-  // yang belum dibayar ditaruh di atas
-  const sortedBills = [...bills].sort((a, b) => Number(!!a.paid) - Number(!!b.paid));
-  const unpaidCount = bills.filter((b) => !b.paid).length;
-  const unpaidTotal = bills.reduce((sum, b) => sum + (b.paid ? 0 : Number(b.defaultAmount) || 0), 0);
+  // yang belum dibayar ditaruh di atas; cicilan lunas dianggap sudah beres
+  const isSettled = (b) => !!b.paid || b.paidOff;
+  const sortedBills = [...bills].sort((a, b) => Number(isSettled(a)) - Number(isSettled(b)));
+  const unpaidCount = bills.filter((b) => !isSettled(b)).length;
+  const unpaidTotal = bills.reduce((sum, b) => sum + (isSettled(b) ? 0 : Number(b.defaultAmount) || 0), 0);
   const billsSub = bills.length
     ? unpaidCount
       ? `${unpaidCount} of ${bills.length} not paid yet`
@@ -1027,6 +1048,11 @@ ${faviconLink("vault")}
         `<form method="POST" action="/hub/vault/bills">
           <input type="text" name="name" placeholder="Name, e.g. Kos" required>
           <input type="number" name="default_amount" placeholder="Usual amount (optional)">
+            <p class="vault-help">Paying off a debt? Fill in how many payments. Otherwise leave empty.</p>
+            <div class="bill-installment">
+              <label>Total payments<input type="number" name="installment_total" min="1" step="1" aria-label="Total payments" placeholder="e.g. 15"></label>
+              <label>Already paid<input type="number" name="installment_paid" min="0" step="1" aria-label="Payments already made" placeholder="e.g. 1"></label>
+            </div>
           <button type="submit">Save</button>
         </form>`
       )}

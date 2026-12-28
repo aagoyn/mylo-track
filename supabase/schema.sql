@@ -142,6 +142,9 @@ create table if not exists bill_templates (
   created_at timestamptz not null default now()
 );
 alter table bill_templates enable row level security;
+-- Cicilan (opsional), mis. utang 15x: installment_total = 15, installment_paid naik tiap Mark paid
+alter table bill_templates add column if not exists installment_total int;
+alter table bill_templates add column if not exists installment_paid int not null default 0;
 
 -- "name" disalin dari bill_templates pas dibayar (bukan FK) - kalau template-nya diedit atau
 -- dihapus belakangan, histori pembayaran lama tetap utuh

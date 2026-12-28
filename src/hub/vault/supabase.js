@@ -120,7 +120,7 @@ export async function getRecentSavingsLogs(phone, limit = 10) {
 export async function getBillTemplates(phone) {
   const { data, error } = await supabase
     .from("bill_templates")
-    .select("id, name, default_amount, created_at")
+    .select("*") // kolom cicilan ikut kalau sudah ada
     .eq("phone", phone)
     .order("created_at", { ascending: true });
   if (error) throw error;
@@ -132,7 +132,7 @@ export async function getBillTemplates(phone) {
 export async function getBillTemplateById(phone, id) {
   const { data, error } = await supabase
     .from("bill_templates")
-    .select("id, name, default_amount")
+    .select("*")
     .eq("phone", phone)
     .eq("id", id)
     .maybeSingle();
@@ -140,17 +140,23 @@ export async function getBillTemplateById(phone, id) {
   return data;
 }
 
-export async function createBillTemplate(phone, name, defaultAmount) {
+// Cicilan yang sudah lunas nggak ditagih lagi
+export function isBillPaidOff(template) {
+  return template.installment_total > 0 && template.installment_paid >= template.installment_total;
+}
+
+// installment: { installment_total, installment_paid }, {} kalau bukan cicilan
+export async function createBillTemplate(phone, name, defaultAmount, installment = {}) {
   const { error } = await supabase
     .from("bill_templates")
-    .insert({ phone, name, default_amount: defaultAmount });
+    .insert({ phone, name, default_amount: defaultAmount, ...installment });
   if (error) throw error;
 }
 
-export async function updateBillTemplate(phone, id, { name, defaultAmount }) {
+export async function updateBillTemplate(phone, id, { name, defaultAmount, installment = {} }) {
   const { error } = await supabase
     .from("bill_templates")
-    .update({ name, default_amount: defaultAmount })
+    .update({ name, default_amount: defaultAmount, ...installment })
     .eq("phone", phone)
     .eq("id", id);
   if (error) throw error;
@@ -163,6 +169,15 @@ export async function deleteBillTemplate(phone, id) {
 
 export async function payBill(phone, name, amount, accountId) {
   const { error } = await supabase.from("bill_payments").insert({ phone, name, amount, ...(accountId ? { account_id: accountId } : {}) });
+  if (error) throw error;
+}
+
+export async function saveInstallmentPaid(phone, id, installmentPaid) {
+  const { error } = await supabase
+    .from("bill_templates")
+    .update({ installment_paid: installmentPaid })
+    .eq("phone", phone)
+    .eq("id", id);
   if (error) throw error;
 }
 

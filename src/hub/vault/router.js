@@ -23,6 +23,8 @@ import {
   updateBillTemplate,
   deleteBillTemplate,
   payBill,
+  isBillPaidOff,
+  saveInstallmentPaid,
   getBillPaymentsThisMonth,
   getAllTimeBillsPaidTotal,
   saveMiscExpense,
@@ -118,6 +120,9 @@ router.get("/hub/vault", requireAuth, async (req, res) => {
       name: t.name,
       defaultAmount: t.default_amount,
       paid: paidByName.get(t.name) || null,
+      installmentTotal: t.installment_total || null,
+      installmentPaid: t.installment_paid || 0,
+      paidOff: isBillPaidOff(t),
     }));
 
     // Running balance (all-time, bukan di-reset per cycle) - defisit/surplus bulan lalu ikut
@@ -226,15 +231,31 @@ router.post("/hub/vault/savings", requireAuth, async (req, res) => {
   }
 });
 
+// Kolom cicilan dari form -> { values } atau { error }. values kosong kalau nggak diisi, biar form
+// tetap jalan walau kolomnya belum ada di Supabase.
+function parseInstallment(body, existing = {}) {
+  const totalRaw = (body.installment_total || "").trim();
+  const paidRaw = (body.installment_paid || "").trim();
+  if (!totalRaw) return { values: existing.installment_total ? { installment_total: null, installment_paid: 0 } : {} };
+  const total = Number(totalRaw);
+  const paid = paidRaw ? Number(paidRaw) : 0;
+  if (!Number.isInteger(total) || total <= 0 || !Number.isInteger(paid) || paid < 0 || paid > total) {
+    return { error: "Invalid number of payments." };
+  }
+  return { values: { installment_total: total, installment_paid: paid } };
+}
+
 router.post("/hub/vault/bills", requireAuth, async (req, res) => {
   const name = (req.body.name || "").trim();
   const defaultAmountRaw = (req.body.default_amount || "").trim();
   const defaultAmount = defaultAmountRaw ? parseFloat(defaultAmountRaw) : null;
 
   if (!name) return redirectWithError(res, "/hub/vault", "Bill name can't be empty.");
+  const installment = parseInstallment(req.body);
+  if (installment.error) return redirectWithError(res, "/hub/vault", installment.error);
 
   try {
-    await createBillTemplate(req.user.phone, name, defaultAmount);
+    await createBillTemplate(req.user.phone, name, defaultAmount, installment.values);
     res.redirect("/hub/vault?ok=1");
   } catch (err) {
     console.error(err);
@@ -253,7 +274,10 @@ router.post("/hub/vault/bills/:id/update", requireAuth, async (req, res) => {
     const existing = await getBillTemplateById(req.user.phone, req.params.id);
     if (!existing) return redirectWithError(res, "/hub/vault", "Bill not found.");
 
-    await updateBillTemplate(req.user.phone, req.params.id, { name, defaultAmount });
+    const installment = parseInstallment(req.body, existing);
+    if (installment.error) return redirectWithError(res, "/hub/vault", installment.error);
+
+    await updateBillTemplate(req.user.phone, req.params.id, { name, defaultAmount, installment: installment.values });
     res.redirect("/hub/vault?ok=1");
   } catch (err) {
     console.error(err);
@@ -281,6 +305,8 @@ router.post("/hub/vault/bills/:id/pay", requireAuth, async (req, res) => {
     const existing = await getBillTemplateById(req.user.phone, req.params.id);
     if (!existing) return redirectWithError(res, "/hub/vault", "Bill not found.");
 
+    if (isBillPaidOff(existing)) return redirectWithError(res, "/hub/vault", "This bill is already paid off.");
+
     const amount = amountRaw ? parseFloat(amountRaw) : Number(existing.default_amount);
     if (isNaN(amount) || amount <= 0) {
       return redirectWithError(res, "/hub/vault", "Invalid payment amount.");
@@ -289,6 +315,9 @@ router.post("/hub/vault/bills/:id/pay", requireAuth, async (req, res) => {
     const account = await resolveAccount(req.user.phone, req.body.account_id);
     if (account.error) return redirectWithError(res, "/hub/vault", account.error);
     await payBill(req.user.phone, existing.name, amount, account.id);
+    if (existing.installment_total) {
+      await saveInstallmentPaid(req.user.phone, existing.id, (existing.installment_paid || 0) + 1);
+    }
     res.redirect("/hub/vault?ok=1");
   } catch (err) {
     console.error(err);

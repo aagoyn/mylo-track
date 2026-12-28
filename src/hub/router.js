@@ -22,6 +22,7 @@ import {
   getAllTimeBillsPaidTotal,
   getAllTimeMiscExpenseTotal,
   getBillTemplates,
+  isBillPaidOff,
   getAccounts,
 } from "./vault/supabase.js";
 import { resolveAccount, getLedgerAccounts, saveSpendingEntries } from "./vault/accounts.js";
@@ -329,7 +330,7 @@ router.get("/hub", requireAuth, async (req, res) => {
           getBillTemplates(phone),
         ]);
       const paidNames = new Set(billPayments.map((p) => p.name));
-      const unpaidBillsCount = billTemplates.filter((t) => !paidNames.has(t.name)).length;
+      const unpaidBillsCount = billTemplates.filter((t) => !paidNames.has(t.name) && !isBillPaidOff(t)).length;
       return {
         remainingBalance: allTimeIncome - allTimeSavingsNet - allTimeTopupTotal - allTimeBillsPaidTotal - allTimeMiscExpenseTotal,
         unpaidBillsCount,

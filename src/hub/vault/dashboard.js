@@ -144,7 +144,7 @@ const VAULT_PAGE_CSS = `
   .plan-moves div { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; }
   .plan-moves .amt { font-variant-numeric: tabular-nums; white-space: nowrap; }
   .glass-card .bill-pay { flex-wrap: wrap; }
-  .glass-card .bill-pay select { margin-bottom: 0; }
+  .glass-card.vault-section .bill-pay select { margin-bottom: 0; }
   .glass-card.vault-section form select {
     width: 100%; box-sizing: border-box; padding: 10px 30px 10px 12px; margin-bottom: 8px; font: inherit; font-size: 14px;
     background-color: var(--surface-hover); color: var(--text); border: 1.5px solid var(--border); border-radius: 6px;
@@ -485,8 +485,8 @@ function billRowHtml(bill, accounts) {
 
   const payForm = !bill.paid
     ? `<form class="bill-pay" method="POST" action="/hub/vault/bills/${bill.id}/pay">
-         <input type="number" id="pay-${bill.id}" name="amount" aria-label="Amount paid (Rp)" placeholder="Amount paid, e.g. ${bill.defaultAmount ?? "0"}">
          ${accountSelect(accounts, { label: "Pay from" })}
+         <input type="number" id="pay-${bill.id}" name="amount" aria-label="Amount paid (Rp)" placeholder="Amount paid, e.g. ${bill.defaultAmount ?? "0"}">
          <button type="submit">Mark paid</button>
        </form>`
     : "";

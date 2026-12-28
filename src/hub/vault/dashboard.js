@@ -1,4 +1,4 @@
-import { DASHBOARD_CSS, escapeHtml, navHeader, faviconLink, svgIcon, bottomNavHtml } from "../../shared/dashboard-layout.js";
+import { DASHBOARD_CSS, escapeHtml, flashToastHtml, navHeader, faviconLink, svgIcon, bottomNavHtml } from "../../shared/dashboard-layout.js";
 import { isLedgerAccount, accountSelect } from "./accounts.js";
 import { ACCOUNT_KINDS } from "./supabase.js";
 
@@ -989,8 +989,6 @@ ${faviconLink("vault")}
       iconHtml: `<span class="icon-badge header-icon-badge">${svgIcon("shieldCheck", { size: 20 })}</span>`,
     })}
 
-    ${flash ? `<div class="flash flash-${flash.type}">${escapeHtml(flash.text)}</div>` : ""}
-
     <section class="glass-card vault-hero">
       <div class="vault-hero-top">
         <div class="vault-hero-main">
@@ -1115,6 +1113,7 @@ ${faviconLink("vault")}
     </section>
   </div>
   ${Object.entries(VAULT_GUIDES).map(guideDialogHtml).join("")}
+  ${flashToastHtml(flash)}
   ${bottomNavHtml("/hub/vault")}
   <script>
     // Tombol cepat: lompat ke section-nya + langsung buka form (Bills nggak perlu, tombol bayarnya kelihatan)

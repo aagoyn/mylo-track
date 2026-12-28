@@ -252,6 +252,14 @@ export const DASHBOARD_CSS = `
   .flash { padding: 12px 16px; border-radius: 8px; font-size: 13px; margin-bottom: 16px; overflow-wrap: break-word; word-break: break-word; }
   .flash-success { background: var(--success-bg); color: var(--success-text); }
   .flash-error { background: var(--danger-bg); color: var(--danger-text); }
+  .flash-toast {
+    position: fixed; top: calc(16px + env(safe-area-inset-top)); left: 16px; right: 16px; z-index: 60;
+    width: fit-content; max-width: min(420px, calc(100% - 32px)); margin: 0 auto; box-sizing: border-box;
+    box-shadow: 0 8px 24px rgba(0,0,0,.3); cursor: pointer; transition: opacity .3s ease;
+  }
+  .flash-toast.flash-success { background: linear-gradient(var(--success-bg), var(--success-bg)), var(--bg); }
+  .flash-toast.flash-error { background: linear-gradient(var(--danger-bg), var(--danger-bg)), var(--bg); }
+  .flash-toast.is-hiding { opacity: 0; }
   .forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: start; }
   .forms details[open] { grid-column: 1 / -1; }
   .form-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
@@ -996,6 +1004,30 @@ export function escapeHtml(str) {
 
 // icon kecil inline sebelum teks label (section header, card-label, dst), pakai file PNG
 // yang sama konvensinya kayak faviconLink - path ke public/icons
+// Pesan hasil simpan sebagai popup yang hilang sendiri (error lebih lama, bisa diketuk buat nutup).
+// ?ok / ?err dibuang dari URL biar pesannya nggak muncul lagi pas halaman di-refresh.
+export function flashToastHtml(flash) {
+  if (!flash) return "";
+  const isError = flash.type === "error";
+  return `<div class="flash flash-${flash.type} flash-toast" id="flash-toast" role="${isError ? "alert" : "status"}">${escapeHtml(flash.text)}</div>
+  <script>
+    (function () {
+      var url = new URL(location.href);
+      url.searchParams.delete("ok");
+      url.searchParams.delete("err");
+      history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+
+      var toast = document.getElementById("flash-toast");
+      function hide() {
+        toast.classList.add("is-hiding");
+        setTimeout(function () { toast.remove(); }, 300);
+      }
+      toast.addEventListener("click", hide);
+      setTimeout(hide, ${isError ? 7000 : 2500});
+    })();
+  </script>`;
+}
+
 export function iconLabel(iconPath, text) {
   return `<img class="inline-icon" src="${iconPath}" alt="">${text}`;
 }

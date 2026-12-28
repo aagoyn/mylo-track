@@ -1,6 +1,7 @@
 import {
   DASHBOARD_CSS,
   escapeHtml,
+  flashToastHtml,
   themeToggleHtml,
   horizontalStackedBarChartSvg,
   chartLegendHtml,
@@ -840,8 +841,6 @@ ${faviconLink("spending")}
       extra: `<input type="month" class="month-input" value="${monthKey}" aria-label="Month" onchange="location.href='/dashboard/spending?month=' + this.value">`,
     })}
 
-    ${flash ? `<div class="flash flash-${flash.type}">${escapeHtml(flash.text)}</div>` : ""}
-
     <div class="spend-layout">
       <div class="spend-col">
         ${heroCardHtml({ today, week, month, monthLabel, weeklyBudget, weekSpent, safeToSpendPerDay, balance })}
@@ -902,6 +901,7 @@ ${faviconLink("spending")}
     </div>
   </div>
 
+  ${flashToastHtml(flash)}
   ${bottomNavHtml("/dashboard/spending")}
 
   <dialog class="modal-dialog glass-card" id="weekly-budget-dialog">

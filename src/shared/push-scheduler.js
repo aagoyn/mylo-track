@@ -11,6 +11,7 @@ import {
   getSessionsByDate,
   getGymScheduleOverrides,
 } from "../hub/grind/supabase.js";
+import { runDueAutodebits } from "../spending/autodebit.js";
 import { injectDefaultGymPlans, markCompletedGymPlans } from "../hub/grind/gym-program.js";
 
 const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
@@ -138,6 +139,8 @@ async function checkGrindReminder(phones) {
 export function startPushScheduler() {
   // Daftar subscriber diambil sekali per tick, dipakai bareng sama semua pengecekan.
   const tick = async () => {
+    // di luar urusan push, jadi tetap jalan walau nggak ada subscriber
+    runDueAutodebits().catch((err) => console.error("runDueAutodebits gagal:", err));
     let phones;
     try {
       phones = await getSubscribedPhones();

@@ -112,6 +112,11 @@ export function todayDateKeyWib() {
   return now.toISOString().slice(0, 10);
 }
 
+// Autodebet harian (autodebit.js) cuma motong saldo. Sengaja disembunyiin dari semua daftar, total,
+// dan chart - usernya mau lupa sama uang ini. category null tetap ikut kebaca.
+export const AUTODEBIT_CATEGORY = "Autodebit";
+const VISIBLE_ONLY = `category.is.null,category.neq.${AUTODEBIT_CATEGORY}`;
+
 export async function getLastExpenseLog(phone) {
   const { data, error } = await supabase
     .from("expense_logs")
@@ -171,18 +176,32 @@ export async function saveExpenseLogsBatch(phone, dtos) {
   return { balanceAfter: balance, rows: data || [] };
 }
 
+// Transaksi terakhir yang kelihatan user (buat undo / koreksi kategori di Telegram)
+async function getLastVisibleExpenseLog(phone) {
+  const { data, error } = await supabase
+    .from("expense_logs")
+    .select("*")
+    .eq("phone", phone)
+    .or(VISIBLE_ONLY)
+    .order("seq", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
 export async function deleteLastExpenseLog(phone) {
-  const last = await getLastExpenseLog(phone);
+  const last = await getLastVisibleExpenseLog(phone);
   if (!last) return null;
 
-  const { error } = await supabase.from("expense_logs").delete().eq("id", last.id);
-  if (error) throw error;
+  // bisa ada autodebet setelahnya, jadi saldo berikutnya ikut dihitung ulang
+  await deleteExpenseLog(phone, last.id);
 
   return { description: last.description, amount: last.amount, category: last.category };
 }
 
 export async function updateLastCategory(phone, newCategory) {
-  const last = await getLastExpenseLog(phone);
+  const last = await getLastVisibleExpenseLog(phone);
   if (!last) return null;
 
   const { error } = await supabase
@@ -320,6 +339,7 @@ export async function getAggregatedExpenses(phone, startISO, endISO) {
     .from("expense_logs")
     .select("*") // account_id ikut kalau kolomnya sudah ada
     .eq("phone", phone)
+    .or(VISIBLE_ONLY)
     .eq("type", "Expense")
     .gte("created_at", startISO)
     .lte("created_at", endISO);
@@ -343,6 +363,7 @@ export async function getWeekExpenseLogs(phone) {
     .from("expense_logs")
     .select("amount, category, created_at")
     .eq("phone", phone)
+    .or(VISIBLE_ONLY)
     .eq("type", "Expense")
     .gte("created_at", startISO)
     .lte("created_at", endISO);
@@ -355,6 +376,7 @@ export async function getRecentExpenseLogs(phone, limit = 20) {
     .from("expense_logs")
     .select("*") // account_id ikut kalau kolomnya sudah ada
     .eq("phone", phone)
+    .or(VISIBLE_ONLY)
     .order("created_at", { ascending: false })
     .limit(limit);
   if (error) throw error;
@@ -371,6 +393,7 @@ export async function getFrequentExpenses(phone, days = 30, limit = 5) {
     .from("expense_logs")
     .select("description, amount")
     .eq("phone", phone)
+    .or(VISIBLE_ONLY)
     .eq("type", "Expense")
     .gte("created_at", sinceISO);
   if (error) throw error;
@@ -399,6 +422,7 @@ export async function searchTransactions(phone, keyword, days = 30, limit = 50) 
     .from("expense_logs")
     .select("*")
     .eq("phone", phone)
+    .or(VISIBLE_ONLY)
     .gte("created_at", sinceISO)
     .or(`description.ilike.%${keyword}%,category.ilike.%${keyword}%`)
     .order("created_at", { ascending: false })
@@ -412,6 +436,7 @@ export async function searchExpenseLogs(phone, keyword, limit = 10) {
     .from("expense_logs")
     .select("description, category, amount, created_at")
     .eq("phone", phone)
+    .or(VISIBLE_ONLY)
     .eq("type", "Expense")
     .ilike("description", `%${keyword}%`)
     .order("created_at", { ascending: false })

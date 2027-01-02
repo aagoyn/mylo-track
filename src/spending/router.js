@@ -9,6 +9,7 @@ import { svgIcon } from "../shared/dashboard-layout.js";
 import { getAllowedChatIds } from "../shared/users.js";
 import { getAccounts } from "../hub/vault/supabase.js";
 import { resolveAccount, getLedgerAccounts, saveSpendingEntries } from "../hub/vault/accounts.js";
+import { getAutodebit, saveAutodebit, stopAutodebit } from "./autodebit.js";
 import { renderSpendingDashboard, categoryColor } from "./dashboard.js";
 import {
   saveExpenseLogsBatch,
@@ -489,7 +490,7 @@ router.get("/dashboard/spending", requireAuth, async (req, res) => {
     const monthKey = /^\d{4}-\d{2}$/.test(req.query.month || "") ? req.query.month : currentCalendarMonthKeyWib();
     const monthBounds = getCalendarMonthBoundsFor(monthKey);
 
-    const [balance, weeklyBudget, today, week, month, transactions, weekLogs, frequentExpenses, accounts] = await Promise.all([
+    const [balance, weeklyBudget, today, week, month, transactions, weekLogs, frequentExpenses, accounts, autodebit] = await Promise.all([
       getLastBalance(chatId),
       getWeeklyBudget(chatId),
       getAggregatedExpenses(chatId, dayBounds.startISO, dayBounds.endISO),
@@ -499,6 +500,7 @@ router.get("/dashboard/spending", requireAuth, async (req, res) => {
       getWeekExpenseLogs(chatId),
       getFrequentExpenses(chatId, 30, 6),
       getAccounts(chatId),
+      getAutodebit(chatId),
     ]);
 
     const transactionItemsHtml = transactionListHtml(transactions, accounts);
@@ -543,6 +545,7 @@ router.get("/dashboard/spending", requireAuth, async (req, res) => {
         frequentExpenses,
         accounts,
         balance,
+        autodebit,
         flash,
       })
     );
@@ -702,6 +705,29 @@ router.post("/dashboard/spending/topup", requireAuth, async (req, res) => {
   } catch (err) {
     console.error(err);
     redirectWithError(res, "/dashboard/spending", `Gagal update budget: ${err.message}`);
+  }
+});
+
+router.post("/dashboard/spending/autodebit", requireAuth, async (req, res) => {
+  const amount = parseInt(req.body.amount, 10);
+  if (!(amount > 0)) return res.redirect("/dashboard/spending?err=Nominal tidak valid.");
+
+  try {
+    await saveAutodebit(req.user.phone, amount);
+    res.redirect("/dashboard/spending?ok=1");
+  } catch (err) {
+    console.error(err);
+    redirectWithError(res, "/dashboard/spending", `Gagal menyimpan autodebet: ${err.message}`);
+  }
+});
+
+router.post("/dashboard/spending/autodebit/stop", requireAuth, async (req, res) => {
+  try {
+    await stopAutodebit(req.user.phone);
+    res.redirect("/dashboard/spending?ok=1");
+  } catch (err) {
+    console.error(err);
+    redirectWithError(res, "/dashboard/spending", `Gagal mematikan autodebet: ${err.message}`);
   }
 });
 

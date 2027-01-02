@@ -791,6 +791,23 @@ function frequentChipsHtml(frequentExpenses) {
   return `<div class="freq-chip-row">${chips}</div>`;
 }
 
+// Sengaja ditaruh di dialog budget tanpa nominal/status, biar nggak keinget tiap buka halaman.
+// undefined = tabelnya belum ada di Supabase, form-nya disembunyiin
+function autodebitHtml(autodebit) {
+  if (autodebit === undefined) return "";
+  const active = Boolean(autodebit?.active);
+  return `<details class="inline-toggle" style="margin-top:10px;">
+        <summary>Auto-debit</summary>
+        <div class="inline-toggle-body">
+          <form method="POST" action="/dashboard/spending/autodebit">
+            <input type="number" name="amount" min="1" inputmode="numeric" aria-label="Amount per day (Rp)" value="${Number(autodebit?.amount) || 15000}" required>
+            <button type="submit">${active ? "Update amount" : "Turn on"}</button>
+            ${active ? `<button type="submit" formaction="/dashboard/spending/autodebit/stop" formnovalidate>Turn off</button>` : ""}
+          </form>
+        </div>
+      </details>`;
+}
+
 export function renderSpendingDashboard({
   monthKey,
   monthLabel,
@@ -806,6 +823,7 @@ export function renderSpendingDashboard({
   frequentExpenses = [],
   accounts = null,
   balance = null,
+  autodebit,
   flash,
 }) {
   const hasWeekSpend = weekChartData?.some((d) => Object.values(d.values).some((v) => v > 0));
@@ -915,6 +933,7 @@ ${faviconLink("spending")}
         <input type="number" name="amount" placeholder="e.g. 500000" required>
         <button type="submit">Save</button>
       </form>
+      ${autodebitHtml(autodebit)}
     </div>
   </dialog>
 

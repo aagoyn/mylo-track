@@ -476,3 +476,15 @@ create table if not exists grind_gym_schedule_overrides (
   unique (phone, plan_date)
 );
 alter table grind_gym_schedule_overrides enable row level security;
+
+
+-- Autodebet harian dari saldo Spending (GoPay) ke tabungan di luar app, lihat spending/autodebit.js.
+-- next_date = tanggal (WIB) potongan berikutnya.
+create table if not exists spending_autodebits (
+  phone text primary key,
+  amount numeric not null,
+  active boolean not null default true,
+  next_date date not null,
+  created_at timestamptz not null default now()
+);
+alter table spending_autodebits enable row level security;
